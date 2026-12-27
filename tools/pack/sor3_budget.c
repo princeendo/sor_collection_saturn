@@ -13,7 +13,8 @@
  * "run NAME" (BUDGET_NAME) and one for each different use: "nem", "que" (Nemesis, some
  * tiles a frame), "eni" or "dma", the place, source, target, length (dma) or added word
  * (eni), how often, how often in mode $0E, the first and the last frame, the kinds of the
- * two players at the first; "obj", a place and the kinds of its objects; "vdp", the largest
+ * two players at the first; "obj", a place and the kinds of its objects, and
+ * "live", those that were there in play, not left in work RAM by the place before; "vdp", the largest
  * demand of a place (picture() below); and "cpu", what the 68000 reads there a frame
  * (reads()).
  *
@@ -46,7 +47,7 @@ static use_t s_uses[USES];
 static uint32_t s_used, s_pc, s_shift, s_frame, s_dma_frame;
 static uint32_t s_vdp[PLACES][6];
 enum { KINDS = 0x140u / 2u, NEAR = 0x50000u, CLASSES = 2u };
-static uint8_t s_kinds[PLACES][KINDS];
+static uint8_t s_kinds[PLACES][KINDS]; /* 1 there, 2 in play */
 /* Data that the game (not the unpackers, nor the sound driver) reads in a frame of play:
  * class 0 the program's tables below $050000, class 1 the rest. */
 static uint32_t s_line[ROM_MAX / 16u], s_words[CLASSES], s_lines[CLASSES];
@@ -205,9 +206,11 @@ static size_t put(void *p, size_t size, size_t n, FILE *f) { return fwrite(p, si
 /* The frame before: which kinds of object were there, and what the 68000 read. */
 static void reads(void) {
     const unsigned here = place();
+    const unsigned mode = word(0xFB00u);
+    const uint8_t mark = mode == 0x0Eu || mode == 0x32u || mode == 0x4Au ? 3u : 1u;
     for (uint32_t at = 0xDF00u; at < 0xF200u; at += at < 0xE700u ? 0x100u : 0x80u)
-        if (word(at) != 0u && word(at + 12u) < 2u * KINDS) s_kinds[here][word(at + 12u) / 2u] = 1u;
-    if (word(0xFB00u) != 0x0Eu) {
+        if (word(at) != 0u && word(at + 12u) < 2u * KINDS) s_kinds[here][word(at + 12u) / 2u] |= mark;
+    if (mode != 0x0Eu) {
         memset(s_words, 0, sizeof s_words);
         memset(s_lines, 0, sizeof s_lines);
         memset(s_found, 0, sizeof s_found);
@@ -290,10 +293,12 @@ bool mdrt_whole_end(md_system_t *sys, unsigned frame) {
                 fprintf(list, " %" PRIu64 " %u", s_cpu[p].found[k], s_cpu[p].most_found[k]);
             fputc('\n', list);
         }
-        fprintf(list, "obj %u", p);
-        for (unsigned k = 0; k < KINDS; k++)
-            if (s_kinds[p][k]) fprintf(list, " %X", 2u * k);
-        fputc('\n', list);
+        for (unsigned play = 0; play < 2u; play++) {
+            fprintf(list, "%s %u", play ? "live" : "obj", p);
+            for (unsigned k = 0; k < KINDS; k++)
+                if (s_kinds[p][k] > 2u * play) fprintf(list, " %X", 2u * k);
+            fputc('\n', list);
+        }
     }
     for (uint32_t i = 1; i < 1u << 16; i++)
         if (s_span_lines[i] != 0u) fprintf(list, "span %u %u %u\n", i, s_span_found[i], s_span_lines[i]);

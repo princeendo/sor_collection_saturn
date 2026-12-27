@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import pytest
+
 from tools.pack.sor3_budget import (
     HIGH,
     REGIONS,
@@ -11,10 +15,14 @@ from tools.pack.sor3_budget import (
     Animations,
     Section,
     animations,
+    crowd,
+    faults,
     missing,
     near,
     pack,
+    partition,
     program,
+    span_list,
     spans_of,
     uses,
     without,
@@ -116,3 +124,87 @@ def test_the_regions_meet_and_high_wram_adds_up() -> None:
     assert REGIONS["section"] + ROOM == 0x002CF000
     assert program(8.0, 1000, 500) - program(8.0, 0, 0) == -8500
     assert program(8.0, 0, 0) == HIGH - 325_488 - 77_914
+
+
+def hall() -> dict[str, Any]:
+    """A section that names an enemy with player 6's art, and not player 8's."""
+    return {
+        "players": {"Axel": "6", "Blaze": "8"},
+        "core": ["000200+100"],
+        "code": ["000300+4FD00"],
+        "not_in_packs": ["000000+200"],
+        "blank": [],
+        "in_no_pack": ["060040+10"],
+        "kinds": {
+            "6 36": {"art": ["050000+40"], "animations": ["050040+20"]},
+            "8": {"art": ["060000+40"], "animations": []},
+        },
+        "places": {
+            "2.2": {
+                **{"players": ["6", "8"], "kinds": ["36"]},
+                **{"other_art": ["050060+20"], "data": []},
+            }
+        },
+    }
+
+
+def test_an_enemy_that_the_place_does_not_name_is_found() -> None:
+    layout = hall()
+    here = layout["places"]["2.2"]
+    assert faults(layout, "2.2") == []
+    here["other_art"] = ["050010+80"]  # Axel's art, his animations and nobody's
+    assert faults(layout, "2.2") == ["050010+50 of a kind not named"]
+    assert faults(layout, "2.2", ["050010+30"]) == ["050040+20 of a kind not named"]
+    del here["kinds"]  # a screen may show a player, but must name his animations
+    assert faults(layout, "2.2") == ["050040+20 of a kind not named"]
+
+
+def test_every_byte_of_the_cartridge_is_in_a_pack_or_a_list() -> None:
+    layout = hall()
+    assert partition(layout, [(0x50080, 0x60000)], 0x60050) == []
+    assert partition(layout, [(0x50080, 0x5FFFF)], 0x60051) == [
+        *((0x5FFFF, 0x60000), (0x60050, 0x60051)),
+    ]
+    layout["places"]["2.2"]["other_art"] = []
+    assert partition(layout, [(0x50080, 0x60000)], 0x60050) == [(0x50060, 0x50080)]
+
+
+def test_the_list_finds_the_span_that_reaches_furthest() -> None:
+    # Blaze's $162A12-$16F332 and an enemy's two parts of it, one with the same start;
+    # one that overlaps the end; one in a pack twice.
+    packs = [
+        [(0x162A12, 0x16F332), (0x1000, 0x1010)],
+        [(0x162A12, 0x16ABB2), (0x16B152, 0x16DFD2), (0x16F000, 0x170000)],
+        [(0x1000, 0x1010)],
+    ]
+    out = span_list(packs)
+    assert out == [(0x1000, 0x1010), (0x162A12, 0x16F332), (0x16F000, 0x170000)]
+    for at in range(0x162A00, 0x170010, 2):
+        ends = [b for p in packs for a, b in p if a <= at < b]
+        _, b = max(x for x in out if x[0] <= at)
+        assert (b if at < b else None) == max(ends, default=None)
+
+
+def test_a_place_with_two_players_counts_a_shared_span_once() -> None:
+    # Core, art and animations of 6, art of 8, other art; $050000 has three starts.
+    assert crowd(hall()) == {
+        "spans": (5, "2.2", "8 8"),
+        "in_a_page": (4, "2.2", "8 8"),
+        "steps": 3,
+    }
+
+
+def test_a_hole_between_two_pictures_stops_the_tool() -> None:
+    rom = bytearray(0x101000)
+    words = {0: 0x10, 2: 0x100, 0x100100: 6, 0x100102: 0xF00, 0x100104: 2}
+    # Both good entries lead to one picture of one frame, metasprite $100300.
+    for at, w in {
+        **words,
+        0x100106: 1,
+        0x100108: 4,
+        0x10010A: 0x10,
+        0x10010C: 0x300,
+    }.items():
+        rom[at : at + 2] = w.to_bytes(2, "big")
+    with pytest.raises(ValueError, match="100102"):
+        animations(bytes(rom), 0, 1)

@@ -5,10 +5,10 @@
 `record` builds sor3_budget.c and runs the 22 games of M4.1c and, apart from them, every
 section, scene and screen asked for by writing work RAM ("asked for"). `report` reads
 what they left in OUT and the three cartridges, and writes sor3_layout.json and
-research/m4.1e-sor3-budget.json; it fails when a run read, sent or unpacked a byte at a
-place whose packs, by that layout, do not have it. `searches` plays the 22 games once
-more and counts how often a read leaves the span of the read before. Without a word:
-record, report, searches, report. Constants that other
+research/m4.1e-sor3-budget.json; it fails when the record and the layout do not agree
+(missing(), faults(), partition(), STRAY and the holes that animations() finds).
+`searches` plays the 22 games once more and counts how often a read leaves the span of
+the read before. Without a word: record, report, searches, report. Constants that other
 records measured are named with their record.
 """
 
@@ -21,7 +21,7 @@ import re
 import subprocess
 import sys
 from array import array
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -228,7 +228,7 @@ def animations(rom: bytes, table: int, count: int = 153) -> list[Animations]:
     out = []
     for base, kinds in sorted(bases.items()):
         end = min([b for b in bases if b > base], default=len(rom))
-        at, data, art, n = base, [], [], 0
+        at, data, art, n, refused = base, [], [], 0, 0
         while at < end:
             to = at + (word(rom, at) ^ 0x8000) - 0x8000  # some lie before the table
             if to > at:
@@ -236,7 +236,10 @@ def animations(rom: bytes, table: int, count: int = 153) -> list[Animations]:
             found = picture(rom, to) if 0x100000 <= to < len(rom) else None
             at += 2
             if found is None:
+                refused = at - 2
                 continue
+            if refused:  # after the last picture other data may follow, not before
+                raise ValueError(f"kind {kinds[0]:X}: no picture at {refused:06X}")
             n += 1
             data += [(at - 2, at), (to, to + found[0])]
             for sprite, source in found[1]:
@@ -376,11 +379,6 @@ def index(entries: int) -> int:
     return spak.HEADER + (spak.ENTRY + 3) * entries
 
 
-def entries(n: int) -> int:
-    """Of an index of n bytes."""
-    return (n - spak.HEADER) // (spak.ENTRY + 3)
-
-
 def pack(player: Animations) -> int:
     entries = len(merge(player.art)) + len(merge(player.data))
     return size(player.art) + size(player.data) + index(entries)
@@ -418,6 +416,18 @@ def core(rom: bytes) -> list[Span]:
     return without([(0x200, PROGRAM)], spans_of(graph.covered, 0xFF))
 
 
+# Kinds' bytes that a place uses without the kind: a metasprite that others draw too;
+# the start of Axel's animations, where a DMA of the asked-for 7.0 runs on (Japan's 6.0
+# too); Shiva's art behind kind $3A's, as the game always sends 1,312 B there.
+SHARED = {
+    "us": ["245EDA+15", "114B00+60", "1A5F6E+240"],
+    "jp": ["245C8E+15", "114B00+40"],
+}
+SHARED["eu"] = SHARED["us"]
+# How many streams only the code names. More would mean that a record is lost.
+STRAY = {"us": 3, "jp": 5, "eu": 3}
+
+
 def shape_of(spans: Iterable[str]) -> list[Span]:
     """What hexes() wrote."""
     parts = (x.split("+") for x in spans)
@@ -444,6 +454,87 @@ def missing(
         have += shape_of(tables[k]["animations"])
     lost = hexes(without(merge(used), merge(have)))
     return lost + sorted(set(streams) - set(here.get("nem", []) + here.get("eni", [])))
+
+
+def faults(
+    layout: Mapping[str, Any], place: str, shared: Iterable[str] = ()
+) -> list[str]:
+    """What missing() cannot see, because what no pack explains becomes "other art" or
+    "data": art or animations there of a kind that the place does not name. `shared` is
+    known and explained."""
+    here = layout["places"][place]
+    tables = {k: t for key, t in layout["kinds"].items() for k in key.split()}
+    listed = [x for t in tables.values() for part in t.values() for x in part]
+    known = [*shared]
+    if "kinds" not in here:  # a screen shows players' art without their packs
+        known += [x for k in layout["players"].values() for x in tables[k]["art"]]
+    rest = shape_of([*here["other_art"], *here["data"]])
+    rest = without(merge(rest), merge(shape_of(known)))
+    strange = without(rest, without(rest, merge(shape_of(listed))))
+    return [f"{x} of a kind not named" for x in hexes(strange)]
+
+
+def partition(
+    layout: Mapping[str, Any], packed: Iterable[Span], end: int
+) -> list[Span]:
+    """The bytes of the cartridge that are in no pack, no stream and no list."""
+    parts = [*layout["core"], *layout["code"], *layout["not_in_packs"]]
+    parts += [*layout["blank"], *layout["in_no_pack"], *in_packs(layout)]
+    return without([(0, end)], merge([*shape_of(parts), *packed]))
+
+
+def in_packs(layout: Mapping[str, Any]) -> list[str]:
+    """What the players' and the places' packs hold uncompressed."""
+    tables = {k: t for key, t in layout["kinds"].items() for k in key.split()}
+    out = [
+        x
+        for k in layout["players"].values()
+        for part in tables[k].values()
+        for x in part
+    ]
+    for here in layout["places"].values():
+        out += [*here["other_art"], *here["data"]]
+        for k in here.get("kinds", []):
+            out += [*tables[k]["art"], *tables[k]["animations"]]
+        for k in here.get("animations_of", []):
+            out += tables[k]["animations"]
+    return out
+
+
+def span_list(packs: Iterable[Iterable[Span]]) -> list[Span]:
+    """The list in High WRAM of the open packs' spans: sorted by start, each with
+    its own end. A span that ends no later than one before it is left out. So starts and
+    ends both rise, and the last start at or below an address is the span that reaches
+    furthest from it."""
+    out: list[Span] = []
+    for a, b in sorted((x for p in packs for x in p), key=lambda x: (x[0], -x[1])):
+        if not out or b > out[-1][1]:
+            out.append((a, b))
+    return out
+
+
+def crowd(layout: Mapping[str, Any]) -> dict[str, Any]:
+    """The longest list, and the most entries that a search by 4 KiB page has to halve
+    (the page's and the one before), in any section, demo or battle, any two players."""
+    tables = {
+        k: shape_of([*t["art"], *t["animations"]])
+        for key, t in layout["kinds"].items()
+        for k in key.split()
+    }
+    longest, most = (0, "", ""), (0, "", "")
+    for label, here in layout["places"].items():
+        if "kinds" not in here:
+            continue
+        own = shape_of([*layout["core"], *here["other_art"], *here["data"]])
+        for a in here["players"]:
+            for b in here["players"]:
+                if a > b:
+                    continue
+                spans = span_list([own, *(tables[k] for k in {*here["kinds"], a, b})])
+                page = max(Counter(x >> 12 for x, _ in spans).values()) + 1
+                longest = max(longest, (len(spans), label, f"{a} {b}"))
+                most = max(most, (page, label, f"{a} {b}"))
+    return {"spans": longest, "in_a_page": most, "steps": most[0].bit_length()}
 
 
 def program(rate: float, code: int, tables: int) -> int:
@@ -499,11 +590,14 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
     sizes = {x: n for x in streams if (n := unpacked(rom, x)) is not None}
 
     there: dict[int, set[int]] = defaultdict(set)
+    live: dict[int, set[int]] = defaultdict(set)
     vdp: dict[int, list[int]] = {}
     for line in (text["routes"] + text["pokes"]).splitlines():
         f = line.split()
         if f[0] == "obj":
             there[int(f[1])] |= {int(x, 16) for x in f[2:]}
+        elif f[0] == "live":
+            live[int(f[1])] |= {int(x, 16) for x in f[2:]}
         elif f[0] == "vdp":
             old = vdp.get(int(f[1]), [0] * 6)
             vdp[int(f[1])] = [max(a, int(b)) for a, b in zip(old, f[2:], strict=True)]
@@ -543,7 +637,7 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
     }
     lost: dict[str, list[str]] = {}
     for p, label in enumerate(PLACE):
-        if p in (BOOT, start):
+        if p == start:
             continue
         also = {p, start} if label in DEMOS else {p}
         here = [x for x in sizes if also & (streams[x]["routes"] | streams[x]["pokes"])]
@@ -553,25 +647,39 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         if p >= SCREEN:
             mine = {}
         bits = spans_of(read, sum(1 << q for q in also))
-        # Objects of the place before lie in work RAM for a while: they read nothing.
+        # Before play, objects of the place before lie in work RAM: they read nothing.
         own = sorted(
             k
             for k in kinds_here
             if k in of
             and k not in mine
-            and size(without(of[k].data, bits)) < size(of[k].data)
+            and (k in live[p] or size(without(of[k].data, bits)) < size(of[k].data))
         )
         frames = merge(x for k in own for x in of[k].data)
         art = merge(x for k in own for x in of[k].art) if p < SCREEN else []
         # Everything else that was sent or read there, in no pack so far.
+        base = [*tables, (0, 0x200), SOUND]
         packs = merge(
             [
-                *(*frames, *art, *tables, (0, 0x200), SOUND),
+                *(*frames, *art, *base),
                 *(s for a in mine.values() for s in [*a.art, *a.data]),
             ]
         )
         sent = merge(s for q in also for s in moved[q])
-        dma = without(sent, packs)
+        # A player's art is in his pack only if he plays.
+        dmas = {
+            (u.source, u.source + u.length, u.players)
+            for many in seen.values()
+            for u in many
+            if u.kind == "dma" and u.place in also
+        }
+        with_art = {
+            both: merge(
+                [*art, *(x for k in both if k in mine for x in mine[k].art), *base]
+            )
+            for both in {both for _, _, both in dmas}
+        }
+        dma = merge(x for a, b, both in dmas for x in without([(a, b)], with_art[both]))
         data = without(
             near(without(bits, merge([*packs, *dma]))), merge([*packs, *dma])
         )
@@ -616,16 +724,28 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         }
         asked = [f"{x[1]:06X}" for x in streams if streams_at(streams[x], also)]
         with_players = layout["places"][label]["players"]
-        if gone := missing(layout, label, [*bits, *sent], asked, with_players):
+        gone = missing(layout, label, [*bits, *sent], asked, with_players)
+        gone += faults(layout, label, SHARED[name])
+        if p < IN_PLAY and vdp[p][5] and not dmas:
+            gone.append("DMA counted, none listed")
+        if gone:
             lost[label] = gone
+    if len(layout["streams_in_no_place"]) != STRAY[name]:
+        lost["no place"] = [x for _, x in layout["streams_in_no_place"]]
     if lost:
         raise SystemExit(f"{name}: used at a place, and not in its packs: {lost}")
 
     taken = [*known, *(s for m in moved.values() for s in m)]
     unread = without([(PROGRAM, len(rom))], merge(taken))
-    never = without(unread, spans_of(read, ~(1 << BOOT)))
+    never = without(unread, spans_of(read, ~0))
     blank = [(a, a + n) for a, n in fill_runs(rom).ranges()]
-    layout["never_read"] = hexes(near(without(never, blank)))
+    layout["code"] = hexes(without([(0x200, PROGRAM)], tables))
+    layout["blank"], layout["in_no_pack"] = [], []
+    rest = partition(layout, packed, len(rom))
+    layout["blank"] = hexes(without(rest, without(rest, blank)))
+    layout["in_no_pack"] = hexes(without(rest, blank))
+    if gap := partition(layout, packed, len(rom)):
+        raise SystemExit(f"{name}: in no list: {hexes(gap)}")
     write_spans(out / f"{name}.spans", layout)
     met = {k for kinds_there in there.values() for k in kinds_there}
     result = {
@@ -670,19 +790,27 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         "never_read_not_blank": size(without(never, blank)),
         "free_with_the_next_section": followed(sections)[:12],
         "reads_by_stage": by_stage(read, all_data, all_art, known),
-        # The most at once: the core's, two players' and a section's (with its streams).
-        "spans_open": len(tables)
-        + sum(
-            sorted(
-                entries(pack(x) - size(x.art) - size(x.data)) for x in players.values()
-            )[-2:]
-        )
-        + max(entries(sections[x].index) for x in PLACE[:IN_PLAY]),
+        "span_list": crowd(layout),
+        "in_no_place": [
+            " ".join(f"{k:X}" for k in a.kinds)
+            for a in kinds
+            if not {f"{k:X}" for k in a.kinds}
+            & {
+                k
+                for x in layout["places"].values()
+                for k in [
+                    *x["players"],
+                    *x.get("kinds", []),
+                    *x.get("animations_of", []),
+                ]
+            }
+        ],
+        "in_no_pack": size(shape_of(layout["in_no_pack"])),
         "hot_tables": warmest(layout, hot),
         "packs_on_disc": sum(sectors(x.bytes()) for x in sections.values())
         + sum(sectors(pack(x)) for x in players.values())
         + CORE
-        + sectors(size(shape_of(layout["never_read"])))
+        + sectors(size(shape_of(layout["in_no_pack"])))
         + sectors(sum(sizes[x][1] for x in sizes if not streams_at(streams[x], ANY)))
         + sectors(SAMPLES[name]),
     }
@@ -800,9 +928,9 @@ def report(out: Path) -> None:
         figures["editions"][name], layout["editions"][name] = edition(
             out, name, code[name]
         )
-    tables = max(e["core"]["bytes"] for e in figures["editions"].values())
+    tables = max(e["core"]["with_index"] for e in figures["editions"].values())
     # A list in High WRAM of the open packs' spans (address, size, where it lies).
-    listed = 12 * max(e["spans_open"] for e in figures["editions"].values())
+    listed = 12 * max(e["span_list"]["spans"][0] for e in figures["editions"].values())
     figures["span_list"] = listed
     figures["high_wram_left"] = [
         {
