@@ -8,7 +8,7 @@ content, and each gives, from ``sor3_layout.json``, in OUT_DIR/SOR3/:
 
 - ``US.PAK``, ``JP.PAK`` or ``EU.PAK``: all the edition's packs in one file, each an
   SPAK of its own on a sector. The file is an SPAK too: its index has each pack's id
-  instead of a cartridge address. One file, because an edition has 142 packs, and the
+  instead of a cartridge address. One file, because an edition has 143 packs, and the
   disc's file table (``sat_pak.h``) and MANIFEST.BIN (8 KiB) have no room for them;
 - ``SFX.PAK`` (USA and Europe, the same bytes) or ``SFX_JP.PAK``: the 44 samples, 8-bit
   PCM, in the order of their numbers. ``effect`` in OUT_DIR/pack-report-sor3.json maps
@@ -16,9 +16,9 @@ content, and each gives, from ``sor3_layout.json``, in OUT_DIR/SOR3/:
   code makes it.
 
 Ids (hexadecimal): 0000 the core; 01kk the player of kind kk; 0200 and 0201 the bytes
-and the streams that no other pack has, which are never loaded as a whole; and for a
-place 1sxp section x of stage s, 2sxp its demo, 3mmp screen mode mm, 400p battle, where
-p is
+and the streams that no other pack has, which are never loaded as a whole; 0300 all
+songs, for ``Synthesized`` alone; and for a place 1sxp section x of stage s, 2sxp its
+demo, 3mmp screen mode mm, 400p battle, where p is
 
     0  plain data read with the set-up's streams (only a place loaded in two steps)
     1  the streams of the set-up       2  everything else that is uncompressed
@@ -29,10 +29,11 @@ The packs with streams have kind "stage", the uncompressed ones "object", "playe
 
 For the loader: give ``sat_spak_open_index`` the whole file's size, though only the
 first two sectors are in memory, and look a pack up with ``sat_spak_entry``. For an id
-that is not there ``sat_spak_lookup`` gives the pack before it.
+that is not there ``sat_spak_lookup`` gives the pack before it. The core has the sound
+driver's tables, its table of requests and its effects. The songs go into the stream's
+ring once the stream has stopped (the layout's note).
 
-Nothing is written unless every pack fits
-its region.
+Nothing is written unless every pack fits its region.
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ from typing import Any, NamedTuple
 
 from tools.pack import enigma, nemesis, rom_catalog, sfx_pak, spak
 from tools.pack.pack_sor2 import VOICE_LEVEL
-from tools.pack.sor3_budget import SECTOR, Span, merge, sectors, shape_of
+from tools.pack.sor3_budget import RING, SECTOR, Span, merge, sectors, shape_of
 
 REPO = Path(__file__).resolve().parents[2]
 LAYOUT = REPO / "tools" / "pack" / "sor3_layout.json"
@@ -68,7 +69,7 @@ EDITIONS = {
     "jp": Edition(1, "JP.PAK", "SFX_JP.PAK", rom_catalog.SOR3_JP),
     "eu": Edition(2, "EU.PAK", "SFX.PAK", rom_catalog.SOR3_EU),
 }
-CORE, PLAYER, REST, REST_STREAMS = 0x0000, 0x0100, 0x0200, 0x0201
+CORE, PLAYER, REST, REST_STREAMS, SONGS = 0x0000, 0x0100, 0x0200, 0x0201, 0x0300
 FIRST, SET_UP, PLAIN, PLAY = range(4)  # a place's packs
 TWO_STEPS = ("2.2",)  # the layout's note
 MASK0 = 0x60D8  # the word before the Enigma routine's masks, in all three (M4.1a)
@@ -109,6 +110,7 @@ def contents(layout: Mapping[str, Any], name: str) -> dict[int, Contents]:
             [(k, int(a, 16)) for k, a in here["streams_in_no_place"]],
             [],
         ),
+        SONGS: plain(spak.KIND_OBJECT, *here["songs"]),
     }
     for k in here["players"].values():
         spans = of([k], "art", "animations")
@@ -136,12 +138,14 @@ def contents(layout: Mapping[str, Any], name: str) -> dict[int, Contents]:
 
 
 def too_large(sizes: Mapping[int, int], low_wram: Mapping[str, str]) -> list[str]:
-    """The packs (by id, bytes) that do not fit the layout's regions of Low WRAM."""
+    """The packs (by id, bytes) that do not fit the layout's regions of Low WRAM, or
+    the songs the ring."""
     at = {k: int(v, 16) for k, v in low_wram.items()}
     slot = min(at["player 2"] - at["player 1"], at["core"] - at["player 2"])
     core, section = at["section"] - at["core"], at["end"] - at["section"]
     needs = {f"{i:04X}": (sectors(n), slot) for i, n in sizes.items() if i >> 8 == 1}
     needs["0000"] = sectors(sizes[CORE]), core
+    needs[f"{SONGS:04X}"] = sectors(sizes.get(SONGS, 0)), RING
     for place in sorted({i & ~3 for i in sizes if i >= 0x1000}):
         parts = [sectors(sizes.get(place | p, 0)) for p in range(4)]
         first, set_up, plain, play = parts
