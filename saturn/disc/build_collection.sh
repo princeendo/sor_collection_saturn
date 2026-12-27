@@ -238,10 +238,6 @@ if [ -n "${SOR3_PACKS-}" ]; then
     (cd "$repo_dir" && ./invenv.sh python -m tools.pack.render_bgm_streams --game sor3 check "$output_dir/audio") >&2
     rm -rf "$output_dir/audio/SOR3" # not beside an older set from AUDIO_DIR
     cp -R "$output_dir/packs-sor3/SOR3" "$output_dir/audio/SOR3"
-    # Yaul's cdfs loses a directory record that ends exactly on a sector's end, as the
-    # 45th song's does; this one's longer name moves them (D-164).
-    # shortcut: until M4.1f-disc repairs the reader in sat_pak.c
-    echo "keeps the songs' directory readable" > "$output_dir/audio/AUDIO/00FILLER.TXT"
 fi
 if [ -n "${PAK_CHECK-}" ] && { [ ! -f "$gen_dir/sat_pak_check.inc" ] ||
     { [ "${PACK_GAME-}" = 1 ] && [ -z "${SOR1_PACKS-}" ]; }; }; then

@@ -38,6 +38,7 @@ room_init(room_t *r, const uint8_t *m, uint32_t size, const sat_spak_t *catalog)
         { 2u, "SOR2/SFX.PAK", "SOR2/CORE_US.PAK" },
         { 2u, "SOR2J/SFX.PAK", "SOR2J/CORE_US.PAK" },
         { 3u, "SOR3/SFX.PAK", NULL },
+        { 3u, "SOR3/SFX_JP.PAK", NULL },
     };
     memset(r, 0, sizeof(*r));
     r->playing = ROOM_NONE;

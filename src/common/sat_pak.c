@@ -35,6 +35,13 @@ static void
 list_sector_read(sector_t sector, void *ptr)
 {
     if (!s_unread && sat_cd_read(sector + 150u, 1u, ptr)) {
+        /* cdfs drops a record that ends on the sector's last byte (D-164). A byte shorter it is
+         * kept, and the walk goes on to the next sector as before: the length only steps on. (In
+         * the volume descriptor this can only touch the last 255 bytes, which nobody reads.) */
+        uint8_t *r = ptr;
+        const uint8_t *const end = r + 2048;
+        while (*r != 0u && r + *r < end) r += *r;
+        if (r + *r == end) --*r;
         return;
     }
     s_unread = true;
