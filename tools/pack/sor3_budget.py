@@ -436,7 +436,7 @@ class Section:
         load, play, data, other = self.entries
         plain = self.moving + self.data + self.frames + size(merge(self.art))
         parts = (self.load, load), (self.play, play), (plain, data + other)
-        return [n + index(many) if n else 0 for n, many in parts]
+        return [filled(n, many) for n, many in parts]
 
     def taken(self, in_play: bool = False) -> int:
         """Its packs in whole sectors: all, or what is left after the set-up."""
@@ -449,11 +449,11 @@ class Section:
     def two_steps(self) -> dict[str, int]:
         """Of a place that does not fit at once, in whole sectors: what its set-up
         needs, what is read after it, and what is there in play. Four packs."""
-        data = self.entries[2]
-        set_up, play, plain = self.packs()
-        early = sectors(self.data + index(data))
-        late = sectors(plain - self.data - spak.ENTRY * data - 3 * data)
-        late += sectors(play)
+        data, other = self.entries[2:]
+        set_up, play, _ = self.packs()
+        early = sectors(filled(self.data, data))
+        rest = self.moving + self.frames + size(merge(self.art))
+        late = sectors(filled(rest, other)) + sectors(play)
         return {
             "first": sectors(set_up) + early,
             "second": late,
@@ -461,14 +461,15 @@ class Section:
         }
 
 
-def index(entries: int) -> int:
-    """The header and entries of a SPAK, and 3 bytes for each entry's alignment."""
-    return spak.HEADER + (spak.ENTRY + 3) * entries
+def filled(contents: int, entries: int) -> int:
+    """The bytes of a pack, for every pack here: a SPAK's header and entries, what is in
+    it, and 3 bytes for each entry's alignment. Without contents there is no pack."""
+    return contents and contents + spak.HEADER + (spak.ENTRY + 3) * entries
 
 
 def pack(player: Animations) -> int:
     entries = len(merge(player.art)) + len(merge(player.data))
-    return size(player.art) + size(player.data) + index(entries)
+    return filled(size(player.art) + size(player.data), entries)
 
 
 def worst(section: Section, players: Mapping[int, Animations]) -> tuple[int, int, int]:
@@ -818,9 +819,9 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
             "data": part.data,
             "animations": part.frames,
             "enemy_art": size(part.art),
-            "index": sum(
-                index(n) for n in (*part.entries[:2], sum(part.entries[2:])) if n
-            ),
+            "index": sum(part.packs())
+            - sum((part.load, part.play, part.moving, part.data, part.frames))
+            - size(part.art),
             "sum": sum(part.packs()),
             "sum_in_play": sum(part.packs()[1:]),
             "packed_streams": sum(sizes[x][0] for x in here),
@@ -877,6 +878,16 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
     if gap := partition(layout, packed, len(rom)):
         raise SystemExit(f"{name}: in no list: {hexes(gap)}")
     write_spans(out / f"{name}.spans", layout)
+    # The two lists of what no other pack has are packs too.
+    rest = shape_of(layout["in_no_pack"])
+    unpacked_rest = [
+        n[1] for x, n in sizes.items() if not streams_at(streams[x], PACKED)
+    ]
+    single = [filled(size(x), len(x)) for x in (tables, rest)]
+    single += [
+        filled(sum(unpacked_rest), len(unpacked_rest)),
+        *map(pack, players.values()),
+    ]
     met = {k for kinds_there in there.values() for k in kinds_there}
     result = {
         "streams": [
@@ -904,7 +915,7 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         ),
         "core": {
             "bytes": size(tables),
-            "with_index": size(tables) + index(len(tables)),
+            "with_index": filled(size(tables), len(tables)),
         },
         "players": {
             PLAYERS[k]: {
@@ -936,15 +947,14 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
                 ]
             }
         ],
-        "in_no_pack": size(shape_of(layout["in_no_pack"])),
+        "in_no_pack": size(rest),
         "hot_tables": warmest(layout, hot),
         "packs_on_disc": sum(
             x.taken() for k, x in sections.items() if k not in LEFT_OUT
         )
-        + sum(sectors(pack(x)) for x in players.values())
-        + CORE
-        + sectors(size(shape_of(layout["in_no_pack"])))
-        + sectors(sum(sizes[x][1] for x in sizes if not streams_at(streams[x], PACKED)))
+        + sum(map(sectors, single))
+        # SFX.PAK is no SPAK: its table has a sector of its own (sfx_pak.py).
+        + SECTOR
         + sectors(SAMPLES[name]),
     }
     return result, layout
