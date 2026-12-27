@@ -324,3 +324,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-budget` | 15 | `3f824b81` (branch) | 1: a false reason against Mednafen's default mode, copied from D-059 | none | No | Text mended in both |
 | `M4.1e-budget` | 16 | `7a782f7c` (branch) | 1: the disc's sum leaves out the indexes of the two leftover packs (0.1 MiB) | none | No | With the author |
 | `M4.1e-packs` | 2 | `3993cba0` (branch) | 1: no task owns the songs not yet put through `audio_gate.py` | 3: the reading of `S3_12`'s fail is wider than its test; the same owner; a command without its path | No | With the author |
+| `M4.1e-budget` | 17 | `752c4332` (branch) | none | none | Yes | Clean rounds: 8 and 17 |
