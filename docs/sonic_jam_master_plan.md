@@ -245,7 +245,7 @@ The stub does not talk to the CD block. An earlier draft had it read the image o
 ### 3.2 Byte-Accurate Stock 2 MiB Memory Map (During Gameplay)
 
 **This map is *SoR1*'s and *SoR2*'s. *SoR3* has its own** ([budget](../research/m4.1e-sor3-budget.md), sections 4 to 6; Modelled; Colin said yes to its plan on 2026-12-27). Its core pack lies in Low WRAM (92 KiB at `0x0026B000`) with a list of the packs' spans in High WRAM, its players have 214 KiB each and its section 308 KiB from `0x00282000`, and in `Streamed` its white noise lies at `0x7C000` of Sound RAM.
-Its program may fill High WRAM up to the `__end` limit, beyond 400 KiB: up to 653,283 B at *SoR1*'s code size. That larger image and its staging from `0x00200000` (§3.1) are not built yet.
+Its program may fill High WRAM up to the `__end` limit, beyond 400 KiB: up to 653,283 B at *SoR1*'s code size. That larger image and its staging from `0x00200000` (§3.1) are not built yet: today every image over 400 KiB is refused. `M4.2` raises the limit for *SoR3*.
 
 **Budgets measured (`M2.1a`, 2026-12-03, Host; [census record](../research/m2.1a-sor2-size-census.md)).** These figures are for *SoR2* USA; *SoR1* and *SoR3* are measured by their own packers (`M3.1`, `M4.1`).
 - **Player packs, 160 KiB each: confirmed.** Largest `P_MAX.PAK` 153.6 KiB (159.0 KiB counting every byte of its art range); Axel 123.2, Blaze 118.2, Skate 78.6 KiB. VDP1 4bpp patterns take the Genesis tile bytes unchanged: in 519,284 measured frames no two pieces of a frame shared a tile.
@@ -556,10 +556,11 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
   - Extract compressed art (Nemesis, whose inner loop is `$00149E`, and Enigma; `M4.1a-ref` found no caller of the Kosinski routine), stage maps, 6-button character sheets (`Axel, Blaze, Skate, Zan` + unlockable `Roo, Shiva`, and `Ash` in *BK3*), Z80 sound banks, and edition data packs (`CORE_US.PAK`, `CORE_JP.PAK`, `CORE_EU.PAK`) from available *SoR3* ROMs + `/AUDIO/S3_*.ADP`.
 - **`M4.2` 100% Static C Decompilation of *SoR3* (`src/sor3/`):**
   - Enumerate 100% of *SoR3*'s code & jump tables (`gsaurus/sor-disassemblies` read-only lead) across USA, Japan (*Bare Knuckle III*), and Europe editions; isolate regional logic/table deltas cleanly behind `edition_id`.
+  - **Gate before the bulk lift** (promised to Colin, 2026-12-27): raise the 400 KiB image limit for *SoR3* (§3.2), build the first few hundred lifted instructions for the Saturn, and measure the bytes an instruction and the speed with the tables in Low WRAM and the list of spans in High WRAM. If either misses the [budget's](../research/m4.1e-sor3-budget.md) estimate, ask Colin before going further.
   - Lift all gameplay (run/roll, blitz upgrades, special Okamoto meter, branching routes (stage words 4 to 7), 4 endings (3 in Japan)), bosses, cutscenes, and menus into clean C (`verify_coverage.py` = 100.0%).
 - **`M4.3` Saturn Video, Dual-Mode Audio (Streamed + Synth) & QoL:**
   - Map *SoR3*'s per-cell (`reg 11 = $02`) and per-line (`$03`) scrolling onto VDP2 `NBG0`/`NBG1`.
-  - Wire Day-1 `Streamed` `.ADP` BGM + SCSP PCM SFX, plus the native C sound sequencer driving the `Synthesized` backend chosen after `M2` (§4.2); native 6-button Saturn pad mapping + `60 Hz / 50 Hz` option for `SOR3_EU` + `BUP` saves.
+  - Wire Day-1 `Streamed` `.ADP` BGM + SCSP PCM SFX, plus the native C sound sequencer driving the `Synthesized` backend chosen after `M2` (§4.2); native 6-button Saturn pad mapping + `60 Hz / 50 Hz` option for `SOR3_EU` + `BUP` saves. Colin hears *SoR3*'s shorter white noise as soon as it can be played.
 - **`M4` Gate:** All sampled heavy stages (waterfront, disco, bulldozer, Robo X / Shiva / Neo X) and 2-player co-op hold **locked 60.0 fps** on **stock 2 MiB Mednafen full-cache**; branching routes and regional editions verified; **Console Sign-Off #3**.
 
 ---
