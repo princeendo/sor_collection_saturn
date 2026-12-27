@@ -2216,3 +2216,9 @@ constants in 28 routines and 111 other bytes. Japan has 3,420 instructions of it
 *SoR3* has 60,227 instructions, 2.0 times *SoR2*'s. At the rates of the two finished games (8.36 and 9.04 B of C an instruction) the USA's image is 172 to 213 KB over the 400 KiB
 limit, and 92 to 133 KB over the end of High WRAM. With the code of screens loaded only when needed and the image limit raised to 508 KiB, 42 to 79 KB are still missing.
 Nothing was built. Record: [m4.1b-sor3-editions.md](../research/m4.1b-sor3-editions.md).
+
+## D-158 — *SoR3*'s sound is the same in all editions, but its samples and the white noise do not fit the effect bank together (M4.1d-sound, 2026-12-26)
+
+**Confirmed (Host); size in C Modelled.** Driver, Z80 program, songs and effects are the same bytes in the three cartridges; 8 of 44 samples differ in Japan, none of them used by a song. 32 songs make 122.5 MiB of streams for all editions.
+All samples take 320,978 B (Japan 344,304 B) as 8-bit samples; with the 57,337 B of white noise that is 17,867 B (41,193 B) over the `Streamed` bank of 352 KiB, and `sat_audio.c` then turns the live effects off.
+Record: [m4.1d-sor3-sound.md](../research/m4.1d-sor3-sound.md).
