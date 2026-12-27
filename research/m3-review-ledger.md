@@ -342,3 +342,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1f-disc` | 9 | `e25a951c` (branch) | none | none | Yes | Clean rounds: 3, 5, 8 and 9. Review gate met; merged after `M4.1e-packs`, which it is built on |
 | `M4.1e-budget` | 23 | `20d46e33` (branch) | 1: some object lists' own bytes are in no pack (5.0; Japan's 5.7) | none | No | With the author |
 | `M4.1e-budget` | 24 | `a57989f3` (branch) | none | 1: the most streams beside the list are 56, not 34 | No | Mended |
+| `M4.1e-budget` | 25 | `f412be15` (branch) | none | none | Yes | Clean rounds: 8, 17 and 25 |
