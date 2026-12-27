@@ -28,7 +28,7 @@ PLAY = 0x0E
 LOOK, KEEP = 90, 30
 BUTTONS = "UDLRABCSZYXM"  # bit 0 up, as md_bus.h
 DOORS = {1: (592, 1), 2: (848, 1), 3: (1104, 1), 4: (528, 2), 5: (712, 2)}
-DOORS |= {6: (968, 2), 7: (1224, 2), 8: (1488, 2), 9: (904, 0)}
+DOORS |= {6: (968, 2)}
 WAYS = {1: (300, 160), 2: (384, 172), 3: (450, 215), 4: (312, 220)}
 
 
@@ -184,8 +184,8 @@ def act(ram: Ram, p: int, plan: Plan, t: int, goal: Goal) -> str:
             y = (y, 172, 205, 222)[n & 3]
             return toward(ram, p, x, y, 3) + "B" * (n > 5 and t % 12 < 3)
         go = toward(ram, p, x, y, 3)
-        if press in ("lift", "right"):  # its buttons want a blow from their side
-            press = "B" if ram.b(p + 0x0F) & 1 == (press == "right") else "RL"[press == "lift"]
+        if press == "lift":  # its buttons are on the left, and want a blow
+            press = "L" if ram.b(p + 0x0F) & 1 else "B"
             go = "" if len(go) < 2 and go in "LR" else go
         return go or press * (t % 8 < 3) or "-"
     if what in FIGHT or what in SIX:

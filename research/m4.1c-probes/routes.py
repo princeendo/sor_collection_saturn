@@ -31,10 +31,9 @@ STAGES = " 4:D 20:- 4:D 20:- 4:D 20:- 10:UB 6:UBS 120:- " + "4:D 12:- " * 6
 MENU = " 180:- 4:U 20:- 4:U 20:- "  # back from the options, to ONE PLAYER
 AXEL, BLAZE, SKATE, ZAN, ROO = ("4:R 26:- " * n + "4:- " for n in range(5))
 ZAN_BLAZE = "4:R 26:- 4:R 26:- "
-# The doors of 5.0. A wall parts floor 2: 7 and 8 are reached by the lift at the right
-# end, past the block on floor 1 that the machine behind door 2 opens. The countdown
-# runs out.
-EVERY = (1, 4, 6, 2, 3, 8, 7, 5)
+# The doors of 5.0 that can be reached: walls stop the players at 1,068 on floor 2 and
+# at 1,712 on floor 1, before doors 7 and 8 and the right lift. The countdown runs out.
+EVERY = (1, 4, 6, 2, 3, 5)
 
 
 def whole_games(g: str) -> dict[str, Route]:
@@ -124,13 +123,9 @@ def corridor(bot: Bot, route: Route) -> Goal:
     if ram.b(0x881A) != 4:  # the lift does not work yet
         return 100, 200, ""
     x, floor = DOORS[left[0]] if left else (1450, 1)
-    here, now = ram.b(0x8894), ram.s(P1 + 0x40)
-    right = now > 1064 if here == 2 else bool(left) and left[0] > 6  # which lift
-    if here != floor or (floor == 2 and right != (left[0] > 6)):
-        side = "right" if right else "lift"
-        near, far = (1948, 1988) if right else (100, 60)
-        return (near, 178, side) if here < floor else (far, 214, side)
-    there = abs(x - now) < 12
+    if ram.b(0x8894) != floor:
+        return (100, 178, "lift") if ram.b(0x8894) < floor else (60, 214, "lift")
+    there = abs(x - ram.s(P1 + 0x40)) < 12
     return x, 166 if left and there else 190, "U" if left else "R"
 
 
