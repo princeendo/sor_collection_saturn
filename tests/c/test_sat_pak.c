@@ -1,6 +1,6 @@
 /* sat_pak.c's listing of a synthetic ISO 9660 disc, through a model of libyaul's own walk: records
- * at every place of a sector (D-164), and sectors that fail (cdfs is not told, so the listing must
- * end and say so). */
+ * that end at and near a sector's end (D-164), and sectors that fail (cdfs is not told, so the
+ * listing must end and say so). */
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -90,7 +90,7 @@ bool sat_cd_read(uint32_t fad, uint32_t sectors, void *dst) {
 static void wr32(uint8_t *p, uint32_t v) {
     p[0] = (uint8_t)(v >> 24), p[1] = (uint8_t)(v >> 16), p[2] = (uint8_t)(v >> 8), p[3] = (uint8_t)v;
 }
-/* A record (ECMA-119 9.1: an even length, and never across a sector's end). */
+/* A record (ISO 9660: an even length, and never across a sector's end). */
 static void put(const char *id, uint32_t n, bool dir, uint32_t sector, uint32_t size) {
     const uint32_t len = (33u + n + 1u) & ~1u;
     if (g_at % 2048u + len > 2048u) g_at = (g_at + 2047u) & ~2047u;
