@@ -2288,7 +2288,7 @@ The 57,337 samples that we keep in Sound RAM are the whole sequence. Record: [m4
 
 ## D-163 — *SoR3*'s packs cannot be files of their own on the disc (M4.1e-packs, 2026-12-27)
 
-**Confirmed (Host: counted, and `manifest.py` refuses it).** An edition has 142 packs. `MANIFEST.BIN` may have 8,192 B and takes 32 B for a file, and `sat_pak.h` holds 384 files and 7 folders. With all songs and the other two games' packs not even one edition's packs fit the manifest, and three editions' are more than 384 files.
+**Confirmed (Host: counted, and `manifest.py` refuses it).** An edition has 143 packs. `MANIFEST.BIN` may have 8,192 B and takes 32 B for a file, and `sat_pak.h` holds 384 files and 7 folders. With all songs and the other two games' packs not even one edition's packs fit the manifest, and three editions' are more than 384 files.
 So each edition's packs lie in one file, each on a sector, and the loader must read a part of a file. Record: [m4.1e-sor3-packs.md](../research/m4.1e-sor3-packs.md).
 
 ## D-164 — Yaul's directory reader loses a file whose record ends exactly on a sector's end (M4.1e-packs, 2026-12-27)
