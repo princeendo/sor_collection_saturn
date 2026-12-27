@@ -34,7 +34,7 @@ static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t
 
 /* _dirent_walk of the pinned image's cdfs.o, step for step: a record is taken only when its offset
  * and length together are at most 2,047, else the next sector is read; the count of sectors comes
- * from a sector whose first record is "."; the length is read again only to step on. */
+ * from a sector whose first record is "."; a file's name loses ";1", and a dot before it. */
 static void walk(cdfs_filelist_t *l, sector_t sector) {
     static uint8_t buf[2048];
     uint32_t sectors = 0x7FFFFFFFu, at = 0u;
@@ -55,7 +55,9 @@ static void walk(cdfs_filelist_t *l, sector_t sector) {
         const uint8_t *const r = buf + at;
         if (r[32] > 1u) { /* it takes a name of one letter for "." or ".." */
             cdfs_filelist_entry_t e = { r[25] & 2u ? CDFS_ENTRY_TYPE_DIRECTORY : CDFS_ENTRY_TYPE_FILE, "", rd32(r + 14), rd32(r + 6) + 150u };
-            memcpy(e.name, r + 33, r[32] - (e.type == CDFS_ENTRY_TYPE_FILE ? 2u : 0u)); /* less ";1" */
+            uint32_t n = r[32];
+            if (e.type == CDFS_ENTRY_TYPE_FILE && (n -= 2u) != 0u && r[33u + n - 1u] == '.') n--;
+            memcpy(e.name, r + 33, n);
             if (l->entries_count < l->room) l->entries[l->entries_count++] = e;
         }
         at += len;
@@ -73,6 +75,7 @@ static void cdfs_filelist_read(cdfs_filelist_t *l, const cdfs_filelist_entry_t d
 enum { ROOT = 18, D = 24, E = 32, SECTORS = 40 };
 static uint8_t g_disc[SECTORS][2048];
 static uint32_t g_at, g_first; /* where the next record goes, and its folder's first sector */
+static uint32_t g_last[SECTORS]; /* the record that ends on the sector's end; 0: none */
 static unsigned g_fail_at, g_reads; /* the sector that fails */
 void sat_cd_reset(void) {}
 bool sat_cd_read(uint32_t fad, uint32_t sectors, void *dst) {
@@ -99,6 +102,7 @@ static void put(const char *id, uint32_t n, bool dir, uint32_t sector, uint32_t 
     r[32] = (uint8_t)n;
     memcpy(r + 33, id, n);
     g_at += len;
+    if (g_at % 2048u == 0u) g_last[g_at / 2048u - 1u] = 2048u - len;
 }
 static void open_dir(uint32_t sector) {
     g_first = sector;
@@ -123,6 +127,7 @@ static void files(uint32_t count, int chars) {
 }
 static void start_disc(void) {
     memset(g_disc, 0, sizeof g_disc);
+    memset(g_last, 0, sizeof g_last);
     memset(g_disc[16], 0x20, 2048u); /* text that a walk over records takes for lengths */
     wr32(&g_disc[16][156 + 6], ROOT);
     g_fail_at = 0u;
@@ -135,6 +140,17 @@ static bool have(const char *dir, uint32_t i, int chars) {
     return sat_pak_find(path, &loc) && loc.fad == 1150u + i && loc.size == 7u + i;
 }
 
+/* Yaul gets every directory sector byte for byte, but for the length of a record on its end. */
+static void check_handed_over(void) {
+    for (uint32_t s = ROOT; s < SECTORS; s++) {
+        uint8_t want[2048], got[2048];
+        memcpy(want, g_disc[s], sizeof want);
+        if (g_last[s] != 0u) want[g_last[s]]--;
+        list_sector_read(s, got);
+        assert(memcmp(got, want, sizeof want) == 0);
+    }
+}
+
 /* A disc whose folder DD has `a` files with 9 characters (44 B, as a song), `b` with 5 (40 B) and
  * `c` with 7 (42 B); the last record must end `end` bytes into a sector. */
 static void folder(uint32_t a, uint32_t b, uint32_t c, uint32_t sectors, uint32_t end) {
@@ -142,6 +158,7 @@ static void folder(uint32_t a, uint32_t b, uint32_t c, uint32_t sectors, uint32_
     open_dir(ROOT);
     put("DD", 2u, true, D, 0u);
     put("M.BIN;1", 7u, false, 99u, 1u);
+    put("FOO.;1", 6u, false, 98u, 1u);
     assert(close_dir() == 1u);
     open_dir(D);
     files(a, 9), files(b, 5), files(c, 7);
@@ -150,12 +167,14 @@ static void folder(uint32_t a, uint32_t b, uint32_t c, uint32_t sectors, uint32_
     assert(g_reads == 2u + sectors); /* the volume descriptor, the root, the folder: no more, no less */
     sat_pak_loc_t loc;
     assert(sat_pak_find("M.BIN", &loc) && loc.fad == 249u);
+    assert(sat_pak_find("FOO", &loc) && loc.fad == 248u && !sat_pak_find("FOO.", &loc));
     for (uint32_t i = 0; i < g_n; i++) {
         if (!have("DD/", i, i < a ? 9 : i < a + b ? 5 : 7)) {
             printf("%u, %u and %u files: number %u is lost\n", (unsigned)a, (unsigned)b, (unsigned)c, (unsigned)i);
             assert(false);
         }
     }
+    check_handed_over();
 }
 
 static void test_places(void) {
@@ -189,6 +208,7 @@ static void test_folders(void) {
     assert(close_dir() == 1u);
     assert(sat_pak_init() && g_reads == 5u);
     for (uint32_t i = 0; i < 133u; i++) assert(have(i < 44u ? "" : i < 88u ? "ABCDEFGHIJK/" : "EE/", i, 9));
+    check_handed_over();
 }
 
 /* A listing of SAT_PAK_LIST_MAX may be cut short, and is refused: no file is lost in silence. */

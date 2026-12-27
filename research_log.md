@@ -5,7 +5,8 @@
 - [Record](research/m4.1f-disc.md). Yaul's directory walk drops a record that ends exactly on a sector's end (D-164). `list_sector_read` in `sat_pak.c` now makes such a record's length one byte less, which keeps it; a sector without one is handed over unchanged. The host test walks a synthetic ISO 9660 disc and fails on the old reader.
 - In Mednafen discs with 45 and 77 songs pass the switch check without the filler file, which is out of `build_collection.sh`; the 45-song disc with the old reader stops at `AUDIO/S3_02.ADP`. The 43-song disc without `SOR3_PACKS` passes as before.
 - `jukebox_model.c` knows `SOR3/SFX_JP.PAK`: with Japan's *SoR3* cartridge alone the Sound Room plays all 44 samples.
-- `saturn/liftbench` and `saturn/rendbench` do not build, and did not before this change: their scripts do not copy `boot_handoff.h`.
+- `saturn/liftbench` and `saturn/rendbench` do not build, and did not before this change: their scripts do not copy `boot_handoff.h`, `sat_cd.h` and `sat_cd.c`.
+- Review round 1: the repair stands. The test's model now drops a dot before `;1` as Yaul does, and the test checks that sectors are handed over byte for byte; three wordings corrected.
 
 ## 2026-12-27 — M4.1e-packs: *SoR3*'s packs (Host)
 
