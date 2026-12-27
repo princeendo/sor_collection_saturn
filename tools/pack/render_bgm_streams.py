@@ -6,7 +6,9 @@ For each track in `tools/pack/bgm_tables.json`:
    `-DMDRT_SOUND_LOG`) runs the table's route to a point where the
    game plays and requests no sound (SoR2: Stage 1 paused; SoR1: a menu), and
    injects the track's sound request (`--snd-inject`). The register log then
-   holds that track alone.
+   holds that track alone. SoR3's Z80 makes the FM writes, so its log comes from
+   `tools/audio/sor3_sound_log.c`, which runs the driver without the game
+   (`driver_alone`); a write's place in its frame does not repeat there.
 2. The loop is found in the log: per frame, the YM2612/PSG writes with their
    in-frame master-clock offsets are hashed; the loop is the shortest period P
    after which every frame repeats to the end of the run, from the earliest
@@ -22,12 +24,13 @@ For each track in `tools/pack/bgm_tables.json`:
    CROSSFADE samples fade into the first iteration, so the rejoin is
    continuous.
 
-    python -m tools.pack.render_bgm_streams [--game sor1] survey FIRST LAST [--frames N]
-    python -m tools.pack.render_bgm_streams [--game sor1] render OUT_DIR [--track X ...]
-    python -m tools.pack.render_bgm_streams [--game sor1] check OUT_DIR [--track X ...]
+    python -m tools.pack.render_bgm_streams [--game G] survey FIRST LAST [--frames N]
+    python -m tools.pack.render_bgm_streams [--game G] render OUT_DIR [--track X ...]
+    python -m tools.pack.render_bgm_streams [--game G] check OUT_DIR [--track X ...]
 
-`render` writes OUT_DIR/AUDIO/<name>.ADP and OUT_DIR/AUDIO/<name>.json, and
-OUT_DIR/bgm-report.json. Inputs and outputs are untracked (local/, build/).
+G is sor1, sor2 (the default) or sor3. `render` writes OUT_DIR/AUDIO/<name>.ADP,
+OUT_DIR/AUDIO/<name>.json and OUT_DIR/bgm-report.json. Inputs and outputs are
+untracked (local/, build/).
 """
 
 from __future__ import annotations

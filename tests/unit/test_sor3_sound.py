@@ -15,8 +15,8 @@ from tools.pack import render_bgm_streams as bgm
 REPO = Path(__file__).resolve().parents[2]
 F = bgm.FRAME_MCLK
 
-# A driver with SoR3's entries: the start loads a Z80 program, a request keeps D0's
-# low byte, and a tick hands it over at Z80 $0017 with the flag $0004 and writes the PSG.
+# A driver with SoR3's entries: the start loads a Z80 program, a request keeps
+# D0's low byte, a tick hands it over at Z80 $0017 with flag $0004 and writes the PSG.
 START = """33FC0100 00A11100 33FC0100 00A11200 43F9001A 8100 45F900A0 0000 303C00FF
 14D9 51C8FFFC 33FC0000 00A11200 33FC0000 00A11100 33FC0100 00A11200 4E75"""
 REQUEST = "13C000FF 9F08 4E75"
