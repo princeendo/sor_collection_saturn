@@ -347,13 +347,15 @@ about 1 dB louder (median). The rest is left: more would clip `S2_0E`.
 
 ## SoR2 VDP1 plot margin in crowded frames (M2.3-verify, 2026-12-10)
 
-**Open (Emulator).** On the whole 2P route, VDP1 overruns and drops lists:
-- Streamed: 5 overruns, 4 dropped lists;
-- Synthesized: 16 and 16;
-- Display Original: 287 and 270.
+**Open (Emulator).** On the whole 2P route (stock cartridge), VDP1 overruns and drops lists:
 
-(These are the figures after this session's two fixes, against 18/12,
-~46/39 and 338/304 before.)
+| Mode | Accepted 2026-12-11 | On the kit `SOR1-M33D` (2026-12-26, D-137) |
+| --- | --- | --- |
+| Streamed | 5 overruns, 4 dropped lists | 8 and 8 |
+| Synthesized | 16 and 16 | 24 and 24 |
+| Display Original | 287 and 270 | 299 and 276 |
+
+The clearing polygon that starts higher (D-155) is the change since; `M3.3-emulator`'s tree, without it, still dropped 4 and 16 (Original was not run on it).
 
 **Accepted by Colin (2026-12-11)** as an open item.
 - A drop holds the sprites for one frame and skips one pose. It is
