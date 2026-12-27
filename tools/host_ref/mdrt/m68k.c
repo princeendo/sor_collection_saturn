@@ -1965,6 +1965,24 @@ bool m68k_at_idle_poll(const m68k_t *cpu) {
            (pc >= 6u && idle_poll_at(cpu, pc - 6u, &poll) && poll.len1 == 6u);
 }
 
+bool m68k_idle_poll_done(const m68k_t *cpu) {
+    const uint32_t pc = cpu->pc & 0x00FFFFFFu;
+    idle_poll_t poll;
+    if (cpu->bus.fast_rom == NULL || cpu->bus.fast_wram == NULL) return false;
+    if (!idle_poll_at(cpu, pc, &poll) &&
+        !(pc >= 4u && idle_poll_at(cpu, pc - 4u, &poll) && poll.len1 == 4u) &&
+        !(pc >= 6u && idle_poll_at(cpu, pc - 6u, &poll) && poll.len1 == 6u)) {
+        return false;
+    }
+    const uint32_t bytes = poll.sz == SZ_B ? 1u : poll.sz == SZ_W ? 2u : 4u;
+    uint8_t value = 0u;
+    for (uint32_t i = 0u; i < bytes; i++) {
+        value |= cpu->bus.fast_wram[(poll.target + i) & 0xFFFFu];
+    }
+    const bool loops_on_zero = (poll.op2 & 0xFF00u) == 0x6700u;
+    return loops_on_zero != (value == 0u);
+}
+
 /*
  * remaining is the settled time left in the run; in a relaxed mode the
  * instruction-cycle budget is computed from it only once a poll is found.

@@ -44,7 +44,7 @@ Build a Sega Saturn *Streets of Rage* trilogy collection modeled directly after 
 3. **Play Well *and* Stay Faithful:** Game physics, hitboxes, frame timers, hit-stop counters, RNG, damage formulas, spawn scripts, and enemy AI state machines are decompiled directly from the retail 68000 code operating over the original 64 KiB game-state layout (`g_wram`) and read-only ROM data tables (`CORE.PAK`). Default **Smooth Saturn Mode** removes Genesis 20-sprite/scanline flicker and accidental CPU lag while keeping deliberate combat hit-stop intact; an **Original Limits** toggle restores hardware sprite caps for purists.
 4. **Dual-Mode Audio (Option C):**
    - **`Streamed` Mode (Default — Day-1 Reference Quality):** Build-time reference BGM streams (`1× intro + 1× loop` selected by the accepted §4.1 rule, rendered from the user's ROMs via `ymfm` as 32 kHz 4-bit Stereo ADPCM `.ADP` files on the ISO, aggregate trilogy size **unmeasured**; the historical 25-stream *SoR2* set alone measured 111.6 MiB in `M2.1b`, and later track additions must be counted by `REL-001-build`; 44.1 kHz does not fit the 68EC000, `M0.3`) with the first 32 KiB of each loop point pinned in SCSP Sound RAM for **zero-gap, zero-seek looping** (sample-exact to the render; where a track's two iterations differ at the rejoin, the render fades the head's last 512 samples into the first iteration, as in `S2_13`, `M0.3`), paired with live pre-decoded PCM/PSG sound effects on the SCSP's remaining 30 slots.
-   - **`Synthesized` Mode (Selectable Launch Toggle):** Live chip synthesis driven by each game's sound sequencer (*SoR1/2* 68k drivers in C; *SoR3* Z80 driver via compact Z80 core) feeding calibrated SCSP hardware FM (`ym_scsp.c`) in `M2`. A Slave SH-2 software YM2612 + PSG synth is deferred until after `M2` (§4.2).
+   - **`Synthesized` Mode (Selectable Launch Toggle):** Live chip synthesis driven by each game's sound sequencer (68k drivers in C, *SoR3*'s too: `D-062`, corrected) feeding calibrated SCSP hardware FM (`ym_scsp.c`) in `M2`. A Slave SH-2 software YM2612 + PSG synth is deferred until after `M2` (§4.2).
 5. **Scoped v1 Release vs. Stretch Goals:**
    - **v1 Required (`M0`–`M5`):** Retail trilogy (*SoR1 World* [US/JP], *SoR2* [US, JP/EU], *SoR3* [US, JP *Bare Knuckle III*, EU]) + `LAUNCHER.BIN` (Shelf, Edition/Options card, Sound Room, Art/Manual Viewer) + Saturn Backup RAM (`BUP`) saves + 6-button QoL. Builds gracefully from whichever verified ROMs exist in `local/inputs/`.
    - **Post-v1 Stretch Goals (`STRETCH-001`–`003`):** Curated `.ips`/`.bps` ROM hacks (*SoR1 Plus*, *SoR2 Restoration / Revisited / Sandbox / Syndicate Wars*, *BK3 English Translation + Music Mix*, *TMNT: Shredder's Re-Revenge*).
@@ -167,7 +167,7 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
   COMMON.PAK                   # Stage cards and HUD art every stage loads, read with each stage's base pack (§3.2)
 /SOR3/
   CORE_US.PAK, CORE_JP.PAK, CORE_EU.PAK
-  SFX.PAK, Z80DRV.BIN
+  SFX.PAK, Z80DRV.BIN  # Z80DRV.BIN only if M4.1d-sound finds that the Z80 program is needed
   P_AXEL.PAK, P_BLAZE.PAK, P_SKATE.PAK, P_ZAN.PAK, P_ROO.PAK, P_SHIVA.PAK, P_ASH.PAK
   STG1.PAK .. STG8.PAK
 /AUDIO/
@@ -338,7 +338,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 - Selectable on the `LAUNCHER.BIN` launch card (`Audio: Streamed / Synthesized`) and inside the Sound Room Jukebox (allowing instant A/B listening!).
 - **Sequencer side:**
   - *SoR1* & *SoR2*: Execute the decompiled C sound sequencer (the retained SoR2 driver was verified in the pre-pivot `EXP-0049`/`0061`, but still needs native adaptation and current acceptance in `M2.3-audio`; SoR1 needs its own driver work) once per 60 Hz frame on Master SH-2 (historical cost estimate ~150–250 ticks/frame; remeasure inside complete native gameplay), emitting timestamped YM2612/PSG/DAC events into a lock-free mailbox.
-  - *SoR3*: Run a compact Z80 sound-driver interpreter (the <12 KiB target is unverified; M4.1 measures feasibility) over the 8 KiB Z80 sound RAM + banked sample descriptors (`EXP-0070`).
+  - *SoR3*: The 68000 driver at `$1A8000` in C, as for the other two games; the Z80 only copies FM writes and plays banked samples (`D-062`, corrected). `M4.1d-sound` measures its size.
 - **Synthesis side:**
   - **`M2` backend:** the existing SCSP hardware FM translator (`src/audio/ym_scsp.c` + its 68EC000 sequencer `scsp_seq68k`), on the `Synthesized` Sound RAM layout and slots in §3.2. It needs no Slave SH-2, so the master runs at full speed in both audio modes. Selecting it is a full sound reset (§3.2).
   - **Deferred until after `M2`:** `slave_ym2612.c`, a fixed-point **26,633 Hz** (`53,267 / 2`) YM2612 + PSG core on the Slave SH-2 writing stereo bursts to a Sound RAM ring (`~444` stereo samples/frame) in a layout of its own. Two recorded facts are its entry conditions. Two-way cache mode leaves 2 KiB of cache (`D-077`), so the earlier claim of a `<3.8 KiB` loop locked in cache with 2 KiB of on-chip RAM does not hold as written. And a running slave cost the master about 13% of Stage 1 step time on the console (`D-075`).
@@ -550,13 +550,13 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
 
 ### Milestone `M4` — *Streets of Rage 3 / Bare Knuckle III* Standalone Native C Port (Stock 2 MiB + Optional 4 MiB)
 - **`M4.1` Offline *SoR3* Multi-Edition Packer (`tools/pack/pack_sor3.py`):**
-  - Extract compressed art (`$00149E` bitstream decompressor + Kosinski/Nemesis variants), stage maps, 6-button character sheets (`Axel, Blaze, Skate, Zan` + unlockable `Roo, Shiva`, and `Ash` in *BK3*), Z80 sound banks, and edition data packs (`CORE_US.PAK`, `CORE_JP.PAK`, `CORE_EU.PAK`) from available *SoR3* ROMs + `/AUDIO/S3_*.ADP`.
+  - Extract compressed art (Nemesis, whose inner loop is `$00149E`, and Enigma; `M4.1a-ref` found no caller of the Kosinski routine), stage maps, 6-button character sheets (`Axel, Blaze, Skate, Zan` + unlockable `Roo, Shiva`, and `Ash` in *BK3*), Z80 sound banks, and edition data packs (`CORE_US.PAK`, `CORE_JP.PAK`, `CORE_EU.PAK`) from available *SoR3* ROMs + `/AUDIO/S3_*.ADP`.
 - **`M4.2` 100% Static C Decompilation of *SoR3* (`src/sor3/`):**
   - Enumerate 100% of *SoR3*'s code & jump tables (`gsaurus/sor-disassemblies` read-only lead) across USA, Japan (*Bare Knuckle III*), and Europe editions; isolate regional logic/table deltas cleanly behind `edition_id`.
-  - Lift all gameplay (run/roll, blitz upgrades, special Okamoto meter, branching Stage 4–7 routes, 4 endings), bosses, cutscenes, and menus into clean C (`verify_coverage.py` = 100.0%).
-- **`M4.3` Saturn Video, Dual-Mode Audio (Streamed + Z80 Synth) & QoL:**
+  - Lift all gameplay (run/roll, blitz upgrades, special Okamoto meter, branching routes (stage words 4 to 7), 4 endings (3 in Japan)), bosses, cutscenes, and menus into clean C (`verify_coverage.py` = 100.0%).
+- **`M4.3` Saturn Video, Dual-Mode Audio (Streamed + Synth) & QoL:**
   - Map *SoR3*'s per-cell (`reg 11 = $02`) and per-line (`$03`) scrolling onto VDP2 `NBG0`/`NBG1`.
-  - Wire Day-1 `Streamed` `.ADP` BGM + SCSP PCM SFX, plus compact Z80 sequencer driving the `Synthesized` backend chosen after `M2` (§4.2); native 6-button Saturn pad mapping + `60 Hz / 50 Hz` option for `SOR3_EU` + `BUP` saves.
+  - Wire Day-1 `Streamed` `.ADP` BGM + SCSP PCM SFX, plus the native C sound sequencer driving the `Synthesized` backend chosen after `M2` (§4.2); native 6-button Saturn pad mapping + `60 Hz / 50 Hz` option for `SOR3_EU` + `BUP` saves.
 - **`M4` Gate:** All sampled heavy stages (waterfront, disco, bulldozer, Robo X / Shiva / Neo X) and 2-player co-op hold **locked 60.0 fps** on **stock 2 MiB Mednafen full-cache**; branching routes and regional editions verified; **Console Sign-Off #3**.
 
 ---

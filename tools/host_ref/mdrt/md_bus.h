@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "m68k.h"
 #include "md_dac.h"
@@ -17,7 +18,12 @@ typedef enum {
     MD_BTN_A     = (1u << 4),
     MD_BTN_B     = (1u << 5),
     MD_BTN_C     = (1u << 6),
-    MD_BTN_START = (1u << 7)
+    MD_BTN_START = (1u << 7),
+    /* Six-button pads only (md_system_t.six_button). */
+    MD_BTN_Z     = (1u << 8),
+    MD_BTN_Y     = (1u << 9),
+    MD_BTN_X     = (1u << 10),
+    MD_BTN_MODE  = (1u << 11)
 } md_button_t;
 
 enum { MD_WRAM_SIZE = 0x10000 };
@@ -109,11 +115,27 @@ typedef struct md_system_t {
      * no_lag_pc the 68000's PC then.
      */
     bool no_lag;
+    /*
+     * SoR3 only (M4.1a): a poll loop that its flag already lets out is not a
+     * wait. SoR3's VBlank handler can last over a frame; it then returns to
+     * the loop with the flag clear, and the next VBlank came before the tick
+     * had begun: a lost tick. SoR1's and SoR2's recorded runs rest on the
+     * plain test, so they keep it.
+     */
+    bool no_lag_reads_flag;
     uint64_t no_lag_catchups;
     uint64_t no_lag_cycles;
     uint64_t no_lag_giveups;
     uint64_t no_lag_last;
     uint32_t no_lag_pc;
+    /*
+     * Six-button pads in both ports (M4.1a): the pad counts the falls of TH
+     * ($A10003/5 bit 6) and answers the third and fourth in its own way; the
+     * count starts again when TH has not changed for about 1.5 ms.
+     */
+    bool six_button;
+    uint8_t pad_th_falls[2];
+    int64_t pad_th_mclk[2];
 } md_system_t;
 
 enum { MD_NO_LAG_LIMIT = 256 * 128000 }; /* about 256 frames of 68000 time */
@@ -148,6 +170,28 @@ extern void (*mdrt_port_read)(uint32_t addr, uint8_t size);
 void md_system_set_timing(md_system_t *sys, m68k_timing_t mode);
 void md_system_reset(md_system_t *sys);
 void md_system_set_pad(md_system_t *sys, uint8_t port, uint16_t mask);
+/*
+ * A European console (M4.1a): $A10001 reads $E0 and the VDP status has its PAL
+ * bit. Call it after md_system_init. shortcut: a frame keeps 262 lines, not
+ * 313, so the 68000 has a sixth less time a tick than on the console; add the
+ * lines when a run must show which ticks a PAL console loses.
+ */
+void md_system_set_pal(md_system_t *sys);
+/* The cartridge's product code ($180) starts with code. */
+static inline bool md_rom_is(const uint8_t *rom, uint32_t size, const char *code) {
+    const size_t len = strlen(code);
+    return size >= 0x180u + len && memcmp(rom + 0x180u, code, len) == 0;
+}
+
+#define MD_CODE_SOR1 "MK 00001019-"
+#define MD_CODE_SOR2 "GM MK-1054 "
+#define MD_CODE_SOR3 "GM MK-1539 "    /* USA and Europe */
+#define MD_CODE_SOR3_JP "GM   G-4116-" /* Bare Knuckle III */
+
+static inline bool md_rom_is_sor3(const uint8_t *rom, uint32_t size) {
+    return md_rom_is(rom, size, MD_CODE_SOR3) || md_rom_is(rom, size, MD_CODE_SOR3_JP);
+}
+
 /* Turn the no-lag reference on or off (see md_system_t.no_lag). */
 void md_system_set_no_lag(md_system_t *sys, bool on);
 /* No-lag only: run the 68000, the frame clock held, until it is in a work

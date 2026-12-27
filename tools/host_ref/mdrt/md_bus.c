@@ -281,6 +281,28 @@ static uint16_t md_bus_dma_read16(void *ctx, uint32_t addr) {
 void (*g_md_pad_read_hook)(uint64_t frame, int32_t mclk) = NULL;
 static uint64_t s_pad_read_frame = UINT64_MAX;
 
+enum { MD_PAD_RESET_MCLK = 80000 }; /* about 1.5 ms */
+
+/* How many times TH has fallen in this read of a six-button pad. */
+static uint8_t md_pad_falls(const md_system_t *sys, uint8_t port) {
+    return md_system_abs_mclk(sys) - sys->pad_th_mclk[port] > MD_PAD_RESET_MCLK
+        ? 0u : sys->pad_th_falls[port];
+}
+
+static bool md_pad_th(const md_system_t *sys, uint8_t port) {
+    return (sys->io_ctrl[port] & 0x40u) == 0u || (sys->io_data[port] & 0x40u) != 0u;
+}
+
+/* After a write to a pad's data or control port: th is TH before it. */
+static void md_pad_th_moved(md_system_t *sys, uint8_t port, bool th) {
+    if (!sys->six_button || th == md_pad_th(sys, port)) {
+        return;
+    }
+    const uint8_t falls = md_pad_falls(sys, port);
+    sys->pad_th_falls[port] = th ? (uint8_t)(falls % 4u + 1u) : falls;
+    sys->pad_th_mclk[port] = md_system_abs_mclk(sys);
+}
+
 static uint8_t md_io_read_port(const md_system_t *sys, uint8_t port) {
     if (g_md_pad_read_hook != NULL && port < 2u && sys->frame_count != s_pad_read_frame) {
         s_pad_read_frame = sys->frame_count;
@@ -292,9 +314,14 @@ static uint8_t md_io_read_port(const md_system_t *sys, uint8_t port) {
 
     if (port < 2u) {
         uint16_t pad = sys->pad_state[port];
-        bool th = (ctrl & 0x40u) ? ((out & 0x40u) != 0u) : true;
+        bool th = md_pad_th(sys, port);
 
         in_bits = 0u;
+        const uint8_t falls = md_pad_falls(sys, port);
+        if (th && falls == 3u) {
+            /* C and B as usual, then Mode, X, Y, Z. */
+            pad = (uint16_t)((pad & (MD_BTN_B | MD_BTN_C)) | ((pad >> 8) & 0x0Fu));
+        }
         if (th) {
             in_bits |= 0x40u;
             if (!(pad & MD_BTN_C)) {
@@ -322,11 +349,15 @@ static uint8_t md_io_read_port(const md_system_t *sys, uint8_t port) {
             if (!(pad & MD_BTN_A)) {
                 in_bits |= 0x10u;
             }
-            if (!(pad & MD_BTN_DOWN)) {
-                in_bits |= 0x02u;
-            }
-            if (!(pad & MD_BTN_UP)) {
-                in_bits |= 0x01u;
+            if (falls == 4u) {
+                in_bits |= 0x0Fu;
+            } else if (falls != 3u) {
+                if (!(pad & MD_BTN_DOWN)) {
+                    in_bits |= 0x02u;
+                }
+                if (!(pad & MD_BTN_UP)) {
+                    in_bits |= 0x01u;
+                }
             }
         }
     }
@@ -359,6 +390,7 @@ static uint8_t md_io_read8(md_system_t *sys, uint32_t addr) {
 
 static void md_io_write8(md_system_t *sys, uint32_t addr, uint8_t val) {
     uint32_t reg = addr & 0x1Eu;
+    const bool th[2] = { md_pad_th(sys, 0u), md_pad_th(sys, 1u) };
 
     switch (reg) {
         case 0x02u:
@@ -382,6 +414,8 @@ static void md_io_write8(md_system_t *sys, uint32_t addr, uint8_t val) {
         default:
             break;
     }
+    md_pad_th_moved(sys, 0u, th[0]);
+    md_pad_th_moved(sys, 1u, th[1]);
 }
 
 static uint8_t md_bus_read8(void *ctx, uint32_t addr) {
@@ -951,6 +985,11 @@ void md_system_init(md_system_t *sys, uint8_t wram[static MD_WRAM_SIZE],
     md_power_on_timing(sys);
 }
 
+void md_system_set_pal(md_system_t *sys) {
+    sys->region_reg = 0xE0u;
+    sys->vdp.pal_mode = true;
+}
+
 void md_system_set_timing(md_system_t *sys, m68k_timing_t mode) {
     /* A relaxed mode also clears the refresh period md_system_init set. */
     m68k_set_timing(MD_CPU(sys), mode);
@@ -1137,6 +1176,13 @@ static uint16_t md_merge_end(const md_system_t *sys, uint16_t k) {
  */
 void md_system_set_no_lag(md_system_t *sys, bool on) {
     sys->no_lag = on;
+    sys->no_lag_reads_flag = md_rom_is_sor3(sys->rom, sys->rom_size);
+}
+
+/* The 68000 is where the no-lag reference may start a frame. */
+static bool md_no_lag_waits(const md_system_t *sys) {
+    const m68k_t *cpu = &sys->cpu;
+    return m68k_at_idle_poll(cpu) && !(sys->no_lag_reads_flag && m68k_idle_poll_done(cpu));
 }
 
 /*
@@ -1149,12 +1195,12 @@ void md_system_set_no_lag(md_system_t *sys, bool on) {
  */
 static void md_no_lag_finish(md_system_t *sys) {
     m68k_t *cpu = MD_CPU(sys);
-    if (cpu->stopped || cpu->faulted || m68k_at_idle_poll(cpu)) {
+    if (cpu->stopped || cpu->faulted || md_no_lag_waits(sys)) {
         return;
     }
     sys->no_lag_catchups++;
     uint64_t spent = 0u;
-    while (!m68k_at_idle_poll(cpu) && !cpu->faulted && !cpu->stopped) {
+    while (!md_no_lag_waits(sys) && !cpu->faulted && !cpu->stopped) {
         if (spent >= MD_NO_LAG_LIMIT) {
             sys->no_lag_giveups++;
             sys->no_lag_last = sys->frame_count + 1u;

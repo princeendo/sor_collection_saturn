@@ -18,7 +18,8 @@ Saturn binary (master plan §1.2 rule 1).
 `run_mdrt --lag-free --timing exact` with no `--natives` is the parity
 reference of master plan §5.2: the original 68000 code with an unlimited
 per-frame budget. Before each VBlank, a 68000 that is not yet in a work RAM
-poll loop (the game's frame wait, `TST.x abs / BNE` back, `m68k_at_idle_poll`)
+poll loop (the game's frame wait, `TST.x abs / BNE` back, `m68k_at_idle_poll`;
+on *SoR3* also with a flag that keeps it there, `m68k_idle_poll_done`)
 runs on with the frame clock held, and DMA, the VDP write FIFO and the YM2612
 busy flag finish at once meanwhile, so each logic tick completes inside one
 video frame (`md_system_set_no_lag`, `tests/c/test_md_lag_free.c`). The
@@ -29,8 +30,11 @@ where the CPU reached no poll in about 256 frames of 68000 time
 Both ports read the two-player input script (`pad_script.h`,
 `md_pad_script.h`; `--script FILE` or spans on the command line, `12:R/S`
 gives player 2 Start). `--hold-life` holds both players' life
-(*SoR1* and *SoR2*, by the cartridge's product code; refused on any other, as
-`--start-stage` is; `--natives` is refused on any but *SoR2*). `--pc-first
+(*SoR1*, *SoR2* and *SoR3*, by the cartridge's product code; refused on any
+other, as `--start-stage 1` to `8` is; `--natives` is refused on any but
+*SoR2*). `--six-button` puts such pads in both ports. The console is
+`run_mdrt`'s argument `ntsc-u`, `ntsc-j` or `pal`, and `--japan` or `--europe`
+for `bot_server` (neither: USA). `--pc-first
 FILE` writes the first frame each instruction start ran. `bot_server` takes
 the same `--lag-free` and two-port spans; `sor2_bot.py --reference` records
 routes on the reference, `--p2 mirror` with player 2 copying player 1.

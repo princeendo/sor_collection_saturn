@@ -258,3 +258,41 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1a-ref` | 31 | `9c61fbce` (branch) | 2: the runners' README left out *SoR3*; the driver's load in the execution plan was not Europe's | 1: Japan's screen says "ROUND n START" | No | Fixed on the branch, with the notes |
 | `M4.1a-ref` | 32 | `fde58612` (branch) | 2: two more of Japan's words ("ROUND 5", "OPTION") | 2: tracks of three songs end while the rest loop; "ROUND 5" too | No | Fixed on the branch; `claims.py channels` names those tracks |
 | `M4.1a-ref` | 33 | `92ff44ca` (branch) | 0 | 0 | Yes | First of the two in a row (5 clean in total); round 34 on the same files |
+| `M4.1a-ref` | 34 | `92ff44ca` (branch) | 2: the execution plan's M4 cards used old cartridge file names and called the wrong stages branches | 0 | No | Fixed on the branch |
+| `M4.1a-ref` | 35 | `308e48ed` (branch) | 1: two of the Z80's three sample registers are on the first port, not the second | 1: the plans asked for four endings in Japan, which has three | No | Fixed on the branch |
+| `M3.3-cdread` (the disc reads after the console's failure, EXP-0102) | 1 | `58f7db5f` (branch) | 8: the error text lost the refused answer and the first fault, and was missing on three screens; a retry without the range let late sectors in; a flag that never comes failed every read; the sign-off gave no waiting time; two bench builds; two statements | 9: Mednafen's block is busy too; the photo shows only the root read; the argument for the cause; the repeat count left out; three wide statements; the recovery and the new failure paths had no test | No | Fixed on the branch |
+| `M4.1a-ref` | 36 | `6dca6b0f` (branch) | 0 | 1: "state 8 is out" is false for kind `$4A` of 6.4, which gets up again | No | Fixed on the branch |
+| `M3.3-cdread` | 2 | `1ee00a6c` (branch) | 4: the covers' message hid the launch's fault; a silent pack read under music never counted; a refused music read held each frame half a second; a stale note | 4: the same hidden fault; "every screen" untrue; a song's start gives up; a log line | No | Fixed on the branch |
+| `M3.3-cdread` | 3 | `984fb871` (branch) | 2: a CD block that is only busy stopped a song or failed a pack; a song's failed read shows no fault | 2: the Sound Room could blame the disc for a damaged bank; how long a command is sent again | No | Fixed on the branch |
+| `M3.3-cdread` | 4 | `e0506a01` (branch) | 1: a late answer to the taking of a sector lost it, and the music with it | 0 | No | Fixed on the branch |
+| `M3.3-cdread` | 5 | `6403b71b` (branch) | 0 | 0 | Yes (1 in total) | |
+| `M4.1a-ref` | 37 | `571a62e9` (branch) | 2: state 8 is not the end of kinds `$40`, `$32` and `$38` either; a figure (72, 77) | 2: boss sections do not wait for empty slots; a figure (685, 687) | No | Fixed on the branch |
+| `M4.1a-ref` | 38 | `329e584c` (branch) | 5: which bosses end a section with slots used; kind `$42` in 0.2; an address; a run's condition; a probe that could crash on a freed ROM | 1: the same bosses | No | Fixed on the branch |
+| `M4.1a-ref` | 39 | `c8feaaea` (branch) | 1: a figure of kind `$42` in 0.2 (304, 308) | 0 | No | Fixed on the branch |
+| `M4.1a-ref` | 40 | `0fb79312` (branch) | 0 | 0 | Yes (6 in all, 1 in a row) | |
+| `M4.1a-ref` | 41 | `0fb79312` (branch) | 0 | 1: when kind `$4A`'s slot comes free with a score | No | Fixed on the branch |
+| `M4.1a-ref` | 42 | `d9651310` (branch) | 2: the same line, its figures for Japan and for a score without initials | 1: the same line | No | Fixed on the branch |
+| `M4.1a-ref` | 43 | `490d1e3f` (branch) | 0 | 0 | Yes (7 in all, 1 in a row) | |
+| `M4.1a-ref` | 44 | `490d1e3f` (branch) | 0 | 0 | Yes (8 in all, 2 in a row) | **Done**; rebased onto main without a change to its files |
+| `M3.3-console` | 1 | `c5edb446` (branch) | 4: D-155's figure, *SoR1*'s dropped list not recorded, a code comment on CPU slots, where the line was seen | 7: two of the same; a stale open question, D-157's name reads, two figures of the all-sounds study, the first kit called present | No | Records corrected on the branch; the comment follows once the builds end |
+| `M3.3-console` | 2 | `73e222d7` (branch) | 0 | 0 | Yes (1 in all, 1 in a row) | |
+| `M3.3-console` | 3 | `73e222d7` (branch) | 1: when the shelf cannot be read after play, its error screen is not visible | 6: stale statements (EXP-0102, the M2.3 kit, a path), two gaps in the console checks | No | Being fixed on the branch |
+| `M4.1d-sound` | 1 | `9dba445b` (branch) | 7: request 0 and a fade during an effect, rests, the samples' commands, the Z80's command byte, a comment, a weak test | 1: `S3_19` repeats a silent first pass | No | With the author |
+| `M4.1d-sound` | 2 | `96e88043` (branch) | 4: a stale tool is used again, the drum notes' second byte, `$119`'s start, two gaps in the test | 2: `$119`'s start, a probe that did not run all that the record says | No | With the author |
+| `M4.1d-sound` | 3 | `804e6f43` (branch) | 1: only one of three places that ask for `$11A` is named | 1: `S3_19` starts inside its first notes, with a click | No | With the author |
+| `M3.3-console` | 4 | `aa648841` (branch) | 3: notes that name an older kit | 5: the same, and two notes that the kits made stale | No | Fixed on the branch |
+| `M4.1d-sound` | 4 | `ea90393c` (branch) | 1: the emulator probe fails on `$4xx` effects | 0 | No | Fixed on the branch |
+| `M3.3-console` | 5 | `e1cff285` (branch) | 0 | 5: states in older records that these results made stale | No | Fixed on the branch |
+| `M3.3-console` | 6 | `0b55a90c` (branch) | 1: the matrix limits the Sound Room's Synthesized to *SoR2* | 1: the same | No | Fixed on the branch |
+| `M4.1d-sound` | 5 | `04d5ab7b` (branch) | 0 | 0 | Yes (1) | |
+| `M3.3-console` | 7 | `ae2b964d` (branch) | 0 | 1: the matrix understates Europe at 50 Hz (text of 2026-12-12) | No | Fixed on the branch |
+| `M4.1d-sound` | 6 | `04d5ab7b` (branch) | 1: the log tool asks for a song at the one moment that loses its first instruments; six songs, two called silent | 0 | No | With the author |
+| `M3.3-console` | 8 | `dd5e70a6` (branch) | 0 | 1: D-155 doubles the dropped lists Colin accepted for *SoR2* (4 to 8), D-137 does not say so; two modes not measured | No | Measuring, then the record |
+| `M3.3-console` | 9 | `0b620a98` (branch) | 1: the open entry on *SoR2*'s dropped lists kept the old figures | 2: Original had 163 the day before, not about 270; the cause of the rise is not separated | No | Measuring each change by itself |
+| `M4.1c-routes` | 1 | `89bc3496` (branch) | 8: byte count of what did not run, the options routes miss the stage select, X never pressed, wording | 11: the same two, `+$DF` in Japan, the pillar's countdown, the split by stage missing, others | No | With the author; all 22 scripts replay |
+| `M4.1d-sound` | 7 | `6b1f7a6a` (branch) | 0 | 0 | Yes (2 in all, 1 in a row) | |
+| `M4.1d-sound` | 8 | `6b1f7a6a` (branch) | 1: `S3_0B` lacks three notes that sound with the song before's instruments | 3: a drum clears the running effect's flags, tones go on in mid-note after a pause, special mode stays on in two songs | No | With the author |
+| `M4.1c-routes` | 2 | `206b8017` (branch) | 2: the skip rule for one player is reversed; a wrong variable's name | 2: the closed line of 5.0 is slanted; Japan's further life bars left out | No | With the author |
+| `M3.3-console` | 10 | `4b52dc5a` (branch) | 1: the cause of the dropped lists is shown for Original only | 0 | No | Fixed on the branch |
+| `M3.3-console` | 11 | `b21e894c` (branch) | 0 | 0 | Yes (2 in all, 1 in a row) | |
+| `M3.3-console` | 12 | `b21e894c` (branch) | 0 | 0 | Yes (3 in all, 2 in a row) | **Done**; rebased onto main |
