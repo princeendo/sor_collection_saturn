@@ -889,8 +889,8 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
       | Edition | Searches, lines a frame | Average at 258 and 50 | Most searches, lines | Worst at 258 and 50 |
       | --- | --- | ---: | --- | ---: |
       | USA | 54.6, 68.1 | 3.9% | 255, 299 | 18.0% |
-      | Japan | 50.8, 64.3 | 3.6% | 195, 295 | 14.5% |
-      | Europe | 57.1, 65.9 | 4.0% | 364, 274 | 24.0% |
+      | Japan | 50.8, 64.4 | 3.6% | 195, 295 | 14.5% |
+      | Europe | 57.2, 65.9 | 4.0% | 364, 274 | 24.0% |
 
       A miss is a share, with the measured `S` and `L` and rounded as here, above its figure in this table, average or worst, in any edition.
     - *The machine.* Mednafen with `-ss.dbg_cem full` and `-ss.cart none`: in that mode each row of the cost benchmark was within about 10% of the console (`D-059`). Never the default mode, which undercharges data access, the very thing tested here. Colin was told on 2026-12-27 that this exact mode decides whether the work goes on, and that the same small speed test goes into the next console kit to confirm it. If he asks to have the console's result first, the bulk lift waits for it; if the console shows a miss later, ask him then.
