@@ -59,7 +59,8 @@ from typing import Any
 from tools.pack import adp
 
 RATE = 44100
-SLOT_STEP = 1486 / 2048
+SLOT_UNITS = 1486  # 1/2,048 stream samples per output sample
+SLOT_STEP = SLOT_UNITS / 2048
 ENV_BLOCK = 441  # 10 ms
 WIN = RATE // 10  # 100 ms
 FIT = 3000  # output samples fitted per window
@@ -101,6 +102,27 @@ def model(ch: Sequence[int], n: float, tau: float) -> float:
     if k < 0 or k + 1 >= len(ch):
         return 0.0
     return ch[k] + (ch[k + 1] - ch[k]) * (p - k)
+
+
+def slot_residual(
+    ch: Sequence[int], cap: Sequence[int], p0: int, n0: int, n1: int
+) -> float:
+    """Residual / signal energy of cap[n0:n1] against a slot that is at p0 / 2,048
+    stream samples at output sample 0 and interpolates in 1/64 steps, rounded down.
+    Measured on S3_21 in Mednafen: -62 dB so, -42 exactly, -41 in 1/128 steps."""
+    xy = xx = yy = 0.0
+    for i in range(n0, n1):
+        k, frac = divmod(p0 + i * SLOT_UNITS, 2048)
+        x = 0.0
+        if 0 <= k < len(ch) - 1:
+            x = ch[k] + (ch[k + 1] - ch[k]) * (frac >> 5) / 64
+        y = cap[i]
+        xy += x * y
+        xx += x * x
+        yy += y * y
+    if not xx or not yy:
+        return 1.0
+    return max(1 - xy * xy / (xx * yy), 1e-12)
 
 
 def fit(
@@ -329,14 +351,18 @@ def check_play(
             for name, ref, cap in (("left", left, cl), ("right", right, cr))
         }
         for name, ref, cap in (("left", left, cl), ("right", right, cr)):
-            # From 2 s on, past the launching press's effect, to the end: one quiet
-            # window with much treble has -39 dB of the slot's own interpolation (S3_21).
-            tau, g = taus[name]
-            n0 = start + int(2 * RATE)
-            last = min(end, len(cap))
-            err = sum((cap[i] - g * model(ref, i, tau)) ** 2 for i in range(n0, last))
-            sig = sum(cap[i] * cap[i] for i in range(n0, last))
-            out[f"{name}_resid_db"] = 10 * math.log10(max(err, 1) / sig) if sig else 0.0
+            # Past the launching press's effect to the end. In 1/64 steps, as the slot
+            # plays: S3_21's treble leaves -40 dB against exact interpolation.
+            n0, last = start + int(2 * RATE), min(end, len(cap))
+            at = max(n0, start + math.ceil(first_sound(ref) / SLOT_STEP))
+            p0 = round(-taus[name][0] * SLOT_UNITS)
+            p0 = min(
+                range(p0 - 80, p0 + 81),
+                key=lambda p: slot_residual(ref, cap, p, at, min(at + FIT // 5, last)),
+            )
+            out[f"{name}_resid_db"] = 10 * math.log10(
+                slot_residual(ref, cap, p0, n0, last)
+            )
         out["play_end"] = end
         out["last_sound"] = ends  # of the host decode, of the capture
         out["scan_complete"] = quiet <= min(len(cl), len(cr))
