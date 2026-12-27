@@ -366,8 +366,9 @@ NOTE = [
     "2.2 does not fit at once: its data is a pack of its own, read with the set-up's "
     "streams; the other two are read after the set-up.",
     "No packs for the places of left_out: the game's own order never enters them "
-    "(M4.1a). What only they use is in in_no_pack and streams_in_no_place. These two "
-    "go on the disc too, uncompressed and unpacked, in packs apart.",
+    "(M4.1a). What only they use is in in_no_pack and streams_in_no_place, but for "
+    "program code that they read as data, which is in code. These two lists go on the "
+    "disc too, uncompressed and unpacked, in packs apart.",
     "enigma.py does not give the game's bytes for the maps of enigma_index0; "
     "unpack0() in research/m4.1a-probes/enigma_index0.py does.",
 ]
