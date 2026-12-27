@@ -343,3 +343,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-budget` | 23 | `20d46e33` (branch) | 1: some object lists' own bytes are in no pack (5.0; Japan's 5.7) | none | No | With the author |
 | `M4.1e-budget` | 24 | `a57989f3` (branch) | none | 1: the most streams beside the list are 56, not 34 | No | Mended |
 | `M4.1e-budget` | 25 | `f412be15` (branch) | none | none | Yes | Clean rounds: 8, 17 and 25 |
+| `M4.1e-budget` | 26 | `f412be15` (branch) | 2: the players' name tiles and Zan's weapon kind `$84` are missing in places the tool's runs did not try | none | No | With the author |
