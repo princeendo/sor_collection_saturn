@@ -3,6 +3,7 @@
 This document turns the approved native Sega Saturn *Sonic Jam* architecture into self-contained, low-ambiguity execution contracts for coding agents.
 
 - **Authority split:** [TASKS.md](../TASKS.md) owns task IDs, current statuses, and hard dependency edges; [sonic_jam_master_plan.md](sonic_jam_master_plan.md) owns product behavior, memory budgets, and accepted architectural decisions; [development_plan_audit.md](development_plan_audit.md) records the `1042f08` codebase audit findings (`A01`–`A16`), requirement traceability (`R1`–`R10`), and open product decisions (`Q-001`–`Q-004`).
+- **The cards are contracts as they were planned.** Their status, readiness and "proposed" lines are not kept up to date; [TASKS.md](../TASKS.md) and the records it links have the present state.
 - **Path & command convention:** Exact paths, symbols, structs, and commands refer to verified existing artifacts unless explicitly marked **(proposed)**. Never fabricate CLI flags or treat an untested template as verified.
 
 ---
@@ -492,7 +493,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M2.3-hardware Obtain native SoR2 console acceptance
 
 - **Purpose & requirement served:** Certify **Physical Saturn Satiator Sign-Off #1** on Colin's retail Sega Saturn hardware (both stock 2 MiB RAM and 4 MiB Extended RAM cart) for the complete native `SOR2.BIN` candidate (`R2`, `R3`, `R4`, `R7`, `R10`).
-- **Current status:** `Ready for sign-off` (re-staged 2026-12-17 after EXP-0101, D-138; the 2026-12-11 kit did not load on the console; [record](../research/m2.3-hardware-signoff.md)).
+- **Current status:** `Ready for sign-off`, but its kit is overtaken and not worth running: the present *SoR2* is on `M3.3-hardware`'s kit (2026-12-26; [record](../research/m2.3-hardware-signoff.md)).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Agent prepares a concise hardware test checklist and Satiator card staging bundle from the `MODE1/2352` `BIN/CUE` candidate whose SHA-256s are recorded in `research/m2.3-hardware-signoff.md` (`M2.3-verify`'s image, re-staged after EXP-0101) following `docs/hardware_acceptance.md`, sets task status to `Ready for sign-off`, and records Colin's physical console observations (or diagnoses any hardware-only regression one hypothesis at a time if reported).
   - *Exclusions:* Agents **never** mark `M2.3-hardware` or parent `M2.3` `Done` without Colin's explicit physical Saturn test report (`TASKS.md` line 63, `V11`).
@@ -820,7 +821,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Default `TARGET=sor1` in `saturn/disc/Makefile` (`SOR1_SLICE=0` retains stub if needed); `--wrap` `-fno-lto` pad step at frame start (1.08-frame latency) and sound step after commit (`D-137`); verify `EXP-0101` CD block reset (`D-138`) + `MANIFEST.BIN` reload + `Stack-S = 0x06001E00`; full 1P & 2P Stages 1–8 + police-car bazooka/napalm specials on `-ss.cart none` and `extram4` in both `Streamed` and `Synthesized` modes and both `USA` & `JP` editions; `QA-003` footprint/performance JSON record; stage clean `MODE1/2352` `BIN/CUE` under `build/hardware-m33-sor1/` with `signoff_forms.py` (`DOC-001`).
   - *Exclusions:* Physical Saturn console sign-off is `M3.3-hardware`.
-  - *Deliverables:* Default `TARGET=sor1` build, `research/m3.3-sor1-verification.{md,json}` (proposed), and staged `build/hardware-m33-sor1/`.
+  - *Deliverables:* Default `TARGET=sor1` build, `research/m3.3-sor1-verification.{md,json}` (proposed), and a staged kit (`M3.3-hardware`).
 - **Relevant files, modules, interfaces & reference documents:** `src/sor1/**`, `src/common/**`, `src/audio/ym_scsp.{h,c}`, `src/launcher/ui_jukebox.c`, `saturn/disc/{Makefile,build_collection.sh,footprint.x}`, `tools/saturn/{signoff_forms.py,performance_check.py}`, `docs/sonic_jam_master_plan.md` (§5, §6, §8 `M3.3`).
 - **Prerequisites & dependency IDs:** `M3.3-load`, `M3.3-video`, `M3.3-audio`, `M3.3-user`.
 - **Observable acceptance criteria:**
@@ -839,7 +840,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Stage `M3.3-emulator`'s hash-verified `MODE1/2352` `BIN/CUE` + hardware checklist (`USA` & `JP` boot, 2P co-op + team throw + police bazooka/napalm special, `Streamed` & `Synthesized` audio + Sound Room, `Smooth`/`Original` display, `L+R+Start` shelf switch between `SOR1.BIN` and `SOR2.BIN`, `SOR_COLL_01` save persistence on stock 2 MiB and 4 MiB cart), set status to `Ready for sign-off`, and record Colin's hardware report.
   - *Exclusions:* Agents never set `M3.3-hardware` or `M3.3` to `Done` without Colin's physical console sign-off (`V11`).
-  - *Deliverables:* Staged `build/hardware-m33-sor1/` + checklist, and post-test `research/m3.3-hardware-signoff.md` (proposed).
+  - *Deliverables:* The staged kit + checklist (its folder is in `research/m3.3-hardware-signoff.md`), and Colin's results in that record.
 - **Relevant files, modules, interfaces & reference documents:** `docs/hardware_acceptance.md`, `research/m3.3-sor1-verification.md`, `TASKS.md`.
 - **Prerequisites & dependency IDs:** `M3.3-emulator` (must pass 100% emulator/host gates first).
 - **Concrete implementation guidance:** Follow `V11` and verify multi-game `LAUNCHER.BIN` ↔ `SOR1.BIN` ↔ `SOR2.BIN` transitions preserve `SOR_COLL_01` scores for both titles without cross-slot corruption.

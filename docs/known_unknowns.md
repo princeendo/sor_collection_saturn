@@ -457,14 +457,14 @@ the launcher or a game would stay on its loading screen and show no message.
 *SoR1* queued more VDP2 words than a VBlank can take at 16 screen changes a game, so the end of the writing ran into the shown picture; its build now has the display off for that frame
 ([record](../research/m3.3-video.md)). *SoR2* uses the same queue without that rule, and its loads were not measured.
 
-- **To settle:** count `queue_spill` and the display flag over *SoR2*'s two-player route. If a lit frame is hit, compile the rule for *SoR2* too; that changes `SOR2.BIN`, so not before `M2.3-hardware` is signed off.
+- **To settle:** count `queue_spill` and the display flag over *SoR2*'s two-player route. If a lit frame is hit, compile the rule for *SoR2* too; that changes `SOR2.BIN`, so not while Colin tests the present kit.
 
 ## A save that the BIOS cannot read is replaced (M3.3-user review, 2026-12-25)
 
 `sat_bup_load` starts with the defaults when the read of an existing `SOR_COLL_01` fails, as it does without a record, and the next save then overwrites the record. This is older than `M3.3-user` and the same in every program.
 
 - **Not shown:** it comes from reading the code; no BIOS read error was made.
-- **To settle:** decide whether a read error should stop saving for the session. That changes `LAUNCHER.BIN` and `SOR2.BIN`, so not before `M2.3-hardware` is signed off.
+- **To settle:** decide whether a read error should stop saving for the session. That changes `LAUNCHER.BIN` and `SOR2.BIN`, so not while Colin tests the present kit.
 
 ## *SoR2* leaves held notes sounding while it returns to the shelf (M3.3-audio review, 2026-12-25)
 
@@ -472,7 +472,7 @@ the launcher or a game would stay on its loading screen and show no message.
 shelf's own sound reset, and on a retry or halt screen for as long as it stays. *SoR1* had the same and now ends them (`sor1_sat_sound_end`).
 
 - **Not shown for *SoR2*:** it comes from reading the code; *SoR1*'s was heard in a recording.
-- **To settle:** call the same few writes in *SoR2*. That changes its game code, so not before `M2.3-hardware` is signed off.
+- **To settle:** call the same few writes in *SoR2*. That changes its game code, so not while Colin tests the present kit.
 
 ## An option that plays every *SoR2* effect (Colin's idea, 2026-12-26)
 

@@ -52,11 +52,10 @@ across active `tools/` and `tests/`, temporary baseline retired), and
 `DOC-001` (board graph check and single-source sign-off form generator) are
 Done at the Host tier.
 
-The outstanding evidence is the full archived kit and staged-image
-smoke tests (`QA-002`), matched emulator performance captures (`QA-003`),
+The outstanding evidence is matched emulator performance captures (`QA-003`),
 merged transition/PAL emulator runs (`QA-004`, `QA-005`), and independently
 reviewed full coverage captures (`COV-001`). The physical playtest remains
-with Colin (`M2.3-hardware`). The Windows checkout has the verified base
+with Colin (`M2.3-hardware`, `M3.3-hardware`). The Windows checkout has the verified base
 BIN/CUE pair. Generated media and local captures stay outside Git.
 
 ## QA-001 and QA-002

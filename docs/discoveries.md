@@ -1999,7 +1999,7 @@ still open. Record: [research/m2.3-user.md](../research/m2.3-user.md).
 
 ## D-138 — Every executable resets the CD block at boot; the launcher reads MANIFEST.BIN on every boot (2026-12-17)
 
-**Verified (Emulator); console cause open.** The M2.3-hardware kit did not
+**Verified (Emulator); partly settled on the console (2026-12-26, `docs/known_unknowns.md`).** The M2.3-hardware kit did not
 load on Colin's Saturn with a Satiator, but boots in Mednafen and Emir.
 - **CD block:** libyaul's `cd_block_sectors_read` resets only partition 0
   and waits, with no time limit, for sectors there; it never routes
@@ -2019,8 +2019,8 @@ load on Colin's Saturn with a Satiator, but boots in Mednafen and Emir.
   screen with the boot stage (1 red … 8 white, `sat_hw.h`; mark 6 grey
   when CR1's repeat count is non-zero, H6).
 
-Record: [EXP-0101](../research/experiments/EXP-0101/README.md). Settles
-on the console with `SOR2-M23` (see docs/known_unknowns.md).
+Record: [EXP-0101](../research/experiments/EXP-0101/README.md). A build
+with the reset starts on the console (`SOR1-M33`); no run there compares it with one that has none.
 
 ## D-137 — M2.3-verify: the native SoR2 is the default and passes its gates; VDP1 drops accepted (2026-12-11)
 

@@ -49,9 +49,9 @@ On December 3, 2026, Colin reset the project onto the **True *Sonic Jam* Archite
 
 | Deliverable | Binary | Required Retail Editions | Stock 2 MiB | 4 MiB Cache | 2P Co-op | Streamed Audio | Synth Audio | BUP Saves | Hardware Sign-Off |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Collection Hub** | `LAUNCHER.BIN` | Dynamic (`MANIFEST.BIN`) | Pending (`M1`) | Pending (`M1`) | 2-Pad UI | Pending (`M1`) | Pending (`M2`) | Platform verified (`M0`); UI pending (`M1`) | Pending (`REL-001-hardware`) |
+| **Collection Hub** | `LAUNCHER.BIN` | Dynamic (`MANIFEST.BIN`) | Emulator; gallery pending (`M1.3-gallery`) | Emulator; gallery pending (`M1.3-gallery`) | 2-Pad UI | Emulator | Emulator (*SoR2*'s songs) | Emulator | Pending (`REL-001-hardware`) |
 | **Streets of Rage 2** | `SOR2.BIN` | USA, JP, EU (Host + Emulator), EU50 host model | Emulator | Emulator | 2P route (Emulator) | Emulator | Emulator | Emulator | Ready for sign-off, D-137 accepted at Emulator tier |
-| **Streets of Rage** | `SOR1.BIN` | `USA`, `JP` (*Bare Knuckle*) | Pending (`M3`) | Pending (`M3`) | Pending (`M3`) | Pending (`M3`) | Pending (`M3`) | Pending (`M3`) | Pending (`M3`) |
+| **Streets of Rage** | `SOR1.BIN` | `USA`, `JP` (*Bare Knuckle*) | Emulator | Emulator | 2P route (Emulator) | Emulator | Emulator | Emulator | Ready for sign-off (`M3.3-hardware`) |
 | **Streets of Rage 3** | `SOR3.BIN` | `USA`, `JP` (*BK III*), `EU` | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) |
 
 ---
@@ -90,7 +90,7 @@ acceptance, commands, failure/recovery cases and replanning conditions.
 | `INV-001` | Done (Host, superseded by implemented ownership rules) | `M2.2b` | [Triage](research/m2.2c-never-ran-triage.md), [site audit](research/m2.2c-outside-slice-audit.md), [checker](tools/decomp/verify_coverage.py) and [merged result](research/m2.3-sor2-verification.md). Input completeness belongs to COV-001. |
 | `ENV-002` | Done (Host, Windows CLANG64 23.1.5, 2026-12-12) | `ENV-001` | [Preflight](docs/project_checks.md). Windows CLANG64 23.1.5 passes C11 and ASan/UBSan probes; full `pytest -q -ra` passes (579 passed, 2 macOS-only skips). |
 | `QA-001` | Done (Host utility) | `M2.3-verify` | [Pinned kit verifier](docs/project_checks.md). Full destination run belongs to QA-002. |
-| `QA-002` | Blocked (its kit is overtaken: `M2.3-hardware`; nothing to do unless Colin wants that kit's checks made again) | `QA-001` | [Verify the transfer and smoke-test staged CUEs](docs/project_checks.md). The pinned 2026-12-11 kit did not load on the console ([EXP-0101](research/experiments/EXP-0101/README.md)); the re-staged kit is not pinned. |
+| `QA-002` | Blocked (its kit is overtaken: `M2.3-hardware`; nothing to do unless Colin wants that kit's checks made again) | `QA-001` | [Verify the transfer and smoke-test staged CUEs](docs/project_checks.md). The 2026-12-11 kit did not load on the console ([EXP-0101](research/experiments/EXP-0101/README.md)); `research/m23-kit.sha256` pins the re-staged one. |
 | `QA-003` | In progress | `M2.3-verify` | [Memory and performance tools](docs/project_checks.md). Synthetic tests pass. Matched emulator captures pending. |
 | `QA-004` | Ready | `M2.3-verify` | [Merged transition tests](docs/project_checks.md) including audio restarts. |
 | `QA-005` | Ready | `INV-002` | [PAL source and output verification](docs/project_checks.md). |
