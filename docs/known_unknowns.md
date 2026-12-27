@@ -464,6 +464,8 @@ shelf's own sound reset, and on a retry or halt screen for as long as it stays. 
 
 No recorded game of the three cartridges enters doors 7 and 8. In trial runs on the USA cartridge the players stopped before them: at place 1,068 on floor 2, about 1,660 on floor 1 and 804 on floor 0, while the
 doors stand at 1,224 and 1,488 on floor 2. The game has the doors, the rooms and a second lift at the right end that answers only at scroll `$6C0`. M4.1a entered 5.3 only by writing the section.
+Where the players stop depends on their depth: the place is 844 + depth on floor 2, 580 + depth on floor 0 and about 1,452 + depth on floor 1 (review of round 5, USA). No compare with these numbers was found, so they may come from the map's collision data; not shown.
+On floor 0 stands door 9, at 904, behind such a stop too.
 
 - **Not shown:** whether anything opens the way, or whether the right half is left over and cannot be entered.
 - **To settle:** find what limits the scroll of 5.0 on each floor (`$FF8880`), and whether any state of the game lifts it. Until then `M4.1e-packs` should keep 5.3's data and `M4.2` its code.
