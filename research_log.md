@@ -11,7 +11,7 @@
 - MANIA's speed in the emulator (code of `251fd636`, no cartridge, Streamed, two players, life held). `2p-ab-brawl` with MANIA picked in the options, 141,300 frames, never leaves Stage 1: 11 late frames, 0 sprite lists dropped.
   The same fight begun in stages 3 to 8, 40,000 frames each: 11, 9, 9, 10, 10 and 10 late frames, of which 8 or 9 a run come before frame 2,700 (boot, menus, the stage's load); lists dropped 0, 1, 0, 0, 6 and 1. Every last picture equals the cartridge's.
 - The review found that "Cannot load LAUNCHER.BIN" could not be read after play in either game: the renderer's registers hid the text. Mended, and seen in the emulator in both games ([EXP-0102](research/experiments/EXP-0102/README.md)). The kit with it is `SOR1-M33D`.
-- Colin played *SoR1* on the console up to just before the final boss, where he lost: "I think the game works fine" (Hardware, one console; which kit, and whether the two picture faults were gone, he did not say). The last fight and the ending have not been seen on a console.
+- Colin played *SoR1* on the console with `SOR1-M33B` up to just before the final boss, where he lost: "I think the game works fine" (Hardware, one console; that kit still has the two picture faults). The last fight and the ending have not been seen on a console.
 - Next: Colin's run of `SOR1-M33D`. Neither picture change has been on a console.
 
 ## 2026-12-26 — M3.3-hardware: the console could not read the collection's first file (Hardware, then Emulator)
