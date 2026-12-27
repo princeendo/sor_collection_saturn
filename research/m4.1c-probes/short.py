@@ -1,4 +1,4 @@
-"""The short routes of M4.1c: attract, options, battle, and a second player who joins."""
+"""The short routes of M4.1c: attract, options, battle, a second player who joins."""
 
 from __future__ import annotations
 

@@ -1,7 +1,8 @@
 """Plays a whole game of SoR3 and records it as a pad script (M4.1c).
 
-whole.py NAME [SEED] plays the route NAME of routes.py and writes $OUT/NAME.txt and
-$OUT/NAME.log. $OUT/lab.dylib comes from research/m4.1a-probes/build.sh.
+whole.py NAME [SEED [KEEP]] plays the route NAME of routes.py and writes $OUT/NAME.txt
+and $OUT/NAME.log; KEEP goes on from that frame of the $OUT/NAME.txt already there.
+$OUT/lab.dylib comes from research/m4.1a-probes/build.sh.
 
 Every 30 frames it tries some plans (go there, hit, jump, throw, special ...) for 90
 frames each from the same state, and keeps the one that scores best.
@@ -44,6 +45,14 @@ def spans(frames: list[tuple[int, int]]) -> Iterator[str]:
     for (a, b), run in itertools.groupby(frames):
         both = names[a] + (f"/{names[b]}" if b else "")
         yield f"{sum(1 for _ in run)}:{both}"
+
+
+def unpack(text: str) -> Iterator[tuple[int, int]]:
+    """The pads of each frame of a script's spans."""
+    for span in text.split():
+        ticks, pads = span.split(":")
+        one, _, two = pads.partition("/")
+        yield from itertools.repeat((mask(one), mask(two or "-")), int(ticks))
 
 
 class Ram:
@@ -221,6 +230,7 @@ class Bot:
         self.dull = 0
         self.doors: set[int] = set()  # of stage 5, that were taken
         self.door = 0  # the one to take next
+        self.way = 0  # through stage 4
         self.next = 0xFF  # the character to continue with
         self.fault = False
 
@@ -230,11 +240,8 @@ class Bot:
 
     def press(self, text: str) -> None:
         """Run spans of the script's form and record them."""
-        for span in text.split():
-            n, pads = span.split(":")
-            a, _, b = pads.partition("/")
-            for _ in range(int(n)):
-                self.keep(mask(a), mask(b or "-"))
+        for a, b in unpack(text):
+            self.keep(a, b)
 
     def keep(self, a: int, b: int) -> None:
         self.step(a, b)
@@ -282,7 +289,10 @@ class Bot:
         mode = ram.h(0xFB00)
         if mode in (0x20, 0x22, 0x0C, 0x24, 0x2C) or ram.place() != place:
             wrong = place == (5, 0) and ram.b(0x88E3) != self.door
+            wrong |= place == (4, 0) and ram.b(0xFB08) != self.way
             score += -20000 if wrong else 20000
+        elif place == (4, 0) and ram.b(0xFB08) not in (0, self.way):
+            score -= 20000
         elif mode == 0x34:
             score -= 90000
         elif not cleared and ram.b(0x8823):
@@ -371,8 +381,10 @@ def write(bot: Bot, path: Path, what: str) -> None:
 def main() -> None:
     from routes import ROUTES, run
 
-    name, seed = sys.argv[1], int(sys.argv[2]) if sys.argv[2:] else 1
-    run(ROUTES[name], name, seed, Path(os.environ["OUT"]))
+    name = sys.argv[1]
+    seed = int(sys.argv[2]) if sys.argv[2:] else 1
+    keep = int(sys.argv[3]) if sys.argv[3:] else 0
+    run(ROUTES[name], name, seed, Path(os.environ["OUT"]), keep)
 
 
 if __name__ == "__main__":

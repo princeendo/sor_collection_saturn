@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 
 from replay import ROUTES, header
-from whole import P1, P2, PLAY, SLOTS, Bot, mask
+from whole import P1, P2, PLAY, SLOTS, Bot, unpack
 
 BY_REGION = {"ntsc-u": "u", "ntsc-j": "j", "pal": "e"}
 
@@ -29,37 +29,33 @@ def reach(name: str) -> None:
     place = None
     body = " ".join(x for x in text.splitlines() if not x.startswith("#"))
     frame = 0
-    for span in body.split():
-        ticks, pads = span.split(":")
-        a, _, b = pads.partition("/")
-        one, two = mask(a), mask(b or "-")
-        for _ in range(int(ticks)):
-            bot.step(one, two)
-            frame += 1
-            mode = ram.h(0xFB00)
-            if not modes or modes[-1] != mode:
-                modes.append(mode)
-                if mode == 0x26:
-                    scenes.append(ram.h(0x88EC))
-            if mode != PLAY:
-                continue
-            if ram.place() != place:
-                place = ram.place()
-                sections.append((place, frame))
-                if place == (5, 0) or place[0] == 5 and ram.b(0x88E3) not in doors:
-                    doors.append(ram.b(0x88E3))
-            ways.add(ram.b(0xFB08))
-            over |= ram.b(0xF518)
-            for i, p in enumerate((P1, P2)):
-                state = ram.h(p)
-                states.add(state)
-                if 0 < state < 0x5A:
-                    who[i].add(ram.h(p + 0x0C))
-                if state:
-                    lives = ram.h(p + 0x8A)
-                    lost[i] += (was[i] - lives) & 0xFFFF == 1
-                    was[i] = lives
-            kinds |= {ram.h(s + 0x0C) for s in SLOTS if ram.h(s)}
+    for one, two in unpack(body):
+        bot.step(one, two)
+        frame += 1
+        mode = ram.h(0xFB00)
+        if not modes or modes[-1] != mode:
+            modes.append(mode)
+            if mode == 0x26:
+                scenes.append(ram.h(0x88EC))
+        if mode != PLAY:
+            continue
+        if ram.place() != place:
+            place = ram.place()
+            sections.append((place, frame))
+            if place == (5, 0) or (place[0] == 5 and ram.b(0x88E3) not in doors):
+                doors.append(ram.b(0x88E3))
+        ways.add(ram.b(0xFB08))
+        over |= ram.b(0xF518)
+        for i, p in enumerate((P1, P2)):
+            state = ram.h(p)
+            states.add(state)
+            if 0 < state < 0x5A:
+                who[i].add(ram.h(p + 0x0C))
+            if state:
+                lives = ram.h(p + 0x8A)
+                lost[i] += (was[i] - lives) & 0xFFFF == 1
+                was[i] = lives
+        kinds |= {ram.h(s + 0x0C) for s in SLOTS if ram.h(s)}
     print(f"{name}: {frame} frames")
     print("  sections", " ".join(f"{s}.{n}:{f}" for (s, n), f in sections))
     print("  way", *sorted(ways - {0}), "| doors", *sorted(set(doors) - {0}), end=" | ")

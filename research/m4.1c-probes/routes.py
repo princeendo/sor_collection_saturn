@@ -2,14 +2,28 @@
 
 from __future__ import annotations
 
+import itertools
 import time
 from pathlib import Path
 from typing import TextIO
 
 from short import SHORT
-from whole import DOORS, P1, P2, PLAY, SLOTS, WAYS, Bot, Goal, Route, machine, write
+from whole import (
+    DOORS,
+    P1,
+    P2,
+    PLAY,
+    SLOTS,
+    WAYS,
+    Bot,
+    Goal,
+    Route,
+    machine,
+    unpack,
+    write,
+)
 
-# Pads from the menu on. Down moves its cursor, on the select screen Right the character.
+# Pads from the menu on: Down for its cursor, Right for the character.
 ONE = " 6:S 180:- "
 TWO = " 6:D 20:- 6:S 180:- "
 OPTIONS = " 4:D 20:- 4:D 20:- 6:S 120:- "
@@ -37,7 +51,7 @@ def whole_games(g: str) -> dict[str, Route]:
         ),
         "2p": Route(
             g,
-            "Zan and Blaze, hardest level, way 4, every door of stage 5, late in 5.0, stage 7",
+            "Zan and Blaze, hardest level, way 4, every door of 5.0, late, stage 7",
             start=hardest + TWO + ZAN_BLAZE,
             two=True,
             way=4,
@@ -147,7 +161,9 @@ def wait(bot: Bot, route: Route) -> None:
         bot.press("4:C 26:-")
 
 
-def play(bot: Bot, route: Route, log: TextIO, until: int) -> None:
+def play(
+    bot: Bot, route: Route, log: TextIO, until: int, path: Path | None = None
+) -> None:
     """Play on to the ranking, or to frame UNTIL."""
     ram, begin = bot.ram, time.time()
     place, mode, count, who = None, 0, 0, 0
@@ -170,6 +186,8 @@ def play(bot: Bot, route: Route, log: TextIO, until: int) -> None:
             continue
         if ram.place() != place:
             place = ram.place()
+            if path:  # what there is so far
+                write(bot, path, route.what)
             if place[0] == 5 and place[1]:
                 bot.doors.add(ram.b(0x88E3))
             note("SECTION", *place, "door", ram.b(0x88E3), "timer", ram.h(0x88EA))
@@ -191,12 +209,21 @@ def play(bot: Bot, route: Route, log: TextIO, until: int) -> None:
     note("fault" if bot.fault else "end")
 
 
-def run(route: Route, name: str, seed: int, out: Path) -> None:
+def run(route: Route, name: str, seed: int, out: Path, keep: int = 0) -> None:
+    """Record a route; KEEP: go on from this frame (before 5.0) of the script there."""
     bot = Bot(route.cartridge, route.six, route.hold, route.two, seed)
     if route.play:
         route.play(bot)
     else:
-        menus(bot, route)
+        if keep:
+            old = (out / f"{name}.txt").read_text().splitlines()
+            frames = unpack(" ".join(x for x in old if not x.startswith("#")))
+            for one, two in itertools.islice(frames, keep):
+                bot.keep(one, two)
+        else:
+            menus(bot, route)
+        bot.way = route.way
         with (out / f"{name}.log").open("w") as log:
-            play(bot, route, log, route.frames)
+            play(bot, route, log, route.frames, out / f"{name}.txt")
+        bot.press("1200:-")  # the ranking, to the logo
     write(bot, out / f"{name}.txt", route.what)
