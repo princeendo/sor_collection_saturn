@@ -12,7 +12,7 @@
  * sum at power-on ($000374), which reads everything. BUDGET_OUT.txt gets a line
  * "run NAME" (BUDGET_NAME) and one for each different use: "nem", "que" (Nemesis, some
  * tiles a frame), "eni" or "dma", the place, source, target, length (dma) or added word
- * (eni), how often, how often in mode $0E, the first and the last frame, the kinds of the
+ * (eni), how often, how often but for set-ups, the first and the last frame, the kinds of the
  * two players at the first; "obj", a place and the kinds of its objects, and
  * "live", those that were there in play, not left in work RAM by the place before; "vdp", the largest
  * demand of a place (picture() below); and "cpu", what the 68000 reads there a frame
@@ -81,6 +81,7 @@ static unsigned place(void) {
 
 static void use(char kind, uint32_t src, uint32_t dst, uint32_t len) {
     const uint8_t here = (uint8_t)place();
+    const unsigned mode = word(0xFB00u);
     uint32_t h = (src * 2654435761u ^ dst * 40503u ^ len * 97u ^ here * 7919u ^ (uint32_t)kind) & (USES - 1u);
     for (;; h = (h + 1u) & (USES - 1u)) {
         use_t *u = &s_uses[h];
@@ -93,7 +94,7 @@ static void use(char kind, uint32_t src, uint32_t dst, uint32_t len) {
         }
         if (u->kind == kind && u->place == here && u->src == src && u->dst == dst && u->len == len) {
             u->count++;
-            u->play += word(0xFB00u) == 0x0Eu;
+            u->play += mode == 0x0Eu || mode == 0x20u || mode == 0x22u || mode == 0x32u || mode == 0x4Au;
             u->last = s_frame;
             return;
         }

@@ -424,6 +424,12 @@ SHARED = {
     "jp": ["245C8E+15", "114B00+40"],
 }
 SHARED["eu"] = SHARED["us"]
+# What is not code below $050000. A table that core() loses would be called code.
+TABLES = {"us": 78_312, "jp": 79_134, "eu": 78_312}
+# Bytes there that a place reads though they are code: this many at most, but for two
+# asked-for places of Japan's, which read most of $000200-$001CEA.
+ODD = 42
+ASTRAY = {("jp", "6.0"): 4_177, ("jp", "7.0"): 4_062}
 # How many streams only the code names. More would mean that a record is lost.
 STRAY = {"us": 3, "jp": 5, "eu": 3}
 
@@ -457,11 +463,11 @@ def missing(
 
 
 def faults(
-    layout: Mapping[str, Any], place: str, shared: Iterable[str] = ()
+    layout: Mapping[str, Any], place: str, shared: Iterable[str] = (), odd: int = ODD
 ) -> list[str]:
     """What missing() cannot see, because what no pack explains becomes "other art" or
-    "data": art or animations there of a kind that the place does not name. `shared` is
-    known and explained."""
+    "data": art or animations there of a kind that the place does not name (`shared` is
+    known and explained), and more than `odd` bytes of the program's part."""
     here = layout["places"][place]
     tables = {k: t for key, t in layout["kinds"].items() for k in key.split()}
     listed = [x for t in tables.values() for part in t.values() for x in part]
@@ -469,9 +475,11 @@ def faults(
     if "kinds" not in here:  # a screen shows players' art without their packs
         known += [x for k in layout["players"].values() for x in tables[k]["art"]]
     rest = shape_of([*here["other_art"], *here["data"]])
+    low = size(rest) - size(without(merge(rest), [(0, PROGRAM)]))
     rest = without(merge(rest), merge(shape_of(known)))
     strange = without(rest, without(rest, merge(shape_of(listed))))
-    return [f"{x} of a kind not named" for x in hexes(strange)]
+    out = [f"{x} of a kind not named" for x in hexes(strange)]
+    return out if low <= odd else [*out, f"{low} B of tables that the core lacks"]
 
 
 def partition(
@@ -725,11 +733,13 @@ def edition(out: Path, name: str, code: set[Stream]) -> tuple[Any, Any]:
         asked = [f"{x[1]:06X}" for x in streams if streams_at(streams[x], also)]
         with_players = layout["places"][label]["players"]
         gone = missing(layout, label, [*bits, *sent], asked, with_players)
-        gone += faults(layout, label, SHARED[name])
+        gone += faults(layout, label, SHARED[name], ASTRAY.get((name, label), ODD))
         if p < IN_PLAY and vdp[p][5] and not dmas:
             gone.append("DMA counted, none listed")
         if gone:
             lost[label] = gone
+    if size(tables) != TABLES[name]:
+        lost["core"] = [f"{size(tables)} B, not {TABLES[name]}"]
     if len(layout["streams_in_no_place"]) != STRAY[name]:
         lost["no place"] = [x for _, x in layout["streams_in_no_place"]]
     if lost:
@@ -928,10 +938,13 @@ def report(out: Path) -> None:
         figures["editions"][name], layout["editions"][name] = edition(
             out, name, code[name]
         )
-    tables = max(e["core"]["with_index"] for e in figures["editions"].values())
+    tables = max(e["core"]["bytes"] for e in figures["editions"].values())
     # A list in High WRAM of the open packs' spans (address, size, where it lies).
     listed = 12 * max(e["span_list"]["spans"][0] for e in figures["editions"].values())
     figures["span_list"] = listed
+    # With the tables in High WRAM the animations must still be found in Low WRAM: the
+    # same list there too, and the core's own index can be dropped.
+    tables += listed
     figures["high_wram_left"] = [
         {
             "rate": rate,

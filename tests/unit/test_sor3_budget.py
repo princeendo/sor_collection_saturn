@@ -155,6 +155,10 @@ def test_an_enemy_that_the_place_does_not_name_is_found() -> None:
     here["other_art"] = ["050010+80"]  # Axel's art, his animations and nobody's
     assert faults(layout, "2.2") == ["050010+50 of a kind not named"]
     assert faults(layout, "2.2", ["050010+30"]) == ["050040+20 of a kind not named"]
+    here["data"] = ["000400+2B"]  # code read as data, or a table that the core lost
+    assert faults(layout, "2.2")[-1] == "43 B of tables that the core lacks"
+    here["data"] = ["000400+2A"]
+    assert faults(layout, "2.2") == ["050010+50 of a kind not named"]
     del here["kinds"]  # a screen may show a player, but must name his animations
     assert faults(layout, "2.2") == ["050040+20 of a kind not named"]
 
