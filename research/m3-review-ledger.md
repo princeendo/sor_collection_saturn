@@ -290,3 +290,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-console` | 8 | `dd5e70a6` (branch) | 0 | 1: D-155 doubles the dropped lists Colin accepted for *SoR2* (4 to 8), D-137 does not say so; two modes not measured | No | Measuring, then the record |
 | `M3.3-console` | 9 | `0b620a98` (branch) | 1: the open entry on *SoR2*'s dropped lists kept the old figures | 2: Original had 163 the day before, not about 270; the cause of the rise is not separated | No | Measuring each change by itself |
 | `M4.1c-routes` | 1 | `89bc3496` (branch) | 8: byte count of what did not run, the options routes miss the stage select, X never pressed, wording | 11: the same two, `+$DF` in Japan, the pillar's countdown, the split by stage missing, others | No | With the author; all 22 scripts replay |
+| `M4.1d-sound` | 7 | `6b1f7a6a` (branch) | 0 | 0 | Yes (2 in all, 1 in a row) | |
