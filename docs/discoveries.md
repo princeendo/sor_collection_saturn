@@ -766,8 +766,8 @@ is within 0–10% of Mednafen 1.32.1 with `-ss.dbg_cem full`, and most are
 lines (Mednafen 8.00, 56 cycles a line), High WRAM 1.93 (1.88), and cached
 code 1.00. A load that hits costs 1.50, as in Mednafen. The largest gap is
 VDP2 VRAM stores (5.15 against 4.69). Emir and Mednafen's default mode
-charge nothing for code fetch and undercharge data access, so neither
-predicts console timing. This is consistent with the route benchmark's
+charge nothing for code fetch, and Emir undercharges data access too
+(Mednafen's two modes agree on it), so neither predicts console timing. This is consistent with the route benchmark's
 console frames being about 2% slower than Mednafen full's since EXP-0064.
 See [hwcost.md](../research/experiments/EXP-0035/hwcost.md).
 
