@@ -328,6 +328,15 @@ def check_play(
             )
             for name, ref, cap in (("left", left, cl), ("right", right, cr))
         }
+        for name, ref, cap in (("left", left, cl), ("right", right, cr)):
+            # From 2 s on, past the launching press's effect, to the end: one quiet
+            # window with much treble has -39 dB of the slot's own interpolation (S3_21).
+            tau, g = taus[name]
+            n0 = start + int(2 * RATE)
+            last = min(end, len(cap))
+            err = sum((cap[i] - g * model(ref, i, tau)) ** 2 for i in range(n0, last))
+            sig = sum(cap[i] * cap[i] for i in range(n0, last))
+            out[f"{name}_resid_db"] = 10 * math.log10(max(err, 1) / sig) if sig else 0.0
         out["play_end"] = end
         out["last_sound"] = ends  # of the host decode, of the capture
         out["scan_complete"] = quiet <= min(len(cl), len(cr))
