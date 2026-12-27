@@ -77,7 +77,7 @@ ROUTES |= {f"eu-{k}": r for k, r in whole_games("e").items() if k != "1p-roo"}
 ROUTES |= SHORT
 ROUTES |= {
     "us-1p-skate": easy("u", "Skate, six buttons, EASY, way 1, the early end", "B"),
-    "jp-1p-sammy": easy("j", "Sammy, six buttons, EASY, way 1, stage 7", "S"),
+    "jp-1p-sammy": easy("j", "Sammy, six buttons, EASY, way 1, on to stage 6", "S"),
     "us-shiva": hidden("u", "Life not held: Axel, then Shiva", "B", (2,)),
     "jp-ash-shiva": hidden("j", "Life not held: Axel, Ash, Shiva", "AB", (0, 2)),
     "eu-late": Route(

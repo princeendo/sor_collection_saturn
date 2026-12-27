@@ -1,0 +1,4 @@
+# No input
+# options: --lag-free --timing exact pal
+# end: 30000 frames, work RAM dfd47c40
+30000:-

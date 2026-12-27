@@ -1,0 +1,4 @@
+# No input
+# options: --lag-free --timing exact ntsc-j
+# end: 30000 frames, work RAM 7e0f5aa9
+30000:-

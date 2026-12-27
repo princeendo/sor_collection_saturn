@@ -37,7 +37,7 @@ def options(bot: Bot) -> None:
 
 
 def battle(bot: Bot) -> None:
-    """Battle by chance pads, to the result and back to the title."""
+    """Battle by chance pads, to the result and back to the select screen or title."""
     menu(bot)
     bot.press("4:D 20:- 4:D 20:- 4:D 20:- 6:S 180:- 4:R 26:- 4:-/R 26:- 6:S/S 20:-")
     ram, seen = bot.ram, set[int]()
@@ -50,7 +50,7 @@ def battle(bot: Bot) -> None:
             if bot.rng.random() < 0.4:
                 one, two = to + "B" * (len(bot.frames) % 2), "LR"[to == "L"]
             bot.press(f"6:{one}/{two} 6:-/-")
-        elif FIGHT in seen and mode < 0x14:
+        elif FIGHT in seen and mode < 0x18:
             return
         else:
             bot.press("4:S/S 56:-")
