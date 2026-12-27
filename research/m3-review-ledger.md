@@ -331,3 +331,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-budget` | 21 | `c2e7df25` (branch) | 1: no card owns the list of spans and the stop on a missing byte | 1: no card owns what no recorded run met | No | Both in the M4.2 and M4.3 cards |
 | `M4.1f-disc` | 1 | `6a588868` (branch) | 1: the test's model of Yaul's walk lacks the rule for a name that ends in a dot | 2: which disc has the old reader; one CRC in decimal in the older record | No | With the author |
 | `M4.1e-budget` | 22 | `d31d7e81` (branch) | 2: whose art the plain list loses; Roo is missing from Europe's character select | 1: the cards' list of spans takes in sections read ahead | No | List mended; the rest with the author |
+| `M4.1e-packs` | 3 | `ddbbe92f` (branch) | 1: data of one value would pass in `blank`, and the record does not say so | none | No | With the author, after the budget's next layout |
