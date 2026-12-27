@@ -3,18 +3,23 @@
  * place in the game. Built and run by sor3_budget.py, which reads what it writes.
  *
  * A place is a bit of a u64: 0 to 36 the 37 sections (modes $0C, $0E, $20 and $22: set-up,
- * play, section end), 37 battle ($30, $32), 38 the demos ($48, $4A), 39 up the other
- * modes, a bit for each pair ($00 39, $04 40, and so on; PLACES in sor3_budget.py).
+ * play, section end), 37 battle ($30, $32), 38 to 42 the five demos ($48, $4A), 43 to 61
+ * the other modes, a bit for each pair, 62 what a demo reads before it has set its section
+ * (PLACE in sor3_budget.py).
  *
- * BUDGET_OUT gathers over runs: what is there is read first. Little-endian, an entry for
- * each of the cartridge's 3 MiB: u64 the instructions that ran, u64 data read, u64 bytes
- * read by the unpackers, u64 bytes sent by DMA, u32 the last reader of data, u8 1 when it
- * was read as data in mode $0E. BUDGET_OUT.txt gets a line "run NAME" (BUDGET_NAME) and one
- * for each different use: "nem", "que" (Nemesis, some tiles a frame), "eni" or "dma", the
- * place, source, target, length (dma) or added word (eni), how often, how often in mode $0E,
- * the first and the last frame, the kinds of the two players at the first; "obj", a place
- * and the kinds of its objects; "vdp", the largest demand of a place (picture() below); and
- * "cpu", what the 68000 reads there a frame (reads()).
+ * BUDGET_OUT gathers over runs: what is there is read first. For each of the cartridge's
+ * 3 MiB a u64, little-endian: where it was read as data, but by the unpackers and by the
+ * sum at power-on ($000374), which reads everything. BUDGET_OUT.txt gets a line
+ * "run NAME" (BUDGET_NAME) and one for each different use: "nem", "que" (Nemesis, some
+ * tiles a frame), "eni" or "dma", the place, source, target, length (dma) or added word
+ * (eni), how often, how often in mode $0E, the first and the last frame, the kinds of the
+ * two players at the first; "obj", a place and the kinds of its objects; "vdp", the largest
+ * demand of a place (picture() below); and "cpu", what the 68000 reads there a frame
+ * (reads()).
+ *
+ * BUDGET_SPANS is a file with a u16 for each byte of the cartridge: the span of a pack that
+ * holds it, 0 for none. With it "cpu" also has the searches for a span, and "span" lines
+ * say how often each was searched for and how many cache lines it gave.
  *
  * BUDGET_POKE="FRAME ADDR WORD ..." (FRAME decimal, the rest hex) writes words to work RAM
  * before a frame. BUDGET_JAPAN is set for Japan's cartridge. The Z80's answer to the sound
@@ -36,9 +41,7 @@ typedef struct {
     uint32_t src, dst, len, count, play, first, last, players;
 } use_t;
 static md_system_t *s_sys;
-static uint64_t s_ran[ROM_MAX], s_read[ROM_MAX], s_packed[ROM_MAX], s_dma[ROM_MAX];
-static uint32_t s_reader[ROM_MAX];
-static uint8_t s_play[ROM_MAX];
+static uint64_t s_read[ROM_MAX];
 static use_t s_uses[USES];
 static uint32_t s_used, s_pc, s_shift, s_frame, s_dma_frame;
 static uint32_t s_vdp[PLACES][6];
@@ -50,17 +53,29 @@ static uint32_t s_line[ROM_MAX / 16u], s_words[CLASSES], s_lines[CLASSES];
 static struct {
     uint64_t frames, words[CLASSES], lines[CLASSES];
     uint32_t most_words[CLASSES], most_lines[CLASSES];
+    uint64_t found[CLASSES];
+    uint32_t most_found[CLASSES];
 } s_cpu[PLACES];
+/* Searches: sor2_data.c keeps what the last search found, from the address asked for to the
+ * end of its span, and searches when a read is outside it. */
+static uint16_t s_span[ROM_MAX], s_last;
+static uint32_t s_last_from;
+static uint32_t s_found[CLASSES], s_span_found[1u << 16], s_span_lines[1u << 16];
 
 static unsigned word(uint32_t at) { return (unsigned)(s_sys->wram[at] << 8 | s_sys->wram[at + 1u]); }
 
 static unsigned place(void) {
     static const uint8_t first[8] = { 0, 3, 6, 9, 12, 20, 28, 33 };
+    static const uint8_t demo[5][2] = { { 0, 2 }, { 1, 1 }, { 1, 2 }, { 2, 1 }, { 4, 0 } };
     const unsigned pair = word(0xFB00u) / 4u, stage = word(0xFB04u) & 7u, section = word(0xFB02u);
     if (pair == 3u || pair == 8u) return first[stage] + (section < 8u ? section : 7u);
     if (pair == 12u) return 37u;
-    if (pair == 18u) return 38u;
-    return 39u + (pair < 24u ? pair : 24u);
+    if (pair == 18u) {
+        for (unsigned i = 0; i < 5u; i++)
+            if (demo[i][0] == stage && demo[i][1] == section) return 38u + i;
+        return 62u;
+    }
+    return 43u + (pair < 19u ? pair : 18u);
 }
 
 static void use(char kind, uint32_t src, uint32_t dst, uint32_t len) {
@@ -93,27 +108,27 @@ static void on_read(const m68k_t *cpu, uint32_t addr, uint32_t size) {
     if (play && !packed && s_pc < 0x1A8000u && addr < ROM_MAX) {
         const unsigned k = addr >= NEAR;
         s_words[k] += (size + 1u) / 2u;
+        const uint16_t span = s_span[addr];
+        if (span != 0u && (span != s_last || addr < s_last_from)) {
+            s_found[k]++;
+            s_last_from = addr;
+            s_span_found[s_last = span]++;
+        }
         for (uint32_t l = addr / 16u; l <= (addr + size - 1u) / 16u; l++) {
             s_lines[k] += s_line[l] != s_frame;
+            s_span_lines[span] += s_line[l] != s_frame;
             s_line[l] = s_frame;
         }
     }
-    for (uint32_t i = 0; i < size && addr + i < ROM_MAX; i++) {
-        if (packed) {
-            s_packed[addr + i] |= bit;
-            continue;
-        }
-        s_read[addr + i] |= bit;
-        s_reader[addr + i] = s_pc;
-        s_play[addr + i] |= play;
-    }
+    if (packed || s_pc == 0x374u) return;
+    for (uint32_t i = 0; i < size && addr + i < ROM_MAX; i++) s_read[addr + i] |= bit;
 }
 
 static void on_dma(uint32_t src, uint32_t bytes, uint8_t code, uint16_t dst) {
     if (src >= ROM_MAX) return;
-    const uint64_t bit = UINT64_C(1) << place();
-    for (uint32_t i = 0; i < bytes; i++) s_dma[(src & ~0x1FFFFu) | ((src + i) & 0x1FFFFu)] |= bit; /* it wraps in 128 KiB */
-    use('d', src, (uint32_t)code << 16 | dst, bytes);
+    const uint32_t left = 0x20000u - (src & 0x1FFFFu), to = (uint32_t)code << 16 | dst;
+    use('d', src, to, bytes < left ? bytes : left);
+    if (bytes > left) use('d', src & ~0x1FFFFu, to, bytes - left); /* it wraps in 128 KiB */
     s_dma_frame += bytes;
 }
 
@@ -121,7 +136,6 @@ void mdrt_trace_insn(const m68k_t *cpu) {
     run_mdrt_trace_insn(cpu);
     if (s_sys == NULL || cpu != &s_sys->cpu) return;
     s_pc = cpu->pc & 0xFFFFFFu;
-    if (s_pc < ROM_MAX) s_ran[s_pc] |= UINT64_C(1) << place();
     const uint32_t pc = s_pc - s_shift;
     if (pc == 0x1472u) { /* Nemesis; A4 is the VDP's port, or the target in work RAM */
         const uint32_t to = cpu->a[4] & 0xFFFFFFu;
@@ -182,11 +196,8 @@ static void picture(void) {
     for (unsigned k = 0; k < 3u; k++) most(&top[2u + k], tiles[k]);
 }
 
-/* The six planes, to or from the open file. */
-static bool planes(FILE *f, size_t (*move)(void *, size_t, size_t, FILE *)) {
-    return move(s_ran, sizeof s_ran, 1, f) == 1 && move(s_read, sizeof s_read, 1, f) == 1 &&
-           move(s_packed, sizeof s_packed, 1, f) == 1 && move(s_dma, sizeof s_dma, 1, f) == 1 &&
-           move(s_reader, sizeof s_reader, 1, f) == 1 && move(s_play, sizeof s_play, 1, f) == 1;
+static bool plane(FILE *f, size_t (*move)(void *, size_t, size_t, FILE *)) {
+    return move(s_read, sizeof s_read, 1, f) == 1;
 }
 
 static size_t put(void *p, size_t size, size_t n, FILE *f) { return fwrite(p, size, n, f); }
@@ -194,20 +205,23 @@ static size_t put(void *p, size_t size, size_t n, FILE *f) { return fwrite(p, si
 /* The frame before: which kinds of object were there, and what the 68000 read. */
 static void reads(void) {
     const unsigned here = place();
+    for (uint32_t at = 0xDF00u; at < 0xF200u; at += at < 0xE700u ? 0x100u : 0x80u)
+        if (word(at) != 0u && word(at + 12u) < 2u * KINDS) s_kinds[here][word(at + 12u) / 2u] = 1u;
     if (word(0xFB00u) != 0x0Eu) {
         memset(s_words, 0, sizeof s_words);
         memset(s_lines, 0, sizeof s_lines);
+        memset(s_found, 0, sizeof s_found);
         return;
     }
-    for (uint32_t at = 0xDF00u; at < 0xF200u; at += at < 0xE700u ? 0x100u : 0x80u)
-        if (word(at) != 0u && word(at + 12u) < 2u * KINDS) s_kinds[here][word(at + 12u) / 2u] = 1u;
     s_cpu[here].frames++;
     for (unsigned k = 0; k < CLASSES; k++) {
         s_cpu[here].words[k] += s_words[k];
         s_cpu[here].lines[k] += s_lines[k];
         most(&s_cpu[here].most_words[k], s_words[k]);
         most(&s_cpu[here].most_lines[k], s_lines[k]);
-        s_words[k] = s_lines[k] = 0u;
+        s_cpu[here].found[k] += s_found[k];
+        most(&s_cpu[here].most_found[k], s_found[k]);
+        s_words[k] = s_lines[k] = s_found[k] = 0u;
     }
 }
 
@@ -218,8 +232,14 @@ bool mdrt_whole_tick(md_system_t *sys, unsigned frame) {
         mdrt_trace_dma = on_dma;
         s_shift = getenv("BUDGET_JAPAN") != NULL ? 0xFD2u : 0u;
         FILE *before = fopen(getenv("BUDGET_OUT"), "rb");
-        if (before != NULL && (!planes(before, fread) || fclose(before) != 0)) {
+        if (before != NULL && (!plane(before, fread) || fclose(before) != 0)) {
             fputs("BUDGET_OUT cannot be read\n", stderr);
+            exit(2);
+        }
+        const char *spans = getenv("BUDGET_SPANS");
+        FILE *f = spans != NULL ? fopen(spans, "rb") : NULL;
+        if (spans != NULL && (f == NULL || fread(s_span, sizeof s_span, 1, f) != 1 || fclose(f) != 0)) {
+            fputs("BUDGET_SPANS cannot be read\n", stderr);
             exit(2);
         }
     } else {
@@ -246,7 +266,7 @@ bool mdrt_whole_end(md_system_t *sys, unsigned frame) {
     char text[4096];
     snprintf(text, sizeof text, "%s.txt", name);
     FILE *out = fopen(name, "wb");
-    const bool ok = out != NULL && planes(out, put) && fclose(out) == 0;
+    const bool ok = out != NULL && plane(out, put) && fclose(out) == 0;
     FILE *list = fopen(text, "a");
     if (list == NULL) return false;
     const char *run = getenv("BUDGET_NAME");
@@ -261,16 +281,22 @@ bool mdrt_whole_end(md_system_t *sys, unsigned frame) {
     for (unsigned p = 0; p < PLACES; p++) {
         const uint32_t *t = s_vdp[p];
         if (t[0] | t[3] | t[5]) fprintf(list, "vdp %u %u %u %u %u %u %u\n", p, t[0], t[1], t[2], t[3], t[4], t[5]);
-        if (s_cpu[p].frames == 0u) continue;
-        fprintf(list, "cpu %u %" PRIu64, p, s_cpu[p].frames);
-        for (unsigned k = 0; k < CLASSES; k++)
-            fprintf(list, " %" PRIu64 " %u %" PRIu64 " %u", s_cpu[p].words[k], s_cpu[p].most_words[k],
-                    s_cpu[p].lines[k], s_cpu[p].most_lines[k]);
-        fprintf(list, "\nobj %u", p);
+        if (s_cpu[p].frames != 0u) {
+            fprintf(list, "cpu %u %" PRIu64, p, s_cpu[p].frames);
+            for (unsigned k = 0; k < CLASSES; k++)
+                fprintf(list, " %" PRIu64 " %u %" PRIu64 " %u", s_cpu[p].words[k], s_cpu[p].most_words[k],
+                        s_cpu[p].lines[k], s_cpu[p].most_lines[k]);
+            for (unsigned k = 0; k < CLASSES; k++)
+                fprintf(list, " %" PRIu64 " %u", s_cpu[p].found[k], s_cpu[p].most_found[k]);
+            fputc('\n', list);
+        }
+        fprintf(list, "obj %u", p);
         for (unsigned k = 0; k < KINDS; k++)
             if (s_kinds[p][k]) fprintf(list, " %X", 2u * k);
         fputc('\n', list);
     }
+    for (uint32_t i = 1; i < 1u << 16; i++)
+        if (s_span_lines[i] != 0u) fprintf(list, "span %u %u %u\n", i, s_span_found[i], s_span_lines[i]);
     return fclose(list) == 0 && ok;
 }
 

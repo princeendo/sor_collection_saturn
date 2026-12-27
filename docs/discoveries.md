@@ -2222,6 +2222,7 @@ with every counter at 0. The clearing now counts the overflows. Record: [m3.3-au
 constants in 28 routines and 111 other bytes. Japan has 3,420 instructions of its own, 329,609 B of data that the USA lacks, and 8 of 44 sound samples of its own.
 *SoR3* has 60,227 instructions, 2.0 times *SoR2*'s. At the rates of the two finished games (8.36 and 9.04 B of C an instruction) the USA's image is 172 to 213 KB over the 400 KiB
 limit, and 92 to 133 KB over the end of High WRAM. With the code of screens loaded only when needed and the image limit raised to 508 KiB, 42 to 79 KB are still missing.
+The two parts of the core pack counted there were too small, and D-161 has the full sizes.
 Nothing was built. Record: [m4.1b-sor3-editions.md](../research/m4.1b-sor3-editions.md).
 
 ## D-154 — libyaul's filter commands return before the CD block has carried them out (M3.3-hardware, 2026-12-26)
@@ -2271,11 +2272,13 @@ From four bars on its `DIVU` overflows, and the rest r becomes (r + 1) x 4: a li
 Special entries (bit 6 of byte `$18` set) do not come here: their life is from a table (`$049538`) and is stored right.
 A port must compute the same. Record: [m4.1c-routes.md](../research/m4.1c-routes.md).
 
-## D-161 — *SoR3*: Axel's and Blaze's art is larger than *SoR2*'s player slot, yet the game fits 2 MiB (M4.1e-budget, 2026-12-27)
+## D-161 — *SoR3*: Axel's and Blaze's art is larger than *SoR2*'s player slot, yet by the model the game fits 2 MiB (M4.1e-budget, 2026-12-27)
 
-**Confirmed (Host: code, all three cartridges; the runs sent art of all seven players and nothing contradicts the list, section 3 of the record).** The frames of kinds whose art goes to VRAM by DMA hold the VDP's source registers, so all their art can be listed. Axel has 200,992 B (Japan 201,056) and Blaze 193,824 B, against a slot of 163,840 B.
-Four enemies use a player's art: `$36` Axel's, `$48` Roo's, `$42` Shiva's, `$3E` Ash's.
-**Modelled:** with slots of 214 KiB every section fits with any pair of players; the worst, 2.2, needs 819,200 of 847,872 B of Low WRAM with the program's tables there too. High WRAM then holds one program for all three editions at the rates of both finished games.
+**Confirmed (Host: code, all three cartridges).** The frames of kinds whose art goes to VRAM by DMA hold the VDP's source registers, so the art of these kinds can be listed. Every piece of a player's art that a run sent was in the list; other art that DMA sends is not (52,704 B seen in the USA's runs).
+Axel has 200,992 B (Japan 201,056) and Blaze 193,824 B, against a slot of 163,840 B. Four enemies use a player's art: `$36` all of Axel's, `$48` all of Roo's, `$42` most of Shiva's and `$3E` all of Ash's, these two with art of their own besides.
+What is not code below `$050000` is 78,312 B (Japan 79,134), and all animations are 177,155 B (Japan 179,348): 70,595 B more than D-153 counted for the USA.
+**Modelled (nothing was built or run on a Saturn):** with slots of 214 KiB, 92 KiB for the program's tables and 308 KiB for the section, every section that a run loaded fits with any pair of players. 2.2 fits only when loaded in two steps; after its set-up 819,200 of 847,872 B are taken. High WRAM then has 8,101 B to spare
+for one program with all three editions at 9.04 B of C an instruction, and 51,381 B at 8.36.
 Record: [m4.1e-sor3-budget.md](../research/m4.1e-sor3-budget.md).
 
 ## D-162 — *SoR3*'s effects play at most 21,001 samples of the white noise (M4.1e-budget, 2026-12-27)

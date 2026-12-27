@@ -11,6 +11,7 @@ from tools.pack.sor3_budget import (
     Animations,
     Section,
     animations,
+    missing,
     near,
     pack,
     program,
@@ -38,7 +39,8 @@ def test_animations_follow_offsets_both_ways_and_leave_out_art_in_work_ram() -> 
     put(0x100144, 1, 6, 0x0010, 0x0301, 0, 0x9500, 0x9680, 0x977F)
     put(0x100200, 0x10000 - 0x80, 4)  # one before the table, one behind it
     put(0x100180, 1, 4, 0x0010, 0x0300, 0)  # 8 bytes: no art
-    put(0x100206, 1, 4, 0x0010, 0x0300, 0)
+    put(0x100206, 2, 4, 0x0010, 0x0300, 0, 0x9500, 0x9690, 0x9704)  # with art,
+    put(0x100216, 4, 0x0010, 0x0300, 0)  # then a frame of 8 bytes without
     put(0x100300, 1, 0, 0)  # two pieces
     rom[0x100307], rom[0x100309] = 2, 5  # size 2: 3 cells, from tile 5
     first, second = animations(bytes(rom), table, 3)
@@ -47,7 +49,38 @@ def test_animations_follow_offsets_both_ways_and_leave_out_art_in_work_ram() -> 
     assert first.art == [(0x080000, 0x080000 + 8 * 32)]
     assert (0x100300, 0x100310) in first.data
     assert (0x100180, 0x10018A) in second.data
-    assert second.art == []
+    assert (0x100206, 0x10021E) in second.data
+    assert second.art == [(0x092000, 0x092000 + 8 * 32)]
+
+
+def test_every_byte_used_at_a_place_must_be_in_its_packs() -> None:
+    layout = {
+        "core": ["000200+100"],
+        "not_in_packs": ["000000+200"],
+        "kinds": {
+            "6 36": {"art": ["050000+40"], "animations": ["100000+20"]},
+            "8": {"art": ["060000+40"], "animations": []},
+        },
+        "places": {
+            "2.2": {
+                **{"nem": ["200000"], "eni": [], "kinds": ["36"]},
+                **{"other_art": ["070000+20"], "data": ["180000+8"]},
+            },
+            "mode 14": {"animations_of": ["6"]},
+        },
+    }
+    used = [(0x0, 0x300), (0x50000, 0x50040), (0x70010, 0x70020), (0x180000, 0x180008)]
+    assert missing(layout, "2.2", used, ["200000"]) == []
+    assert missing(layout, "2.2", [(0x60000, 0x60010)], []) == ["060000+10"]
+    assert missing(layout, "2.2", [(0x60000, 0x60010)], [], ["8"]) == []  # his player
+    assert missing(layout, "2.2", [(0x18000, 0x180009)], ["2B0000"])[-1] == "2B0000"
+    assert missing(layout, "2.2", [(0x17FFFE, 0x180009)], []) == [
+        *("17FFFE+2", "180008+1"),
+    ]
+    # A screen has a kind's animations, not its art; an unknown place only the core.
+    both = [(0x50000, 0x50001), (0x100000, 0x100001)]
+    assert missing(layout, "mode 14", both, []) == ["050000+1"]
+    assert missing(layout, "3.0", [(0x200, 0x301)], []) == ["000300+1"]
 
 
 def test_spans() -> None:

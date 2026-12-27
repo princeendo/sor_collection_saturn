@@ -2,9 +2,10 @@
 
 ## 2026-12-27 — M4.1e-budget: does *SoR3* fit, and how? (Host)
 
-- [Record](research/m4.1e-sor3-budget.md). `tools/pack/sor3_budget.py` plays the 22 games of M4.1c and 595 short asked-for runs, and lists every asset with its users in the three editions.
-- It fits: 819,200 of 847,872 B of Low WRAM at the worst moment (2.2 with Zan and Blaze). Axel's and Blaze's art is larger than a slot of 160 KiB (D-161).
-- With the tables in Low WRAM too, one program for all editions has 20,653 B to spare at 9.04 B of C an instruction (Modelled). No overlay is needed.
+- [Record](research/m4.1e-sor3-budget.md). `tools/pack/sor3_budget.py` plays the 22 games of M4.1c and 596 short asked-for runs, and lists every asset with its users in the three editions. It fails if a run used a byte at a place whose packs do not have it.
+- By the model it fits (Modelled): 819,200 of 847,872 B of Low WRAM at the worst moment, 2.2 after its set-up; 2.2 must be loaded in two steps. Axel's and Blaze's art is larger than a slot of 160 KiB (D-161).
+- With the program's tables in Low WRAM and a list of the packs' spans in High WRAM, one program for all editions has 8,101 B to spare at 9.04 B of C an instruction, 51,381 B at 8.36 (Modelled). No overlay is needed. This reverses M2.2c's "`g_core_pak` must stay in High WRAM" for *SoR3*; it must be timed on a Saturn.
+- Review round 1 corrected: 11,264 B of hit boxes were missing from the tables, enemies' art and animations from the demos, battle and screens, and searching the packs from the cost in speed.
 - An effect plays at most 21,001 of the white noise's 57,337 samples (D-162). With 16,384 of them at `0x7C000` all 44 samples fit in every edition.
 - Colin decides the code's layout, the noise and the Low WRAM regions. No Saturn build was made.
 
