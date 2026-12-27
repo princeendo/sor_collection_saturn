@@ -167,7 +167,7 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
   COMMON.PAK                   # Stage cards and HUD art every stage loads, read with each stage's base pack (§3.2)
 /SOR3/
   CORE_US.PAK, CORE_JP.PAK, CORE_EU.PAK
-  SFX.PAK, Z80DRV.BIN  # Z80DRV.BIN only if M4.1d-sound finds that the Z80 program is needed
+  SFX.PAK
   P_AXEL.PAK, P_BLAZE.PAK, P_SKATE.PAK, P_ZAN.PAK, P_ROO.PAK, P_SHIVA.PAK, P_ASH.PAK
   STG1.PAK .. STG8.PAK
 /AUDIO/
@@ -338,7 +338,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 - Selectable on the `LAUNCHER.BIN` launch card (`Audio: Streamed / Synthesized`) and inside the Sound Room Jukebox (allowing instant A/B listening!).
 - **Sequencer side:**
   - *SoR1* & *SoR2*: Execute the decompiled C sound sequencer (the retained SoR2 driver was verified in the pre-pivot `EXP-0049`/`0061`, but still needs native adaptation and current acceptance in `M2.3-audio`; SoR1 needs its own driver work) once per 60 Hz frame on Master SH-2 (historical cost estimate ~150–250 ticks/frame; remeasure inside complete native gameplay), emitting timestamped YM2612/PSG/DAC events into a lock-free mailbox.
-  - *SoR3*: The 68000 driver at `$1A8000` in C, as for the other two games; the Z80 only copies FM writes and plays banked samples (`D-062`, corrected). `M4.1d-sound` measures its size.
+  - *SoR3*: The 68000 driver at `$1A8000` in C, as for the other two games; the Z80 only copies FM writes and plays banked samples (`D-062`, corrected). 16.6 to 17.9 KB of C (Modelled, `M4.1d-sound`).
 - **Synthesis side:**
   - **`M2` backend:** the existing SCSP hardware FM translator (`src/audio/ym_scsp.c` + its 68EC000 sequencer `scsp_seq68k`), on the `Synthesized` Sound RAM layout and slots in §3.2. It needs no Slave SH-2, so the master runs at full speed in both audio modes. Selecting it is a full sound reset (§3.2).
   - **Deferred until after `M2`:** `slave_ym2612.c`, a fixed-point **26,633 Hz** (`53,267 / 2`) YM2612 + PSG core on the Slave SH-2 writing stereo bursts to a Sound RAM ring (`~444` stereo samples/frame) in a layout of its own. Two recorded facts are its entry conditions. Two-way cache mode leaves 2 KiB of cache (`D-077`), so the earlier claim of a `<3.8 KiB` loop locked in cache with 2 KiB of on-chip RAM does not hold as written. And a running slave cost the master about 13% of Stage 1 step time on the console (`D-075`).

@@ -742,29 +742,31 @@ static RND_COLD void setup_vdp2(void) {
         .coefficient_table = VDP2_VRAM_CTL_COEFFICIENT_TABLE_VRAM,
         .vram_mode = VDP2_VRAM_CTL_MODE_PART_BANK_BOTH,
     };
-    /* The hybrid port's pattern (EXP-0064): 2-word name reads in A0/A1,
-     * 4-bit character reads in B0/B1; CPU access in every other slot (was
-     * T7 only: Mednafen holds a CPU write during display for its slot, and
-     * a map copy written during display cost about 84 cycles a long; now
-     * about 28, M2.2b). */
+    /* Name reads in A0/A1, 4-bit character reads in B0/B1, one of each a
+     * layer. The slots follow the VDP2 manual's section 3.3 (table 3.4: a
+     * name read at T1 allows no character read at T4), which a console
+     * enforces and Mednafen does not: a layer that breaks it is drawn 8 dots
+     * to the right (D-157). CPU slots are the same in both banks of a pair,
+     * after a slot without access (D-111). A0/A1 have as many as fit; B0/B1
+     * could have a fifth, with NBG1's characters at T5: not measured. */
     const vdp2_vram_cycp_t cycp = {
         .pt = {
             { .t0 = VDP2_VRAM_CYCP_VCSTDR_NBG0, .t1 = VDP2_VRAM_CYCP_PNDR_NBG0,
-              .t2 = VDP2_VRAM_CYCP_PNDR_NBG2, .t3 = VDP2_VRAM_CYCP_PNDR_NBG2,
+              .t2 = VDP2_VRAM_CYCP_PNDR_NBG2, .t3 = VDP2_VRAM_CYCP_NO_ACCESS,
               .t4 = VDP2_VRAM_CYCP_CPU_RW, .t5 = VDP2_VRAM_CYCP_CPU_RW,
               .t6 = VDP2_VRAM_CYCP_CPU_RW, .t7 = VDP2_VRAM_CYCP_CPU_RW },
-            { .t0 = VDP2_VRAM_CYCP_PNDR_NBG1, .t1 = VDP2_VRAM_CYCP_PNDR_NBG1,
-              .t2 = VDP2_VRAM_CYCP_PNDR_NBG3, .t3 = VDP2_VRAM_CYCP_PNDR_NBG3,
+            { .t0 = VDP2_VRAM_CYCP_PNDR_NBG1, .t1 = VDP2_VRAM_CYCP_NO_ACCESS,
+              .t2 = VDP2_VRAM_CYCP_PNDR_NBG3, .t3 = VDP2_VRAM_CYCP_NO_ACCESS,
               .t4 = VDP2_VRAM_CYCP_CPU_RW, .t5 = VDP2_VRAM_CYCP_CPU_RW,
               .t6 = VDP2_VRAM_CYCP_CPU_RW, .t7 = VDP2_VRAM_CYCP_CPU_RW },
             { .t0 = VDP2_VRAM_CYCP_CPU_RW, .t1 = VDP2_VRAM_CYCP_CPU_RW,
               .t2 = VDP2_VRAM_CYCP_CPU_RW, .t3 = VDP2_VRAM_CYCP_CPU_RW,
-              .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG0, .t5 = VDP2_VRAM_CYCP_CPU_RW,
-              .t6 = VDP2_VRAM_CYCP_CHPNDR_NBG2, .t7 = VDP2_VRAM_CYCP_CPU_RW },
+              .t4 = VDP2_VRAM_CYCP_NO_ACCESS, .t5 = VDP2_VRAM_CYCP_CHPNDR_NBG0,
+              .t6 = VDP2_VRAM_CYCP_CHPNDR_NBG2, .t7 = VDP2_VRAM_CYCP_NO_ACCESS },
             { .t0 = VDP2_VRAM_CYCP_CPU_RW, .t1 = VDP2_VRAM_CYCP_CPU_RW,
               .t2 = VDP2_VRAM_CYCP_CPU_RW, .t3 = VDP2_VRAM_CYCP_CPU_RW,
-              .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG1, .t5 = VDP2_VRAM_CYCP_CPU_RW,
-              .t6 = VDP2_VRAM_CYCP_CHPNDR_NBG3, .t7 = VDP2_VRAM_CYCP_CPU_RW },
+              .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG1, .t5 = VDP2_VRAM_CYCP_NO_ACCESS,
+              .t6 = VDP2_VRAM_CYCP_CHPNDR_NBG3, .t7 = VDP2_VRAM_CYCP_NO_ACCESS },
         },
     };
     vdp2_vram_control_set(&ctl);

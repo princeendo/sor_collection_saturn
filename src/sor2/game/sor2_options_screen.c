@@ -41,6 +41,8 @@ enum {
     BTN_START = 0x80u,
 };
 
+bool g_sor2_all_levels;
+
 static uint8_t pressed(void) { return (uint8_t)(sor2_r8(P1_PRESSED) | sor2_r8(P2_PRESSED)); }
 
 /* $00F914: the sounds 0 and $0437, then as $00F92C. */
@@ -66,7 +68,7 @@ static void leave(void) {
 }
 
 /* $00F95E, $00F98A: the difficulty up or down by 2, wrapping in 0-$0A;
- * without $FFA902, 0 and $0A are passed over. */
+ * without $FFA902 or g_sor2_all_levels, 0 and $0A are passed over. */
 static void level_step(bool up) {
     for (;;) {
         if (up) {
@@ -76,7 +78,7 @@ static void level_step(bool up) {
             sor2_w16(LEVEL, (uint16_t)(sor2_r16(LEVEL) - 2u));
             if ((sor2_r16(LEVEL) & 0x8000u) != 0u) sor2_w16(LEVEL, 0x0Au);
         }
-        if (sor2_r16(EXTRA) != 0u) break;
+        if (sor2_r16(EXTRA) != 0u || g_sor2_all_levels) break;
         if (sor2_r16(LEVEL) != 0x0Au && sor2_r16(LEVEL) != 0u) break;
     }
     moved();

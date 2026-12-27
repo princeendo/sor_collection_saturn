@@ -16,18 +16,15 @@ static uint16_t bus_read(uint32_t at);
 #define MEMORY_READ(size, at)       bus_read((uint32_t)(at))
 #define MEMORY_WRITE(size, at, v)   bus_write((uint32_t)(at), (uint16_t)(v))
 #define cpu_frt_count_get           only_through_sat_hw_frt /* interrupts masked */
-typedef uint32_t fad_t;
-#define cd_block_cmd_selector_reset(a, b)     0
-#define cd_block_cmd_cd_dev_connection_set(a) 0
-#define cd_block_cmd_disk_play(a, b, c)       0
-#define cd_block_cmd_sector_number_get(a)     0
-#define cd_block_transfer_data(a, b, c, d)    ((void)(c), 0)
 
 #include "sat_audio.h"
 #include "boot_handoff.h"
 static uint16_t g_low_scratch[0x4000];
 #undef SAT_LOW_SCRATCH_ADDR
 #define SAT_LOW_SCRATCH_ADDR ((uintptr_t)g_low_scratch)
+static uint8_t g_low_stream[2][2048];
+#undef SAT_LOW_STREAM_ADDR
+#define SAT_LOW_STREAM_ADDR ((uintptr_t)g_low_stream)
 #include "../../src/common/sat_audio.c"
 
 uint16_t sat_hw_frt(void) { return frt(); }
@@ -37,7 +34,20 @@ uint32_t sat_hw_sound_start_with(sat_hw_sound_loader_t load, void *ctx) { load(c
 void sat_hw_sound_load_program(const uint8_t *prog, size_t size) { g_program = size == sizeof k_scsp_drv68k ? prog : NULL; }
 bool sat_pak_find(const char *name, sat_pak_loc_t *loc) { (void)name, (void)loc; return false; }
 bool sat_pak_read(uint32_t fad, uint32_t size, void *dst) { (void)fad, (void)size, (void)dst; return false; }
-void sat_pak_cd_range(uint32_t fad, uint32_t sectors) { (void)fad, (void)sectors; }
+bool sat_cd_play(uint32_t fad, uint32_t sectors) { (void)fad, (void)sectors; return true; }
+static const signed char *g_takes; /* what each take gives; NULL: nothing */
+static unsigned g_reads_fad, g_reads_sectors, g_cd_reads;
+int sat_cd_take(void *dst) {
+    const int got = g_takes != NULL ? *g_takes++ : 0;
+    if (got > 0) memset(dst, 0x5A, 2048u);
+    return got;
+}
+void sat_cd_stop(void) {}
+bool sat_cd_read(uint32_t fad, uint32_t sectors, void *dst) {
+    memset(dst, 0xA6, sectors * 2048u);
+    g_reads_fad = fad, g_reads_sectors = sectors, g_cd_reads++;
+    return true;
+}
 
 enum { SAMPLE_TICKS = 5 }; /* 1/44,100 s in FRT/128 ticks of 4.76 us, rounded up */
 static bool g_on[32], g_execute, g_bit[32];
@@ -154,7 +164,58 @@ static void mode_changes(void) {
     s_sfx_bytes = 0u;
 }
 
+/* A sector that the CD block refuses is no sector, and a pack is asked for again. */
+static void refused_sectors(void) {
+    static uint8_t pack[4u * 2048u];
+    static const signed char k_once[] = { 1, -1, 1, 1, 1, 0 }, k_under[] = { 1, 0, 1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    static const signed char k_never[] = { -1, -1, -1, -1, 0 }, k_music[] = { 1, -1, 0, 0 }, k_one[] = { 1, 0 };
+    g_takes = k_once;
+    assert(sat_audio_pak_request(500u, sizeof pack, pack));
+    for (unsigned n = 0; n < 2u; n++) sat_audio_update();
+    assert(sat_audio_pak_status() == 0 && s_pak.done == 4u && s_pak.faults == 1u && pack[sizeof pack - 1u] == 0x5Au);
+    g_takes = k_never;
+    assert(sat_audio_pak_request(500u, sizeof pack, pack));
+    for (unsigned n = 0; n < 3u; n++) sat_audio_update();
+    assert(sat_audio_pak_status() == 1);
+    sat_audio_update();
+    assert(sat_audio_pak_status() == -1);
+    /* Under music: a play that brings nothing before the stream must have the CD back is a fault. */
+    memset(&s_bgm, 0, sizeof s_bgm);
+    g_takes = NULL;
+    assert(sat_audio_pak_request(500u, sizeof pack, pack));
+    s_bgm.on = true;
+    s_bgm.count = PAK_START_RING;
+    s_fill = PAK_START_FIFO;
+    assert(pak_step() && s_pak.started && s_pak.faults == 0u);
+    s_bgm.count = s_fill = 0u;
+    assert(!pak_step() && !s_pak.started && s_pak.faults == 1u);
+    /* One that brought some is not. */
+    s_bgm.count = PAK_START_RING;
+    s_fill = PAK_START_FIFO;
+    g_takes = k_one;
+    assert(pak_step() && s_pak.done == 1u);
+    s_bgm.count = s_fill = 0u;
+    g_takes = NULL;
+    assert(!pak_step() && !s_pak.started && s_pak.faults == 1u);
+    sat_audio_pak_cancel();
+    /* And one that the game waits for: the rest is read whole. */
+    memset(&s_bgm, 0, sizeof s_bgm);
+    s_bgm.on = true;
+    g_takes = k_under;
+    assert(sat_audio_pak_read(500u, sizeof pack, pack) && g_cd_reads == 1u && g_reads_fad == 502u && g_reads_sectors == 2u);
+    assert(pack[2u * 2048u - 1u] == 0x5Au && pack[2u * 2048u] == 0xA6u);
+    /* The music itself. */
+    memset(&s_bgm, 0, sizeof s_bgm);
+    s_bgm.end_sector = 9u;
+    g_takes = k_music;
+    cd_pump();
+    assert(s_bgm.count == 1u && s_bgm.next_sector == 1u && s_bgm.st.cd_errors == 1u);
+    memset(&s_bgm, 0, sizeof s_bgm);
+    g_takes = NULL;
+}
+
 int main(void) {
+    refused_sectors();
     mode_changes();
     static const sat_sfx_entry_t k_bank[1] = { { .samples = 100u, .level = 5u } };
     memcpy(s_sfx_table, k_bank, sizeof k_bank);

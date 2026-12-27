@@ -3,7 +3,8 @@
 - **Date** 2026-12-17
 - **Task** M2.3-hardware (Colin: "the disc is not loading on Saturn hardware")
 - **Evidence** Emulator (Mednafen 1.32.1, full SH-2 cache; Emir 0.4.0) for
-  every result below; the console result is pending (kit `SOR2-M23`)
+  every result below. 2026-12-26: `SOR1-M33`, which has the reset, starts on the
+  console ([EXP-0102](../EXP-0102/README.md)); the re-staged kit below was not run and is overtaken
 - **Source** the M2.3-hardware candidate `4adc5a13` and this change
 
 ## Symptom and what was known

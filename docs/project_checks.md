@@ -52,14 +52,15 @@ across active `tools/` and `tests/`, temporary baseline retired), and
 `DOC-001` (board graph check and single-source sign-off form generator) are
 Done at the Host tier.
 
-The outstanding evidence is the full archived kit and staged-image
-smoke tests (`QA-002`), matched emulator performance captures (`QA-003`),
+The outstanding evidence is matched emulator performance captures (`QA-003`),
 merged transition/PAL emulator runs (`QA-004`, `QA-005`), and independently
 reviewed full coverage captures (`COV-001`). The physical playtest remains
-with Colin (`M2.3-hardware`). The Windows checkout has the verified base
+with Colin (`M2.3-hardware`, `M3.3-hardware`). The Windows checkout has the verified base
 BIN/CUE pair. Generated media and local captures stay outside Git.
 
 ## QA-001 and QA-002
+
+**2026-12-26: this kit is overtaken** ([why](../research/m2.3-hardware-signoff.md)); do not spend a smoke test on it. The commands stay as the way to check a kit.
 
 ```sh
 kit=build/hardware-m23-sor2
@@ -86,7 +87,7 @@ preservation of existing saves. Only Colin closes physical acceptance.
 ## QA-003
 
 ```sh
-./invenv.sh python -m tools.project_check footprint build/hardware-m33-sor1/SOR1-M33/footprint.txt
+./invenv.sh python -m tools.project_check footprint build/hardware-m33d-sor1/SOR1-M33D/footprint.txt
 ```
 
 Use a freshly generated footprint for each clean build. The command checks, for *SoR1* and *SoR2*,

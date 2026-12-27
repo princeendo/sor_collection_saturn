@@ -2012,7 +2012,7 @@ still open. Record: [research/m2.3-user.md](../research/m2.3-user.md).
 
 ## D-138 — Every executable resets the CD block at boot; the launcher reads MANIFEST.BIN on every boot (2026-12-17)
 
-**Verified (Emulator); console cause open.** The M2.3-hardware kit did not
+**Verified (Emulator); partly settled on the console (2026-12-26, `docs/known_unknowns.md`).** The M2.3-hardware kit did not
 load on Colin's Saturn with a Satiator, but boots in Mednafen and Emir.
 - **CD block:** libyaul's `cd_block_sectors_read` resets only partition 0
   and waits, with no time limit, for sectors there; it never routes
@@ -2032,8 +2032,8 @@ load on Colin's Saturn with a Satiator, but boots in Mednafen and Emir.
   screen with the boot stage (1 red … 8 white, `sat_hw.h`; mark 6 grey
   when CR1's repeat count is non-zero, H6).
 
-Record: [EXP-0101](../research/experiments/EXP-0101/README.md). Settles
-on the console with `SOR2-M23` (see docs/known_unknowns.md).
+Record: [EXP-0101](../research/experiments/EXP-0101/README.md). A build
+with the reset starts on the console (`SOR1-M33`); no run there compares it with one that has none.
 
 ## D-137 — M2.3-verify: the native SoR2 is the default and passes its gates; VDP1 drops accepted (2026-12-11)
 
@@ -2059,6 +2059,13 @@ each line 12, each pixel 1):
 Left on the whole route, stock cart: Streamed 4, Synthesized 16,
 Original about 270 dropped lists. Colin accepted these on 2026-12-11
 (a Saturn-only one-frame sprite hold).
+
+**2026-12-26:** the same runs on the code of the kit `SOR1-M33D`: Streamed 8, Synthesized 24,
+Original 276; every last picture 0 of 71,680 dots off. The day before it was 4, 16 and 163.
+One run for each change ([EXP-0102](../research/experiments/EXP-0102/README.md)): with
+Display Original D-155's taller clearing adds 94 and the new disc reads 29; in Streamed each adds 2.
+D-157 adds none. Synthesized was not run at each step.
+Told to Colin that day; his acceptance was of the older figures. Not run again with the 4 MiB cartridge.
 
 Record: [research/m2.3-sor2-verification.md](../research/m2.3-sor2-verification.md).
 
@@ -2216,6 +2223,33 @@ constants in 28 routines and 111 other bytes. Japan has 3,420 instructions of it
 *SoR3* has 60,227 instructions, 2.0 times *SoR2*'s. At the rates of the two finished games (8.36 and 9.04 B of C an instruction) the USA's image is 172 to 213 KB over the 400 KiB
 limit, and 92 to 133 KB over the end of High WRAM. With the code of screens loaded only when needed and the image limit raised to 508 KiB, 42 to 79 KB are still missing.
 Nothing was built. Record: [m4.1b-sor3-editions.md](../research/m4.1b-sor3-editions.md).
+
+## D-154 — libyaul's filter commands return before the CD block has carried them out (M3.3-hardware, 2026-12-26)
+
+**Verified (libyaul 1.0.0's disassembly; Host test).** `cd_block_cmd_filter_range_set`, `cd_block_cmd_filter_mode_set` and `cd_block_cmd_selector_reset` wait for the ESEL flag without clearing it first, so a flag left
+by an earlier command ends the wait at once. Its readers also take a failed `cd_block_cmd_sector_number_get` for ready sectors, and send no command twice.
+On Colin's Saturn the collection's first file read failed right after two filter commands; with the change below it reads the disc and starts games (Hardware). Which part of the change cured it is **not proven**.
+`src/common/sat_cd.c` now clears the flag, waits for it, and sends a refused command again. Record: [EXP-0102](../research/experiments/EXP-0102/README.md).
+
+## D-155 — On a console the VBlank erase of a 320-wide VDP1 buffer ends at about row 190, not 196 (M3.3-hardware, 2026-12-26)
+
+**Observed (Hardware, one console, one video).** In *SoR2* on Colin's Saturn one line of old sprite pixels stays across the whole screen, just above our clearing polygon, which began at row 192 (D-113). In a still of the
+video, set straight by its corners, the line's middle is at 192.1 rows from the top, and the status panel's known rows read 0 to 1 row too low: row 191. A photo of *SoR1*'s Round 1 shows such a line too, at the figures' feet and knees (its row was not measured). Mednafen erases rows 0 to 196, so no emulator run shows it.
+That is 6 rows fewer than Mednafen's: 1,968 cycles at 328 a row, about 1.2 lines of 1,703 cycles. The polygon now begins at row 176 (`V1_CLEAR_FIRST_ROW`), 15 rows above. The taller polygon takes drawing time, about 3 lines: *SoR2* drops more sprite lists (D-137). **Not covered:** other consoles, PAL, and a console run of the change.
+
+## D-156 — *SoR2* itself leaves out about a fifth of its hit sounds (M3.3-hardware, 2026-12-26)
+
+**Verified (Host, the cartridge's driver and ours side by side, 0 of 31,803 calls differ).** All FM effects share one channel, and a request is refused while an effect of higher priority sounds (D-126). In `1p-brawl` to tick 15,490, 94 of 498
+FM effect requests are refused and 13 more are replaced in the same tick. A combo's hit (`$25`, priority 2) refuses the next swings (`$21`, `$22`, priority 0). Axel's Grand Upper asks for a voice, `$56` twice and `$26`
+(priority 3); all three effects are refused while `$39` (the timer's warning, priority 5) sounds. A voice always replaces the one before it.
+Ours loses none besides (Emulator): in a recording of the same fight with silent music, each of the 735 key-ons that ymfm renders loud enough to judge sounds. **Not covered:** a console's sound.
+
+## D-157 — A console draws a background layer 8 dots too far right when its VDP2 character read breaks table 3.4 (M3.3-hardware, 2026-12-26)
+
+**Observed (Hardware, one console, two photos of *SoR2*).** Our cycle pattern read plane A's names (NBG0) at T1 and its characters at T4. The VDP2 User's Manual, table 3.4, allows T0-T3 and T5-T7 after T1. On Colin's Saturn plane A is 8 dots too far
+right: Stage 2's truck, with the leftmost 8 dots uncovered so that the player shows behind it, and the CLEAR BONUS and LEVEL BONUS rows against the cartridge's. TIME BONUS, on plane B (names at T0, characters at T4, allowed), is
+where the cartridge has it. Mednafen counts the reads and does not check their slots, so no emulator run shows it. The other three layers (plane B's two and the window) also had a second name read that a 1x layer does not need; plane A had one.
+The renderer of both games (`setup_vdp2`) now has one read of each kind in allowed slots, and CPU slots that both banks of a pair share after a slot without access; `tests/test_vdp2_cycle_pattern.py` checks this. Colin sees the left side of *SoR1* off as well: with plane A moved so in the reference's renderer, *SoR1*'s rounds show an open strip of 8 dots at the left, most in Round 2's street (Host, a model of the fault). **Not covered:** a console run of the change.
 
 ## D-158 — *SoR3*'s sound is the same in all editions, but its samples and the white noise do not fit the effect bank together (M4.1d-sound, 2026-12-26)
 
