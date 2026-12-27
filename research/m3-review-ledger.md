@@ -315,3 +315,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-budget` | 7 | `cfddb63e` (branch) | 1: program code that 6.0 and 7.0 read as data is in neither list (mended in `028db05a`) | none | No | Text mended |
 | `M4.1e-budget` | 8 | `028db05a` (branch) | none | none | Yes (1) | First clean round |
 | `M4.1e-budget` | 9 | `028db05a` (branch) | 2: a failed run is dropped without a word; the command needs its folder to exist | 1: the same command | No | With the author; figures unchanged by a new recording |
+| `M4.1e-budget` | 10 | `cb1f03cb` (branch) | 1: an unknown step name ends as a success | 2: Colin's decision recorded wider than it was asked; the master plan's memory map contradicts it | No | With the author |
