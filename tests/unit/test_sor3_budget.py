@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from threading import Event
 from typing import Any
 
 import pytest
 
+from tools.pack import sor3_budget
 from tools.pack.sor3_budget import (
+    EDITIONS,
     HIGH,
     REGIONS,
     ROOM,
@@ -15,14 +19,21 @@ from tools.pack.sor3_budget import (
     Animations,
     Section,
     animations,
+    as_expected,
+    cartridges,
     crowd,
     faults,
+    followed,
     left_over,
+    main,
     missing,
     near,
     pack,
     partition,
     program,
+    ready,
+    record,
+    sectors,
     span_list,
     spans_of,
     uses,
@@ -109,23 +120,33 @@ def player(start: int, art: int) -> Animations:
     return Animations([0], 1, [(0, 100)], [(start, start + art)])
 
 
-def test_the_worst_pair_counts_a_shared_enemy_once_and_a_double_once() -> None:
+def test_the_worst_pair_counts_a_shared_enemy_twice_and_a_double_once() -> None:
     players = {0: player(0, 9000), 2: player(100_000, 5000)}
     assert pack(players[0]) == 9100 + 32 + 2 * 19
-    # An enemy with player 0's art: dearest when two others play, or he with someone.
+    # An enemy with player 0's art: the section's pack holds it, whoever plays.
     foe = Section(10, 20, 30, 40, 40, [(0, 9000)], (1, 2, 3, 4))
     # Three packs, each with its header and its entries.
     assert foe.packs() == [10 + 51, 20 + 70, 9110 + 165]
-    assert foe.packs([players[0]]) == [61, 90, 110 + 165]
-    assert (foe.taken(), foe.taken(first=1)) == (7 * SECTOR, 6 * SECTOR)
+    assert (foe.taken(), foe.taken(in_play=True)) == (7 * SECTOR, 6 * SECTOR)
     assert Section(0, 0, 0, 40, 0, [], (0, 0, 1, 0)).packs() == [0, 0, 91]
-    assert worst(foe, players) == ((5 + 3 + 3) * SECTOR, 0, 2)
+    assert worst(foe, players) == ((5 + 3 + 7) * SECTOR, 0, 2)
     assert worst(foe, {2: players[2]}) == ((3 + 7) * SECTOR, 2, 2)
     # Uncompressed data with the set-up's streams, the rest after it.
     foe.art = [(0, 2 * SECTOR)]
     assert foe.two_steps() == {
         **{"first": 2 * SECTOR, "second": (3 + 1) * SECTOR, "in_play": 5 * SECTOR},
     }
+    # So many bytes that it needs the two steps: the data's own pack counts everywhere.
+    foe.art = [(0, ROOM)]
+    steps = foe.two_steps()
+    assert foe.taken() == steps["first"] + steps["second"]
+    assert foe.taken(in_play=True) == steps["in_play"]
+    assert foe.taken() == sum(map(sectors, foe.packs())) + SECTOR
+    small = Section(0, 0, 0, 40, 0, [], (0, 0, 1, 0))
+    assert followed({"2.0": small, "2.2": foe}) == [
+        (ROOM - SECTOR - foe.taken(), "2.0", "2.2"),
+        (ROOM - steps["in_play"] - SECTOR, "2.2", "2.0"),
+    ]
 
 
 def test_the_regions_meet_and_high_wram_adds_up() -> None:
@@ -240,3 +261,73 @@ def test_a_hole_between_two_pictures_stops_the_tool() -> None:
         rom[at : at + 2] = w.to_bytes(2, "big")
     with pytest.raises(ValueError, match="100102"):
         animations(bytes(rom), 0, 1)
+
+
+def test_a_missing_or_wrong_cartridge_and_a_step_left_out_stop_the_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    names = [name for _, name in EDITIONS.values()]
+    for name in names[:2]:
+        (tmp_path / name).write_bytes(b"")
+    empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    monkeypatch.setattr(sor3_budget, "SHA256", dict.fromkeys(EDITIONS, empty))
+    with pytest.raises(SystemExit, match=f"{names[2]}: this cartridge is missing"):
+        cartridges(tmp_path)
+    (tmp_path / names[2]).write_bytes(b"x")
+    with pytest.raises(SystemExit, match=f"{names[2]}: not the known"):
+        cartridges(tmp_path)
+    (tmp_path / names[2]).write_bytes(b"")
+    cartridges(tmp_path)
+    for edition in EDITIONS:
+        (tmp_path / f"{edition}.routes.txt").touch()
+    ready(tmp_path, ["routes"])
+    with pytest.raises(SystemExit, match=r"us\.searches\.txt: missing"):
+        ready(tmp_path, ["routes", "searches"])
+
+
+def test_only_the_known_runs_may_fault() -> None:
+    good, bad = "mdrt pal, 9 frames, faulted=0, x", "mdrt pal, 9 frames, faulted=1, x"
+    assert as_expected("us", "us-2p", 0, good)
+    assert as_expected("eu", "play-6.0-A", 1, bad)
+    assert not as_expected("us", "us-2p", 1, bad)
+    assert not as_expected("us", "us-2p", 1, good)  # its record could not be written
+    assert not as_expected("us", "us-2p", 2, "BUDGET_OUT cannot be read")
+    assert not as_expected("jp", "play-6.0-A", 1, bad)
+    assert not as_expected("eu", "play-6.0-A", 0, good)
+
+
+def test_a_failed_run_leaves_no_record_and_no_older_counts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def runs(edition: str) -> list[tuple[str, list[str], str]]:
+        return [("one", [], ""), ("two", [], "")]
+
+    monkeypatch.setattr(sor3_budget, "routes", runs)
+    recorder = tmp_path / "budget"
+    recorder.write_text(
+        '#!/bin/sh\n: >> "$BUDGET_OUT"\necho "run $BUDGET_NAME" >> "$BUDGET_OUT.txt"\n'
+        'echo "mdrt faulted=0"\n[ "$BUDGET_NAME" != "$FAIL" ]\n'
+    )
+    recorder.chmod(0o755)
+    kept = tmp_path / "us.routes.txt"
+    counts = tmp_path / "us.searches.txt"
+    counts.touch()
+    record(tmp_path, "us", "routes", Event())
+    assert kept.read_text() == "run one\nrun two\n"
+    assert not counts.exists()
+    monkeypatch.setenv("FAIL", "two")
+    stop = Event()
+    with pytest.raises(SystemExit, match="us routes: run two ended with 1"):
+        record(tmp_path, "us", "routes", stop)
+    assert stop.is_set()
+    assert not kept.exists()
+
+
+def test_an_unknown_step_stops_the_tool_before_anything_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OUT", str(tmp_path / "new"))
+    monkeypatch.setattr("sys.argv", ["sor3_budget", "record", "reprot"])
+    with pytest.raises(SystemExit, match="reprot: not a step; they are record, spans"):
+        main()
+    assert not (tmp_path / "new").exists()

@@ -13,7 +13,8 @@ original conditions.
 
 Before staging a native candidate, inspect its build flags: no destructive
 SOR2_END_MARK, BUP seeding, scripted-pad/route, held-life, stop-tick, fault or
-mutant flags, and no incomplete-asset override. Preserve foreign saves. Record
+mutant flags, and no incomplete-asset override. The first kit after *SoR3*'s
+speed gate also carries its speed test ([`M4.2` card](agent_execution_plan.md#m42-enumerate-and-lift-complete-sor3-gameplay)). Preserve foreign saves. Record
 the actual medium: Satiator acceptance does not establish physical-CD timing.
 
 ## Historical diagnostics

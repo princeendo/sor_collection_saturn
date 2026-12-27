@@ -797,7 +797,7 @@
      "sum_in_play": 286028,
      "packed_streams": 60925,
      "two_steps": {"first": 77824, "second": 286720, "in_play": 290816},
-     "worst_with_players": [739328, 4, 8],
+     "worst_with_players": [794624, 6, 8],
      "vdp": [78, 381, 312, 418, 622, 4928],
      "reads": [66107, 10353751, 394, 3044731, 83, 11635980, 534, 1507417, 56, 3012068, 112, 932257, 69]},
     "3.0": {
@@ -1461,7 +1461,7 @@
      "kinds_without_pictures": ["136"]}},
    "never_read": 248677,
    "never_read_not_blank": 83736,
-   "free_with_the_next_section": [[-133120, "2.0", "2.2"], [-114688, "2.2", "2.0"], [-53248, "2.1", "2.2"], [-38912, "1.2", "1.0"], [-32768, "2.2", "2.1"], [-12288, "1.0", "1.2"], [-4096, "6.4", "6.2"], [10240, "1.1", "1.0"], [20480, "6.2", "6.4"], [22528, "6.4", "6.1"], [30720, "1.0", "1.1"], [53248, "0.2", "0.0"]],
+   "free_with_the_next_section": [[-135168, "2.0", "2.2"], [-116736, "2.2", "2.0"], [-55296, "2.1", "2.2"], [-38912, "1.2", "1.0"], [-34816, "2.2", "2.1"], [-12288, "1.0", "1.2"], [-4096, "6.4", "6.2"], [10240, "1.1", "1.0"], [20480, "6.2", "6.4"], [22528, "6.4", "6.1"], [30720, "1.0", "1.1"], [53248, "0.2", "0.0"]],
    "reads_by_stage": {
     "all": {"program_tables": 36604, "animations": 131476, "dma_art": 34960, "other": 67505},
     "0": {"program_tables": 11755, "animations": 61533, "dma_art": 0, "other": 4511},
@@ -1480,7 +1480,7 @@
     [75, 19418, 77],
     [90, 19418, 77],
     [99, 22334, 144]],
-   "packs_on_disc": 6604800},
+   "packs_on_disc": 6606848},
   "jp": {
    "streams": [
     ["nem", "0022AC", 0, 0, "", ""],
@@ -2311,7 +2311,7 @@
      "sum_in_play": 286036,
      "packed_streams": 60975,
      "two_steps": {"first": 77824, "second": 286720, "in_play": 290816},
-     "worst_with_players": [739328, 4, 8],
+     "worst_with_players": [794624, 6, 8],
      "vdp": [76, 379, 314, 433, 624, 4896],
      "reads": [61698, 8377909, 377, 2533584, 78, 9910866, 564, 1292875, 56, 2440784, 98, 803779, 64]},
     "3.0": {
@@ -2976,7 +2976,7 @@
      "kinds_without_pictures": ["136"]}},
    "never_read": 155065,
    "never_read_not_blank": 73944,
-   "free_with_the_next_section": [[-133120, "2.0", "2.2"], [-114688, "2.2", "2.0"], [-53248, "2.1", "2.2"], [-38912, "1.2", "1.0"], [-32768, "2.2", "2.1"], [-16384, "1.0", "1.2"], [-12288, "0.2", "0.1"], [-10240, "6.4", "6.2"], [-6144, "0.1", "0.2"], [14336, "1.1", "1.0"], [14336, "6.2", "6.4"], [16384, "6.4", "6.1"]],
+   "free_with_the_next_section": [[-135168, "2.0", "2.2"], [-116736, "2.2", "2.0"], [-55296, "2.1", "2.2"], [-38912, "1.2", "1.0"], [-34816, "2.2", "2.1"], [-16384, "1.0", "1.2"], [-12288, "0.2", "0.1"], [-10240, "6.4", "6.2"], [-6144, "0.1", "0.2"], [14336, "1.1", "1.0"], [14336, "6.2", "6.4"], [16384, "6.4", "6.1"]],
    "reads_by_stage": {
     "all": {"program_tables": 39856, "animations": 130937, "dma_art": 34960, "other": 75865},
     "0": {"program_tables": 11261, "animations": 60854, "dma_art": 0, "other": 4425},
@@ -2995,7 +2995,7 @@
     [75, 6594, 66],
     [90, 27434, 99],
     [99, 32374, 155]],
-   "packs_on_disc": 6838272},
+   "packs_on_disc": 6840320},
   "eu": {
    "streams": [
     ["nem", "0012C2", 0, 0, "", ""],
@@ -3793,7 +3793,7 @@
      "sum_in_play": 286028,
      "packed_streams": 60925,
      "two_steps": {"first": 77824, "second": 286720, "in_play": 290816},
-     "worst_with_players": [739328, 4, 8],
+     "worst_with_players": [794624, 6, 8],
      "vdp": [75, 399, 363, 360, 633, 4384],
      "reads": [27343, 4606943, 773, 1235733, 88, 5475557, 893, 637628, 69, 1345572, 212, 425781, 67]},
     "3.0": {
@@ -4454,7 +4454,7 @@
      "kinds_without_pictures": ["136"]}},
    "never_read": 250196,
    "never_read_not_blank": 85255,
-   "free_with_the_next_section": [[-133120, "2.0", "2.2"], [-114688, "2.2", "2.0"], [-53248, "2.1", "2.2"], [-38912, "1.2", "1.0"], [-32768, "2.2", "2.1"], [-12288, "1.0", "1.2"], [-6144, "6.4", "6.2"], [10240, "1.1", "1.0"], [18432, "6.2", "6.4"], [22528, "6.4", "6.1"], [30720, "1.0", "1.1"], [53248, "0.2", "0.0"]],
+   "free_with_the_next_section": [[-135168, "2.0", "2.2"], [-116736, "2.2", "2.0"], [-55296, "2.1", "2.2"], [-38912, "1.2", "1.0"], [-34816, "2.2", "2.1"], [-12288, "1.0", "1.2"], [-6144, "6.4", "6.2"], [10240, "1.1", "1.0"], [18432, "6.2", "6.4"], [22528, "6.4", "6.1"], [30720, "1.0", "1.1"], [53248, "0.2", "0.0"]],
    "reads_by_stage": {
     "all": {"program_tables": 34484, "animations": 124746, "dma_art": 34960, "other": 67173},
     "0": {"program_tables": 10271, "animations": 55257, "dma_art": 0, "other": 4511},
@@ -4473,7 +4473,7 @@
     [75, 19582, 82],
     [90, 19582, 82],
     [99, 23054, 148]],
-   "packs_on_disc": 6578176}},
+   "packs_on_disc": 6580224}},
  "span_list": 11928,
  "high_wram_left": [{"rate": 7.0, "code": "one", "tables in High WRAM": 83371, "and without the screens": 125637, "tables in Low WRAM": 174433, "and the list of spans in High WRAM": 162505}, {"rate": 7.0, "code": "all", "tables in High WRAM": 59431, "and without the screens": 101697, "tables in Low WRAM": 150493, "and the list of spans in High WRAM": 138565}, {"rate": 7.45, "code": "one", "tables in High WRAM": 56269, "and without the screens": 101252, "tables in Low WRAM": 147331, "and the list of spans in High WRAM": 135403}, {"rate": 7.45, "code": "all", "tables in High WRAM": 30790, "and without the screens": 75773, "tables in Low WRAM": 121852, "and the list of spans in High WRAM": 109924}, {"rate": 8.36, "code": "one", "tables in High WRAM": 1462, "and without the screens": 51940, "tables in Low WRAM": 92524, "and the list of spans in High WRAM": 80596}, {"rate": 8.36, "code": "all", "tables in High WRAM": -27129, "and without the screens": 23349, "tables in Low WRAM": 63933, "and the list of spans in High WRAM": 52005}, {"rate": 8.73, "code": "one", "tables in High WRAM": -20822, "and without the screens": 31890, "tables in Low WRAM": 70240, "and the list of spans in High WRAM": 58312}, {"rate": 8.73, "code": "all", "tables in High WRAM": -50678, "and without the screens": 2033, "tables in Low WRAM": 40384, "and the list of spans in High WRAM": 28456}, {"rate": 8.91, "code": "one", "tables in High WRAM": -31663, "and without the screens": 22136, "tables in Low WRAM": 59399, "and the list of spans in High WRAM": 47471}, {"rate": 8.91, "code": "all", "tables in High WRAM": -62135, "and without the screens": -8336, "tables in Low WRAM": 28927, "and the list of spans in High WRAM": 16999}, {"rate": 9.04, "code": "one", "tables in High WRAM": -39492, "and without the screens": 15091, "tables in Low WRAM": 51570, "and the list of spans in High WRAM": 39642}, {"rate": 9.04, "code": "all", "tables in High WRAM": -70409, "and without the screens": -15825, "tables in Low WRAM": 20653, "and the list of spans in High WRAM": 8725}],
  "disc_mib": 338.5}
