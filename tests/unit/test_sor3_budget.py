@@ -23,6 +23,7 @@ from tools.pack.sor3_budget import (
     cartridges,
     crowd,
     faults,
+    filled,
     followed,
     left_over,
     main,
@@ -123,6 +124,7 @@ def player(start: int, art: int) -> Animations:
 def test_the_worst_pair_counts_a_shared_enemy_twice_and_a_double_once() -> None:
     players = {0: player(0, 9000), 2: player(100_000, 5000)}
     assert pack(players[0]) == 9100 + 32 + 2 * 19
+    assert (filled(0, 0), filled(10, 2)) == (0, 10 + 32 + 2 * 19)
     # An enemy with player 0's art: the section's pack holds it, whoever plays.
     foe = Section(10, 20, 30, 40, 40, [(0, 9000)], (1, 2, 3, 4))
     # Three packs, each with its header and its entries.
