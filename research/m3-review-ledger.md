@@ -307,3 +307,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1d-sound` | 13 | `296c7735` (branch) | 0 | 0 | Yes (4 in all, 2 in a row) | **Done**; to be merged with main |
 | `M4.1c-routes` | 7 | `4d1e1c34` (branch) | 0 | 0 | Yes (3 in all, 2 in a row) | **Done**; to be merged with main |
 | `M4.1e-budget` | 1 | `23eba3f0` (branch) | 5: kinds not recorded outside play; the layout lacks what kinds 36 and 48 are; D-161 leaves out a condition | 11: 11 KB of hit boxes missing from the tables; the headline is not the recommended layout; an animation dropped | No | With the author |
+| `M4.1e-budget` | 2 | `fd59c319` (branch) | 6: the coverage check passes wrong attributions; option D's list loses art where packs overlap; a screen in no pack | 4: the decisions for Colin do not stand alone; options A and B lack the index | No | With the author |
