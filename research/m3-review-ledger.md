@@ -322,3 +322,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-budget` | 13 | `ef45ea66` (branch) | 2: the gate's search is not defined closely enough to decide a miss; two averages rounded wrongly | 1: the same averages (mended in `5b495c77`) | No | With the author; figures and outputs hold |
 | `M4.1e-budget` | 14 | `8c8045ad` (branch) | none | 1: the gate does not say that the slave SH-2 must be stopped | No | Text mended |
 | `M4.1e-budget` | 15 | `3f824b81` (branch) | 1: a false reason against Mednafen's default mode, copied from D-059 | none | No | Text mended in both |
+| `M4.1e-budget` | 16 | `7a782f7c` (branch) | 1: the disc's sum leaves out the indexes of the two leftover packs (0.1 MiB) | none | No | With the author |
