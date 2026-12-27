@@ -50,6 +50,7 @@ SHA256 = {
 }
 # Asked-for runs in which the 68000 faults: the game never enters 6.0 (M4.1a).
 FAULTS = {(e, f"play-6.0-{pair}") for e in ("us", "eu") for pair in "6A"}
+STEPS = ("record", "spans", "searches", "report")
 SECTIONS = (3, 3, 3, 3, 8, 8, 5, 4)
 MENU = "250:- 6:S 114:- 6:S 114:- 6:S 114:- 6:S 114:- 60:-"  # 790 frames
 POKE = 791
@@ -1098,10 +1099,15 @@ def report(out: Path) -> None:
 
 
 def main() -> None:
+    steps = sys.argv[1:] or STEPS
+    if unknown := [x for x in steps if x not in STEPS]:
+        raise SystemExit(
+            f"{' '.join(unknown)}: not a step; they are {', '.join(STEPS)}"
+        )
     out = Path(os.environ["OUT"])
     out.mkdir(parents=True, exist_ok=True)
     cartridges(ROOT / "local/inputs")
-    for what in sys.argv[1:] or ["record", "spans", "searches", "report"]:
+    for what in steps:
         if what == "report":
             report(out)
             continue

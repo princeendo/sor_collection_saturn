@@ -229,7 +229,7 @@ typedef struct {
 ```
 
 **Clean Switch Sequence (`sat_exec_switch(exec_target_t next)`):**
-1. **Stage the next image while still running normally.** With interrupts on and Yaul's CD code still available, read `handoff->bins[next]` into the staging area at `0x00250000` (the stage-pack region, 508 KiB; executable images are capped at 400 KiB, and a game's is held to about 345.6 KiB by the `__end` limit, §3.2) and check its CRC-32 against `handoff->bins[next].crc32`, which the launcher copies from `MANIFEST.BIN` at every launcher boot (the handoff CRC covers it; `boot_handoff_t` is 92 bytes, inside `0x002FEF00`–`0x002FEFFF`). The two directions recover differently:
+1. **Stage the next image while still running normally.** With interrupts on and Yaul's CD code still available, read `handoff->bins[next]` into the staging area at `0x00250000` (the stage-pack region, 508 KiB; executable images are capped at 400 KiB, and a game's is held to about 345.6 KiB by the `__end` limit, §3.2; so for *SoR1* and *SoR2*: *SoR3*'s larger image must be staged from `0x00200000`, here and in step 6, which is not built yet, §3.2) and check its CRC-32 against `handoff->bins[next].crc32`, which the launcher copies from `MANIFEST.BIN` at every launcher boot (the handoff CRC covers it; `boot_handoff_t` is 92 bytes, inside `0x002FEF00`–`0x002FEFFF`). The two directions recover differently:
    - **Launcher → game:** the launcher keeps this region free of anything it needs after this step. On a read or CRC failure, report it and stay on the shelf.
    - **Game → launcher:** staging overwrites the active stage pack, so the game commits first. Flush any dirty `BUP` save data, stop gameplay and mask the display, then stage and CRC-check, up to 3 tries a round. On persistent failure, show a fixed "Cannot load LAUNCHER.BIN — A: retry" screen drawn from the executable's own `.rodata` font (no stage-pack data) and retry on `A`. **Gameplay never resumes once staging has begun.**
 2. Mask display (`VDP2 TVMD = 0`), stop VDP1 drawing, flush any dirty `BUP` save data (already done in step 1 for game → launcher).
@@ -243,6 +243,9 @@ The stub does not talk to the CD block. An earlier draft had it read the image o
 ---
 
 ### 3.2 Byte-Accurate Stock 2 MiB Memory Map (During Gameplay)
+
+**This map is *SoR1*'s and *SoR2*'s. *SoR3* has its own** ([budget](../research/m4.1e-sor3-budget.md), sections 4 to 6; Modelled; Colin said yes to its plan on 2026-12-27). Its core pack lies in Low WRAM (92 KiB at `0x0026B000`) with a list of the packs' spans in High WRAM, its players have 214 KiB each and its section 308 KiB from `0x00282000`, and in `Streamed` its white noise lies at `0x7C000` of Sound RAM.
+Its program may fill High WRAM up to the `__end` limit, beyond 400 KiB: up to 653,283 B at *SoR1*'s code size. That larger image and its staging from `0x00200000` (§3.1) are not built yet.
 
 **Budgets measured (`M2.1a`, 2026-12-03, Host; [census record](../research/m2.1a-sor2-size-census.md)).** These figures are for *SoR2* USA; *SoR1* and *SoR3* are measured by their own packers (`M3.1`, `M4.1`).
 - **Player packs, 160 KiB each: confirmed.** Largest `P_MAX.PAK` 153.6 KiB (159.0 KiB counting every byte of its art range); Axel 123.2, Blaze 118.2, Skate 78.6 KiB. VDP1 4bpp patterns take the Genesis tile bytes unchanged: in 519,284 measured frames no two pieces of a frame shared a tile.

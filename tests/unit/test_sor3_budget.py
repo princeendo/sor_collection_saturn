@@ -24,6 +24,7 @@ from tools.pack.sor3_budget import (
     crowd,
     faults,
     left_over,
+    main,
     missing,
     near,
     pack,
@@ -308,3 +309,13 @@ def test_a_failed_run_leaves_no_record_and_no_older_counts(
         record(tmp_path, "us", "routes", stop)
     assert stop.is_set()
     assert not kept.exists()
+
+
+def test_an_unknown_step_stops_the_tool_before_anything_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OUT", str(tmp_path / "new"))
+    monkeypatch.setattr("sys.argv", ["sor3_budget", "record", "reprot"])
+    with pytest.raises(SystemExit, match="reprot: not a step; they are record, spans"):
+        main()
+    assert not (tmp_path / "new").exists()
