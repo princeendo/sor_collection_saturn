@@ -284,8 +284,8 @@ static void w8(void *c, uint32_t a, uint8_t v) {
  * copies the ones before, they go a frame late, from then on until a tick
  * happens to find it done; after a block of a frame's length a tick is lost.
  * Which ticks, hangs on some 100 T-states of 59,736, so that passes of a song
- * differ (the reference emulator loses none to two in 100 s). Here the 68000
- * waits instead: every pass is alike and FM and PSG keep together.
+ * differ (research/m4.1d-sor3-sound.md, section 6). Here the 68000 waits
+ * instead: every pass is alike and FM and PSG keep together.
  */
 static void wait_for_z80(void) {
     if (zram[4] == 0 || z_reset || z_held) return;
