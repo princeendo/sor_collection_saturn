@@ -81,6 +81,7 @@ SIDE_RATIO = (
 # shortcut: S2_0B's repeats are silent (its last sound is at 8.6 s), so its seam rows
 # compare nothing and a recording cannot show whether it loops.
 STOP_LEVEL = 16
+LATE = 2 * adp.RATE  # stream samples: a channel starting later than this is on its own
 
 
 def read_wav(path: Path) -> tuple[array[int], array[int]]:
@@ -207,6 +208,10 @@ def last_sound(ch: Sequence[int], tau: float, gain: float, n0: int, n1: int) -> 
     return n0
 
 
+def first_sound(ch: Sequence[int]) -> int:
+    return next((i for i, v in enumerate(ch) if abs(v) > STOP_LEVEL), 0)
+
+
 def residual_holds(before: float, after: float) -> bool:
     """The fit is no worse after a seam: within 6 dB, or below the fit window's
     own -40 dB. S1_90's notes after its rejoin rise 5.7 dB where there is no
@@ -227,13 +232,14 @@ def check_play(
     taus = {}
     # An effect in the channel that is still silent makes find_play take the song's
     # first sound in one channel for its first in both (S2_17: 40 ms too early).
-    sounds = [
-        next((i for i, v in enumerate(c) if abs(v) > STOP_LEVEL), 0)
-        for c in (left, right)
-    ]
-    span = 400 + abs(sounds[0] - sounds[1]) / SLOT_STEP
-    for name, ref, cap in (("left", left, cl), ("right", right, cr)):
-        n0 = start + int(2 * RATE)
+    sounds = [first_sound(left), first_sound(right)]
+    apart = abs(sounds[0] - sounds[1])
+    span = 400 + (apart / SLOT_STEP if apart <= LATE else 0)
+    for name, ref, cap, first in (
+        ("left", left, cl, sounds[0]),
+        ("right", right, cr, sounds[1]),
+    ):
+        n0 = start + max(int(2 * RATE), math.ceil(first / SLOT_STEP))
         tau, _, _ = best_tau(ref, cap, start, n0, FIT, span, 1.0)
         tau, g, r = best_tau(ref, cap, tau, n0, FIT, 1.0, 0.02)
         taus[name] = (tau, g)
@@ -417,6 +423,10 @@ def check(
     at = int(search_from * RATE)  # past the BIOS start-up sound
     ref_l, ref_r = adp.playback(blob, 0)
     cap_both, ref_both = both(cl, cr), both(ref_l, ref_r)
+    if first_sound(ref_l) - first_sound(ref_r) > LATE:
+        # S3_21's left channel is silent for 8 s: with the launching press's effect in
+        # it, both channels sound at once long before the song's own do.
+        cap_both, ref_both = cr, array("h", ref_r)
     for w in wraps:
         start = (
             locate_play(cl, ref_l, int(near * RATE))

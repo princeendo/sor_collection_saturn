@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from array import array
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
@@ -52,6 +53,24 @@ def _drop(cap: array[int]) -> None:
 
 def _again(cap: array[int]) -> None:
     cap[END : END + RATE] = cap[START : START + RATE]
+
+
+def test_a_channel_that_comes_in_late(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    late = [0] * (2 * adp.RATE + 8000) + SONG[2 * adp.RATE + 8000 :]
+    blob, _ = adp.build(late, SONG, adp.RATE, None)
+    (tmp_path / "s.adp").write_bytes(blob)
+    right = _capture()
+    heard = adp.playback(blob, 0)[0]
+    left = array("h", bytes(2 * len(right)))
+    for i in range(START, END):
+        left[i] = round(0.84 * audio_gate.model(heard, i, START))
+    for i in range(START + 100, START + 8000):  # the launching press's effect
+        left[i] = 5000
+    monkeypatch.setattr(audio_gate, "read_wav", lambda _: (left, right))
+    res = audio_gate.check(tmp_path / "c.wav", tmp_path / "s.adp", [0], 0.0)
+    assert audio_gate.plays_match(res["plays"], 1), res
 
 
 @pytest.mark.parametrize(
