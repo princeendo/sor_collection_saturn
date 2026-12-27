@@ -394,7 +394,7 @@ Stack-S is `0x06001E00` (H4). BIOS Backup RAM (H2) is not changed.
   root was read, or that read would never have ended. `sat_cd.c` ignores it.) The directory read
   would then never end; `SOR2-M23-TRACE` shows it as grey instead of
   blue.
-- No longer worth a run: that kit is overtaken by `SOR1-M33D`. What would settle it: `SOR2-M23` on the console. If it stays black, boot
+- No longer worth a run: that kit is overtaken by the kit of `M3.3-hardware`. What would settle it: `SOR2-M23` on the console. If it stays black, boot
   `SOR2-M23-TRACE` and note the back-screen colour (the boot stage).
 
 ## Which fault kept the collection from reading a file on the console (EXP-0102, 2026-12-26)
@@ -438,7 +438,7 @@ the Saturn. All 26 are rendered again without it
 - The new files are in `local/m23-audio` and `local/m22b-slice/audio`. `bgm_tables.json` has their
   SHA-256, so a disc build refuses a copy of the old ones.
 - **Done 2026-12-23:** the 25 looping songs pass in Mednafen on both carts, all 26 files start at zero,
-  and the `M2.3-hardware` kit holds them ([record](../research/m2.3-hardware-signoff.md)). Not heard on the Saturn yet.
+  and the `M2.3-hardware` kit holds them ([record](../research/m2.3-hardware-signoff.md)). Colin has played *SoR2* through with these files (`SOR1-M33B`, 2026-12-26); nobody has listened for the step itself on the console.
 
 ## A CD read that never gets its sector (M1.2 review, 2026-12-24)
 

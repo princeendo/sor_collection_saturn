@@ -61,6 +61,8 @@ BIN/CUE pair. Generated media and local captures stay outside Git.
 
 ## QA-001 and QA-002
 
+**2026-12-26: this kit is overtaken** ([why](../research/m2.3-hardware-signoff.md)); do not spend a smoke test on it. The commands stay as the way to check a kit.
+
 ```sh
 kit=build/hardware-m23-sor2
 ./invenv.sh python -m tools.project_check kit "$kit" --base-only
