@@ -50,7 +50,7 @@ On December 3, 2026, Colin reset the project onto the **True *Sonic Jam* Archite
 | Deliverable | Binary | Required Retail Editions | Stock 2 MiB | 4 MiB Cache | 2P Co-op | Streamed Audio | Synth Audio | BUP Saves | Hardware Sign-Off |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Collection Hub** | `LAUNCHER.BIN` | Dynamic (`MANIFEST.BIN`) | Emulator; gallery pending (`M1.3-gallery`) | Emulator; gallery pending (`M1.3-gallery`) | 2-Pad UI | Emulator | Emulator | Emulator | Pending (`REL-001-hardware`) |
-| **Streets of Rage 2** | `SOR2.BIN` | USA, JP, EU (Host + Emulator); EU at 50 Hz to tick 9,000, its PAL lost tick open (`QA-005`) | Emulator | Emulator | 2P route (Emulator) | Emulator | Emulator | Emulator | Ready for sign-off (`M2.3-hardware`, on `M3.3-hardware`'s kit); D-137 accepted at Emulator tier |
+| **Streets of Rage 2** | `SOR2.BIN` | USA, JP, EU (Host + Emulator); EU at 50 Hz: whole games on the host, Emulator to tick 9,000, its PAL lost tick open (`QA-005`) | Emulator | Emulator | 2P route (Emulator) | Emulator | Emulator | Emulator | Ready for sign-off (`M2.3-hardware`, on `M3.3-hardware`'s kit); dropped sprite lists accepted at the figures of 2026-12-11, a few more since (D-137) |
 | **Streets of Rage** | `SOR1.BIN` | `USA`, `JP` (*Bare Knuckle*) | Emulator | Emulator | 2P route (Emulator) | Emulator | Emulator | Emulator | Ready for sign-off (`M3.3-hardware`) |
 | **Streets of Rage 3** | `SOR3.BIN` | `USA`, `JP` (*BK III*), `EU` | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) | Pending (`M4`) |
 

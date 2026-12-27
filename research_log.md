@@ -3,7 +3,7 @@
 ## 2026-12-26 — M3.3-console: what Colin's console showed on the second kit (Hardware, then Host and Emulator)
 
 - The menu loads and games start (Hardware). Colin played *SoR2* through with the 4 MiB cartridge: no slowdown, and no fault but the ones below.
-- A broken line of old sprite pixels, at row 191 in *SoR2* and about as low in a photo of *SoR1*: a console's VBlank erase ends sooner than Mednafen's (D-155). The clearing polygon begins at row 176 now. In the emulator it costs a few more dropped sprite lists in a whole game: *SoR2* 8 (4 before), *SoR1* 1 (0 before) ([EXP-0102](research/experiments/EXP-0102/README.md)).
+- A broken line of old sprite pixels, at row 191 in *SoR2* and about as low in a photo of *SoR1*: a console's VBlank erase ends sooner than Mednafen's (D-155). The clearing polygon begins at row 176 now. In the emulator it costs a few more dropped sprite lists in a whole game: *SoR2* 8 (4 before), in Synthesized 24 (16), with Display Original 276 (about 270), *SoR1* 1 (0 before) ([EXP-0102](research/experiments/EXP-0102/README.md)).
 - Plane A 8 dots too far right (Stage 2's truck, two of the three STAGE CLEAR rows): our VDP2 cycle pattern broke the manual's table 3.4 (D-157). A test holds the pattern to the table.
 - Missing hit sounds: the cartridge's own priority rule (D-156). Kept, Colin's choice.
 - *SoR2*'s options now offer VERY EASY and MANIA without the button code (Colin's wish). No recorded route had played either level, so the native game was held against the cartridge with the level set in work RAM:
