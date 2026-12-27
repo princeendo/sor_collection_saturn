@@ -339,3 +339,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1f-disc` | 6 | `7074627f` (branch) | 2: a run that the record has is called not run; a comment with the wrong sum | none | No | Mended |
 | `M4.1f-disc` | 7 | `f54b58c6` (branch) | 1: a comment of the test claims every place of a sector | none | No | Mended |
 | `M4.1f-disc` | 8 | `e25a951c` (branch) | none | none | Yes | Clean rounds: 3, 5 and 8 |
+| `M4.1f-disc` | 9 | `e25a951c` (branch) | none | none | Yes | Clean rounds: 3, 5, 8 and 9. Review gate met; merged after `M4.1e-packs`, which it is built on |
