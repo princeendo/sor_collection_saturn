@@ -295,3 +295,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1c-routes` | 2 | `206b8017` (branch) | 2: the skip rule for one player is reversed; a wrong variable's name | 2: the closed line of 5.0 is slanted; Japan's further life bars left out | No | With the author |
 | `M3.3-console` | 10 | `4b52dc5a` (branch) | 1: the cause of the dropped lists is shown for Original only | 0 | No | Fixed on the branch |
 | `M3.3-console` | 11 | `b21e894c` (branch) | 0 | 0 | Yes (2 in all, 1 in a row) | |
+| `M3.3-console` | 12 | `b21e894c` (branch) | 0 | 0 | Yes (3 in all, 2 in a row) | **Done**; rebased onto main |
