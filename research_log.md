@@ -7,6 +7,7 @@
 - A launch takes 13 to 26 frames more, of which 16 are the fade: without a cartridge 9 to 10 beyond it for both games. Accepted.
 - With `M3.3-stream` merged in, a drive that falls silent leaves the shelf silent, and the song comes back once the drive delivers again (not after an opened lid: Inference, in the record's Limits); a launch meanwhile starts the game (faults planted in the emulator).
 - *SoR2* did not link after the merge (576 B over); the loading screen now shares the VDP2 registers that `sat_video.c` keeps. The gates ran on that code.
+- Review: six rounds (3, 5 and 6 clean, gate met). Rounds 2 to 4 changed texts and two tests only. In round 6 a damaged song body, a cover pack that fails when read again, and the dying disc and the Japanese editions with 4 MiB did no harm in the emulator.
 - Next: a look at both on the console.
 
 ## 2026-12-27 — M3.3-stream: the streamed music comes back after a read that brings nothing (Hardware report, then Host and Emulator)
