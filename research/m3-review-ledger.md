@@ -351,6 +351,7 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M1.3-polish` | 2 | `6b49b8c1` (branch) | 1: the loading screen comes one frame later than the record says, and the launch times were old | 1: the record says that the song returns after any disc fault, without excluding the opened lid | No | With the author |
 | `M1.3-polish` | 3 | `e87e8d34` (branch) | 0 | 0 | Yes (1 in total, 1 in a row) | Round 4 on the same commit |
 | `M1.3-polish` | 4 | `e87e8d34` (branch) | 1: a host test for the bar's size 0 passes without the guard at `-O2` | 0 | No (1 in total, 0 in a row) | Mended (tests and a comment); round 5 |
+| `M1.3-polish` | 5 | `ad096290` (branch) | 0 | 0 | Yes (2 in total, 1 in a row) | Round 6 on the same commit |
 | `M3.3-stream` | 2 | `e8143efc` (branch) | 1: a pack's play tried again over its own running play takes a wrong sector | 2: the list of plays is of the first version; the watch reads every eighth frame, not every frame | No | With the author |
 | `M3.3-stream` | 3 | `5218f518` (branch) | 1: a refused pause is ignored, so a play can still start over the running drive | 1: the 84 timed plays include a run with a planted fault, which the record does not say | No | With the author |
 | `M3.3-stream` | 4 | `94209df4` (branch) | None | 1: the record does not say that every CD read now needs a pause that no console run has shown | No | With the author |
