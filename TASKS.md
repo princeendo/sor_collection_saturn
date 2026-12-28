@@ -11,7 +11,8 @@ follow those before *SoR3*'s development goes deep. Being finished first: `M3.3-
 - `m41-budget`: `M4.1e-budget`, round 27's points mended and the code swept for missing data; round 28 to come. The top of its record has the next step and which
   figures an SDK can change. It merges first.
 - `m41-packs`: `M4.1e-packs`, host work done; waits for the budget's final layout, then a full disc, its emulator runs and round 4.
-- `m41-songs`: `M4.1g-songs`, all 34 songs pass; round 1 being mended. Merging it replaces two streams under `local/`.
+- `m41-songs`: `M4.1g-songs`, all 34 songs pass, round 1 mended; round 2 to come. Merging it replaces `S3_12` and `S3_19` in
+  `local/m41-audio/streams` by those in `build/m41g-streams/new/AUDIO` on Colin's Mac (then renew the homelab's `shared-local/`).
 - `m41-disc`: `M4.1f-disc`, review gate met; merges after the packs.
 
 **Update 2026-12-26:** *SoR1* runs natively from its title to both endings in Mednafen (`M3.3-emulator` Done). `M3.3-hardware` is Ready for sign-off:
