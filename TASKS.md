@@ -4,6 +4,15 @@
 
 **Start here:** Read [docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md) before writing code.
 
+**Paused 2026-12-27 (Colin): no new *SoR3* work until he says so.** He is looking into SDKs that may improve performance, and wants to
+follow those before *SoR3*'s development goes deep. Being finished first: `M3.3-stream` (the streamed music recovers after a disc fault, branch
+`stream-recover`) and then `M1.3-polish` (menu music, loading screen, branch `menu-polish`), with their reviews and a new console kit.
+*SoR3*'s open work is on branches, not on `main`; their rows and records there are newer than the rows below:
+- `m41-budget`: `M4.1e-budget`, review round 27 being mended. It merges first.
+- `m41-packs`: `M4.1e-packs`, host work done; waits for the budget's final layout, then a full disc, its emulator runs and round 4.
+- `m41-songs`: `M4.1g-songs`, all 34 songs pass; round 1 being mended. Merging it replaces two streams under `local/`.
+- `m41-disc`: `M4.1f-disc`, review gate met; merges after the packs.
+
 **Update 2026-12-26:** *SoR1* runs natively from its title to both endings in Mednafen (`M3.3-emulator` Done). `M3.3-hardware` is Ready for sign-off:
 Colin's console run from `build/hardware-m33d-sor1/README.txt`. On an earlier kit, `SOR1-M33B`, he played *SoR2* through with no slowdown (4 MiB cartridge) and *SoR1* up to just before the final boss. *SoR3* has begun (`M4.1a-ref`, `M4.1b-editions`), as Colin asked on 2026-12-25.
 
