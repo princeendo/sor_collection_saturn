@@ -3,8 +3,9 @@
 ## 2026-12-27 — M3.3-stream: the streamed music comes back after a read that brings nothing (Hardware report, then Host and Emulator)
 
 - Colin's clip: *SoR2*, first level, HARD, 4 MiB cartridge, no music. The ring's last 128 ms repeat, so nothing filled it any more (Inference: `Streamed`). Which read failed, or whether the 68000 stopped, is not known.
-- The old code never started a song's play again. Now it is tried again at the sector where it was, 0.5 to 1.5 s after the drive goes silent; an empty FIFO is silent; the pause menus show a line after a fault ([EXP-0103](research/experiments/EXP-0103/README.md), D-167).
-- With faults planted in the emulator (refused, silent, short; both games, both cart settings) the music goes on where it was, and no frame is late for it. In whole games without a fault *SoR1* has one late frame more (43, the new one with the display off), *SoR2* 48 as before.
+- The old code never started a song's play again. Now it is tried again at the sector where it was, 0.5 s after the block says that the drive is paused with nothing in the buffer, or after 5 s without a sector; an empty FIFO is silent; the pause menus show a line after a fault ([EXP-0103](research/experiments/EXP-0103/README.md), D-167).
+- With faults planted in the emulator (refused, silent, silent in several plays in a row, short; both games, both cart settings) the music goes on where it was, and no frame is late for it. In whole games without a fault every late frame and dropped list is where it was before: *SoR2* 48 and 8 without a cartridge, 49 and 9 with 4 MiB; *SoR1* 42 and 1.
+- Review round 1: the first version called a play dead after 1.5 s, which would have thrown away slow seeks; now 5 s as before, or 0.5 s of "paused" with an empty buffer. The old play is paused before a new one, one refused sector no longer costs a play, and a pause, a fade or a pack that comes during a start is kept.
 - Next: a kit with it, and Colin's look at the pause menu if the music goes off again.
 
 ## 2026-12-26 — M4.1c-routes: recorded games of *SoR3* (Host)

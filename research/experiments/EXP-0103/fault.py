@@ -2,9 +2,9 @@
 
 python research/experiments/EXP-0103/fault.py BUILD_DIR OUT_DIR KIND PLAY TIMES SECTORS
 
-KIND 0 none, 1 refused, 2 silent after SECTORS, 3 no more than SECTORS asked for;
-TIMES of the music's plays from the PLAY-th on. OUT_DIR/satiator is a disc for
-tools/saturn/sor2_slice_run.sh.
+KIND 0 none, 1 refused, 2 silent after SECTORS (the next ones at once),
+3 no more than SECTORS asked for; TIMES of the music's plays from the
+PLAY-th on. OUT_DIR/satiator is a disc for tools/saturn/sor2_slice_run.sh.
 """
 
 import struct

@@ -40,8 +40,8 @@ void sat_cd_again(bool other_way) { (void)other_way; }
 const sat_cd_faults_t *sat_cd_faults(void) { static const sat_cd_faults_t k_none; return &k_none; }
 static const signed char *g_takes; /* what each take gives; NULL: nothing */
 static unsigned g_reads_fad, g_reads_sectors, g_cd_reads;
-int sat_cd_take(void *dst, uint32_t silent) {
-    (void)silent;
+int sat_cd_take(void *dst, uint32_t silent, uint32_t still) {
+    (void)silent, (void)still;
     const int got = g_takes != NULL ? *g_takes++ : 0;
     if (got > 0) memset(dst, 0x5A, 2048u);
     return got;

@@ -502,21 +502,20 @@ sat_audio_mode(void)
 
 /* --- BGM stream --------------------------------------------------------------- */
 
-/* No sector for this long and the music's play is taken for dead: 1.5 times the 1.0 s that INV-005
- * allows a seek, or 0.5 s while the block says that the drive is paused (sat_cd_take), so that the next
- * play's sectors come before the ring and the FIFO (6 s at a rejoin, 2 s after a pack) are empty. After a
- * try that brought nothing SAT_CD_SILENCE, or a drive that is only slow (it spins up) would be sent off
- * again for ever. */
-#define BGM_SILENT      (SAT_CD_SECOND * 3u / 2u)
-#define BGM_AGAIN_FIRST 2u  /* frames: one for the reset, one for the play */
-#define BGM_AGAIN       30u /* the next tries: a block that refuses costs a frame 5 ms */
+/* No sector for this long and the music's play is taken for dead. A new play throws away the seek under way, so a
+ * drive that is only slow gets SAT_CD_SILENCE, as a pack does; one that the block calls paused all the while is not
+ * seeking. After a try that brought nothing the first is twice as long, and the second longer with every try, up to 5 s:
+ * else a drive slower than that would be sent off for ever. */
+#define BGM_STILL       (SAT_CD_SECOND / 2u)
+#define BGM_AGAIN_FIRST 3u  /* frames: the refused play's own, one for the reset, one for the play */
+#define BGM_AGAIN       30u /* the next tries: a block that refuses costs a frame 5 ms or more */
 
 static void
 cd_fault(void)
 {
     s_bgm.st.cd_errors++;
     s_bgm.again = s_bgm.faults == 0u ? BGM_AGAIN_FIRST : BGM_AGAIN;
-    s_bgm.faults = s_bgm.faults == 255u ? 2u : (uint8_t)(s_bgm.faults + 1u);
+    s_bgm.faults += s_bgm.faults < 9u;
 }
 
 /* The one way to play the music's sectors: a play that fails is tried again by stream_take. */
@@ -533,21 +532,21 @@ cd_play(uint32_t first_sector, uint32_t end_sector)
 }
 
 /* The music's next sector into dst; false: none yet. Its play is tried again for as long as the
- * music is wanted, after a reset, every second time the other way about the filter's range. */
+ * music is wanted, after a reset, from the second try on each time the other way about the filter's range. */
 static bool
 stream_take(void *dst)
 {
     if (s_bgm.again != 0u) {
         s_bgm.again--;
         if (s_bgm.again == 1u) {
-            sat_cd_again(s_bgm.faults % 2u == 0u);
+            sat_cd_again(s_bgm.faults > 1u);
         } else if (s_bgm.again == 0u) {
             s_faults.restarts++;
             cd_play(s_bgm.next_sector, s_bgm.end_sector);
         }
         return false;
     }
-    const int got = sat_cd_take(dst, s_bgm.faults == 0u ? BGM_SILENT : SAT_CD_SILENCE);
+    const int got = sat_cd_take(dst, (s_bgm.faults == 0u ? 1u : 2u) * SAT_CD_SILENCE, (s_bgm.faults + 1u) * BGM_STILL);
     if (got < 0) {
         cd_fault();
     } else if (got > 0) {
@@ -685,9 +684,10 @@ bgm_go(void)
         mb_write(MB_STATE1 + 2u * k, a->state[4u + k]);
     }
     s_bgm.st.fifo_min = 0xFFFFFFFFu;
-    s_fade_every = 0u;
-    slot_write(SAT_AUDIO_BGM_SLOT_L, R_TL, TL_DIRECT); /* after a fade */
-    slot_write(SAT_AUDIO_BGM_SLOT_R, R_TL, TL_DIRECT);
+    if (s_fade_every == 0u) { /* else it began during the start and goes on */
+        slot_write(SAT_AUDIO_BGM_SLOT_L, R_TL, TL_DIRECT); /* after a fade */
+        slot_write(SAT_AUDIO_BGM_SLOT_R, R_TL, TL_DIRECT);
+    }
     s_paused = false; /* play ends a pause (the program keys the slots on) */
     s_bgm.on = post(CMD_PLAY);
 }
@@ -868,7 +868,7 @@ start_step(void)
     case START_PRIME: {
         cd_pump();
         const uint32_t want = a->total < START_PRIME_BYTES ? a->total : START_PRIME_BYTES;
-        if (fifo_pump() < want) {
+        if (fifo_pump() < want || s_paused) {
             return;
         }
         s_start.phase = START_NONE;
@@ -920,11 +920,11 @@ sat_audio_bgm_stop(void)
         sat_cd_stop();
     }
     s_fade_every = 0u;
+    s_paused = false; /* stop ends a pause (the program keys the slots on) */
     if (!s_bgm.on) {
         return;
     }
     s_bgm.on = false;
-    s_paused = false; /* stop ends a pause (the program keys the slots on) */
     (void)post_nowait(CMD_STOP); /* the next post waits for its ack */
     sat_cd_stop();
 }
@@ -938,13 +938,14 @@ sat_audio_bgm_stop(void)
 static void
 stream_resume(void)
 {
-    if (s_bgm.on && s_bgm.next_sector < s_bgm.end_sector) {
+    if ((s_bgm.on || s_start.phase != START_NONE) && s_bgm.next_sector < s_bgm.end_sector) {
         cd_play(s_bgm.next_sector, s_bgm.end_sector);
     }
 }
 
-/* The stream takes the CD; the pack asks again for its next sector, a few times. The stream
- * claims it back sooner than sat_cd_take calls a play silent, so that a play that brought nothing counts. */
+/* The stream takes the CD, after a reset: its old play may still run if the pack's was refused. The pack asks again
+ * for its next sector, a few times. The stream claims the CD back sooner than sat_cd_take calls a play silent, so
+ * that a play that brought nothing counts. */
 static bool
 pak_fault(void)
 {
@@ -953,7 +954,7 @@ pak_fault(void)
         s_pak.on = false;
         s_pak.failed = true;
     }
-    stream_resume();
+    s_bgm.again = BGM_AGAIN_FIRST;
     return false;
 }
 
@@ -972,7 +973,7 @@ pak_step(void)
         s_pak.from = s_pak.done;
     }
     for (uint32_t moved = 0u; s_pak.done < s_pak.sectors && moved < FRAME_SECTOR_LIMIT; moved++) {
-        const int got = sat_cd_take(s_pak.dst + s_pak.done * ADP_SECTOR, SAT_CD_SILENCE);
+        const int got = sat_cd_take(s_pak.dst + s_pak.done * ADP_SECTOR, SAT_CD_SILENCE, SAT_CD_SILENCE);
         if (got == 0) {
             break;
         }
@@ -1053,17 +1054,19 @@ sat_audio_pak_wait(void)
 void
 sat_audio_bgm_pause(bool paused)
 {
-    if (!s_bgm.on || paused == s_paused) {
+    if ((!s_bgm.on && s_start.phase == START_NONE) || paused == s_paused) {
         return;
     }
-    s_paused = paused;
-    (void)post_nowait(paused ? CMD_PAUSE : CMD_RESUME); /* the lead's copy takes the program ~10 ms */
+    s_paused = paused; /* a start waits with its play command (START_PRIME) */
+    if (s_bgm.on) {
+        (void)post_nowait(paused ? CMD_PAUSE : CMD_RESUME); /* the lead's copy takes the program ~10 ms */
+    }
 }
 
 void
 sat_audio_bgm_fade(unsigned frames)
 {
-    if (!s_bgm.on || s_fade_every != 0u) {
+    if ((!s_bgm.on && s_start.phase == START_NONE) || s_fade_every != 0u) {
         return;
     }
     /* 63 steps of 4 TL units (1.5 dB) to 252, then the stop: the original's
@@ -1103,16 +1106,16 @@ static void
 drv_watch(void)
 {
     static uint16_t starves, ticks;
-    static uint8_t still;
-    if (s_mode != SAT_AUDIO_STREAMED) {
+    static uint8_t still, frame;
+    if (s_mode != SAT_AUDIO_STREAMED || ++frame % 8u != 0u) { /* a read of Sound RAM is slow */
         return;
     }
     const uint16_t n = mb_read(MB_STARVES), t = mb_read(MB_TICKS);
     s_faults.starves += n > starves ? (uint16_t)(n - starves) : 0u;
     starves = n;
-    still = t != ticks ? 0u : (uint8_t)(still + (still < 30u));
+    still = t != ticks ? 0u : (uint8_t)(still + (still < 4u));
     ticks = t;
-    s_faults.cpu |= still == 30u;
+    s_faults.cpu |= still == 4u;
 }
 
 const char *
@@ -1140,11 +1143,10 @@ sat_audio_update(void)
 {
     drv_watch();
     fade_step();
-    if (s_start.phase != START_NONE) {
-        start_step();
-        return;
-    }
-    if (s_pak.on && pak_step()) {
+    /* A start keeps the CD, but not between its tries or while the game is paused. */
+    const bool lent = s_start.phase == START_NONE || s_pak.started || s_bgm.again != 0u ||
+        (s_start.phase == START_PRIME && s_paused);
+    if (s_pak.on && lent && pak_step()) {
         if (s_bgm.on) {
             s_pak_reading = true;
             const uint32_t fill = fifo_pump();
@@ -1153,6 +1155,10 @@ sat_audio_update(void)
             }
             s_pak_reading = false;
         }
+        return;
+    }
+    if (s_start.phase != START_NONE) {
+        start_step();
         return;
     }
     if (!s_bgm.on) {
@@ -1181,6 +1187,8 @@ sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst)
     }
     char restart[sizeof(s_start.path)];
     restart[0] = '\0';
+    const bool paused = s_paused; /* what came during the start: it holds for the new one */
+    const unsigned every = s_fade_every, tl = s_fade_tl;
     if (s_start.phase != START_NONE) {
         memcpy(restart, s_start.path, sizeof(restart));
         sat_audio_bgm_stop();
@@ -1196,7 +1204,7 @@ sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst)
         ok = sat_cd_play(fad, sectors);
         uint32_t done = 0u;
         while (ok && done < sectors) {
-            const int got = sat_cd_take((uint8_t *)dst + done * ADP_SECTOR, SAT_CD_SILENCE);
+            const int got = sat_cd_take((uint8_t *)dst + done * ADP_SECTOR, SAT_CD_SILENCE, SAT_CD_SILENCE);
             ok = got >= 0;
             done += got > 0;
             const uint32_t fill = fifo_pump();
@@ -1210,7 +1218,9 @@ sat_audio_pak_read(uint32_t fad, uint32_t size, void *dst)
         stream_resume();
     }
     if (restart[0] != '\0') {
-        (void)sat_audio_bgm_start(restart);
+        sat_audio_bgm_pause(sat_audio_bgm_start(restart) && paused);
+        s_fade_every = s_fade_wait = every;
+        s_fade_tl = tl;
     }
     return ok;
 }

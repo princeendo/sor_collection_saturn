@@ -14,15 +14,15 @@
 bool sat_cd_play(uint32_t fad, uint32_t sectors);
 /* The same for a caller that will try again and has a frame to keep: a command refused for 5 ms fails. */
 bool sat_cd_play_brief(uint32_t fad, uint32_t sectors);
-/* The next sector of the play into dst (2,048 bytes): 1 taken, 0 none has come yet or the CD
- * block is busy, -1 it refused the sector, or none came for `silent` FRT/128 ticks, or for a third of that
- * with the block saying all the time that the drive is paused. Never waits for the disc,
- * and hardly for a block that refuses: the caller may ask again. */
-int sat_cd_take(void *dst, uint32_t silent);
-/* Before a play is tried again, as briefly: every filter and partition as after power on, and
- * from here on plays with the filter's range if they went without, or the other way round. */
+/* The next sector of the play into dst (2,048 bytes): 1 taken, 0 none has come yet, the CD
+ * block is busy or refused the sector (ask again in the next frame), -1 it refused it three times in a row, its
+ * data never came, or no sector came for `silent` FRT/128 ticks, or for `still` ticks with the block saying
+ * all the time that the drive is paused. Never waits for the disc, and hardly for a block that refuses. */
+int sat_cd_take(void *dst, uint32_t silent, uint32_t still);
+/* Before a play is tried again, as briefly: the drive paused, because the old play may still run, every filter and
+ * partition as after power on, and `other_way`: from here on plays with the range if they went without, or without. */
 void sat_cd_again(bool other_way);
-/* Drop what is in the buffer. */
+/* Pause the drive and drop what is in the buffer: nothing of the last play comes any more. */
 void sat_cd_stop(void);
 /* End what another program left; every filter and partition as after power on. */
 void sat_cd_reset(void);

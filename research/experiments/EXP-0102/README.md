@@ -60,8 +60,9 @@ The change covers 1, 2, 3 and 5, and its error text tells 4 from the others.
   that program's later plays do the same. So a disc that gives nothing takes about 20 seconds a read before the error shows;
 - a pack read while the music plays (*SoR2*) is asked for again at most 3 times (a play that brings nothing before the music must have the CD back
   counts too), or, where the game waits for it, finished as a whole read. While the block does not say how many sectors have come (busy,
-  or refusing), the music and these packs take it for "none yet" and ask again in the next frame, about 5 ms a frame at most; 5 seconds of that is a fault.
-  A sector of the playing music that is refused is asked for again in the next frame as well. Up to the kit `SOR1-M33D` its play was not
+  or refusing), the music and these packs take it for "none yet" and ask again in the next frame, about 5 ms a frame at most; 5 seconds of that is a fault
+  (the music's 5 seconds become 10 after a try that brought nothing, and a drive that the block calls paused gets less, EXP-0103).
+  A sector of the playing music that is refused is asked for again in the next frame as well; since `M3.3-stream` three refusals in a row lose the play. Up to the kit `SOR1-M33D` its play was not
   started again, so a refused play or a drive that fell silent ended the music for the rest of the song, and a song whose first sectors were
   refused or never came was not started. Since `M3.3-stream` the play is tried again in all these cases, for as long as the song should
   sound ([EXP-0103](../EXP-0103/README.md));

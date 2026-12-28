@@ -21,10 +21,12 @@ static uint8_t g_scratch[17u * 2048u], g_ring[64u * 2048u];
 #define SAT_LOW_SCRATCH_ADDR ((uintptr_t)g_scratch)
 #undef SAT_LOW_STREAM_ADDR
 #define SAT_LOW_STREAM_ADDR ((uintptr_t)g_ring)
+#define SAT_AUDIO_FRAME_SECTOR_LIMIT 1u /* as in the games */
+#define SAT_AUDIO_FRAME_FIFO_BYTES 2048u
 #include "../../src/common/sat_audio.c"
 
 enum {
-    FRAME = 3507, SONG = 5000, PACK = 900000, SEEK = 20, /* FRT/128 ticks; the files' places; frames */
+    FRAME = 3507, SONG = 5000, PACK = 900000, /* FRT/128 ticks; the files' places */
     TOTAL = 700000, LOOP_START = 100000, HEAD = 31072, /* so that the rejoin is a sector's first byte */
     DRAIN = 534, BUFFERS = 64 * 2048 + 65534,
 };
@@ -46,10 +48,14 @@ static uint8_t g_song[17u * 2048u]; /* the header and the loop head */
 
 /* --- the drive --- */
 
+static unsigned g_seek = 20u; /* frames to a play's first sector */
+static bool g_still;          /* in which the block says "paused" */
+
 static struct {
     uint32_t at, end;
     unsigned seek, since;            /* frames to the first sector; ticks since the last one */
     bool dead;                       /* this play brings nothing more */
+    bool still;                      /* and the block says "paused" */
     unsigned plays, songs, resets, other;
     unsigned refuse, silent, brief;  /* the next plays refused; that bring nothing; cut off */
     unsigned stop_at;                /* the play now falls silent before this place */
@@ -63,11 +69,11 @@ bool sat_cd_play(uint32_t fad, uint32_t sectors) {
     g_cd.songs += song;
     /* never over a play of the song that still brings its sectors */
     assert(!song || g_cd.dead || g_cd.at == g_cd.end || g_cd.at >= PACK);
-    g_cd.dead = true;
-    if (g_cd.refuse != 0u) return g_cd.refuse--, false;
+    if (g_cd.refuse != 0u) return g_cd.refuse--, false; /* the play before runs on */
     g_cd.at = fad;
     g_cd.end = fad + sectors;
-    g_cd.seek = SEEK;
+    g_cd.seek = g_seek;
+    g_cd.still = g_still;
     g_cd.since = 0u;
     g_cd.dead = g_cd.silent != 0u;
     g_cd.silent -= g_cd.silent != 0u;
@@ -76,11 +82,11 @@ bool sat_cd_play(uint32_t fad, uint32_t sectors) {
     return true;
 }
 bool sat_cd_play_brief(uint32_t fad, uint32_t sectors) { return sat_cd_play(fad, sectors); }
-int sat_cd_take(void *dst, uint32_t silent) {
+int sat_cd_take(void *dst, uint32_t silent, uint32_t still) {
     if (g_cd.at == g_cd.stop_at) g_cd.dead = true;
     if (g_cd.dead || g_cd.seek != 0u || g_cd.at == g_cd.end) {
         g_cd.since += FRAME;
-        if (g_cd.since <= silent) return 0;
+        if (g_cd.since <= (g_cd.still ? still : silent)) return 0;
         g_cd.since = 0u;
         g_cd.f.first = (sat_cd_fault_t){ SAT_CD_SILENT, true, 0x0100u, 0x0041u, g_cd.at };
         g_cd.f.faults++;
@@ -92,7 +98,7 @@ int sat_cd_take(void *dst, uint32_t silent) {
     g_cd.since = 0u;
     return 1;
 }
-void sat_cd_again(bool other_way) { g_cd.resets++, g_cd.other += other_way; }
+void sat_cd_again(bool other_way) { g_cd.dead = true, g_cd.resets++, g_cd.other += other_way; }
 void sat_cd_stop(void) { g_cd.dead = true; }
 bool sat_cd_read(uint32_t fad, uint32_t sectors, void *dst) { (void)fad, (void)sectors, (void)dst; return true; }
 
@@ -166,7 +172,7 @@ static void playing(void) { /* and every buffer full */
 static void put32(uint32_t at, uint32_t v) { for (unsigned i = 0; i < 4u; i++) g_song[at + i] = (uint8_t)(v >> (24u - 8u * i)); }
 
 int main(void) {
-    static uint8_t pack[60u * 2048u];
+    static uint8_t pack[60u * 2048u], big[77u * 2048u];
     put32(0u, 0x53414450u);
     put32(4u, 1u << 16 | ADP_FLAG_LOOP);
     put32(12u, TOTAL);
@@ -192,11 +198,12 @@ int main(void) {
         run(lap);
         assert(g_cd.refuse == 0u && g_starved == 0u && g_cd.songs == songs + n + 1u);
     }
-    assert(s_faults.restarts == 5u && g_cd.resets == 5u && g_cd.other == 2u && s_bgm.faults == 0u);
+    assert(s_faults.restarts == 5u && g_cd.resets == 5u && g_cd.other == 3u && s_bgm.faults == 0u);
 
     playing(); /* silent in mid-song, with the CD's own buffer empty: no gap */
     g_cd.stop_at = g_cd.at + 30u;
-    run(400u);
+    g_cd.still = true;
+    run(200u);
     assert(g_starved == 0u && g_cd.songs == 2u && g_cd.f.faults == 1u);
     assert(strcmp(sat_audio_fault_line(), "R1 S0 8N 0100 0041") == 0);
     run(2u * lap);
@@ -205,11 +212,19 @@ int main(void) {
     playing(); /* and the next plays silent as well: silence, then the very next byte (the model checks it) */
     g_cd.stop_at = g_cd.at;
     g_cd.silent = 2u;
-    run(900u);
+    run(1700u);
     assert(g_starved > 60u && g_empty == 0u && g_cd.songs == 4u && s_faults.starves == 1u && s_faults.restarts == 3u);
     assert(strncmp(sat_audio_fault_line(), "R3 S1 ", 6u) == 0);
     run(2u * lap);
     assert(g_starved == 0u && g_cd.resets == 3u);
+
+    playing(); /* the drive paused, and in the next four plays as well */
+    g_still = g_cd.still = true;
+    g_cd.stop_at = g_cd.at;
+    g_cd.silent = 4u;
+    run(900u);
+    assert(g_empty == 0u && s_faults.starves == 1u && s_faults.restarts == 5u);
+    g_still = false;
 
     playing(); /* a play that ends short, at the rejoin */
     g_cd.brief = 1u;
@@ -244,6 +259,38 @@ int main(void) {
     run(200u);
     assert(g_cd.songs == songs + 1u && g_starved == 0u);
 
+    static const unsigned k_seeks[] = { 88u, 95u, 108u, 115u, 123u, 200u, 290u }; /* above 2.05 s the song runs dry for a while (INV-005) */
+    for (unsigned i = 0; i < sizeof k_seeks / sizeof k_seeks[0]; i++) { /* a slow drive, three packs in a row: no play is given up */
+        g_seek = k_seeks[i];
+        begin();
+        run(i < 4u ? 400u : 1000u);
+        for (unsigned n = 0; n < 3u; n++) {
+            assert(sat_audio_pak_request(PACK, 77u * 2048u, big));
+            while (s_pak.on && s_pak.faults == 0u) run(1u), assert(i >= 4u || g_starved == 0u);
+            sat_audio_pak_cancel(); /* a pack that the music claims back is another matter */
+        }
+        run(2u * lap);
+        assert(i >= 4u || (g_starved == 0u && s_faults.restarts == 0u && g_cd.resets == 0u && sat_audio_fault_line() == NULL));
+        assert(s_bgm.faults == 0u && g_cd.f.faults == 0u);
+    }
+    g_seek = 420u; /* 7 seconds, a drive that spins up: the second try waits long enough for it */
+    begin();
+    run(1000u);
+    assert(sat_audio_bgm_state() == SAT_BGM_PLAYING && g_starved == 0u && s_faults.restarts == 1u);
+    g_seek = 60u; /* and one that says "paused" for a second before it moves */
+    g_still = true;
+    begin();
+    run(400u);
+    assert(sat_audio_bgm_state() == SAT_BGM_PLAYING && g_starved == 0u && s_faults.restarts == 1u);
+    g_seek = 20u;
+    g_still = false;
+
+    playing(); /* a pack's play refused while the song's still runs: that one is stopped before the next (the model asserts it) */
+    g_cd.refuse = 1u;
+    assert(sat_audio_pak_request(PACK, sizeof pack, pack));
+    run(600u);
+    assert(g_cd.refuse == 0u && sat_audio_pak_status() == 0 && g_starved == 0u);
+
     playing(); /* silent into a pause: the buffers fill meanwhile, and the song goes on from where it was */
     g_cd.stop_at = g_cd.at;
     run(60u);
@@ -269,7 +316,7 @@ int main(void) {
         assert(sat_audio_bgm_state() == SAT_BGM_PLAYING && g_starved == 0u && s_faults.restarts == (at == 0u ? 3u : 1u));
     }
 
-    playing(); /* a song stopped, faded or changed while a try is due: no play for the old one */
+    playing(); /* a song stopped or changed while a try is due: no play for the old one */
     g_cd.stop_at = g_cd.at;
     while (s_bgm.again == 0u) frame();
     sat_audio_bgm_stop();
@@ -279,11 +326,55 @@ int main(void) {
     run(400u);
     assert(g_cd.songs == 2u && sat_audio_bgm_state() == SAT_BGM_PLAYING);
 
+    for (unsigned hold = 0; hold < 3u; hold++) { /* paused, then faded, while a start is tried again */
+        begin();
+        sat_audio_bgm_stop();
+        g_cd.refuse = 6u;
+        assert(sat_audio_bgm_start("AUDIO/X.ADP"));
+        run(30u);
+        if (hold == 0u) sat_audio_bgm_pause(true);
+        else sat_audio_bgm_fade(hold == 1u ? 187u : 1000u);
+        if (hold == 2u) (void)sat_audio_pak_read(PACK, 4u * 2048u, pack); /* which starts it anew */
+        for (unsigned i = 0; i < 1200u; i++) frame(), assert(MB(MB_PLAYING) != 1u || (hold != 0u && s_fade_tl > 20u));
+        assert(sat_audio_bgm_state() == (hold == 0u ? SAT_BGM_STARTING : SAT_BGM_OFF) && g_cd.refuse == 0u);
+        if (hold != 0u) continue;
+        assert(sat_audio_pak_request(PACK, sizeof pack, pack)); /* a pack in the paused game */
+        run(200u);
+        assert(sat_audio_pak_status() == 0 && g_cd.at < PACK); /* and the song has the CD again */
+        (void)sat_audio_pak_read(PACK, 4u * 2048u, pack);
+        run(400u);
+        assert(sat_audio_bgm_state() == SAT_BGM_STARTING);
+        sat_audio_bgm_pause(false);
+        run(400u);
+        assert(sat_audio_bgm_state() == SAT_BGM_PLAYING && MB(MB_PLAYING) == 1u && g_starved == 0u);
+    }
+
+    begin(); /* a song that cannot be read: a pack comes through between its tries */
+    sat_audio_bgm_stop();
+    g_cd.silent = 1000u;
+    assert(sat_audio_bgm_start("AUDIO/X.ADP") && sat_audio_pak_request(PACK, sizeof pack, pack));
+    while (!s_pak.started) frame(), assert(g_cd.songs < 3u);
+    g_cd.dead = false;
+    g_cd.silent = 0u;
+    run(250u);
+    assert(sat_audio_pak_status() == 0 && sat_audio_bgm_state() == SAT_BGM_PLAYING && g_starved == 0u);
+
+    begin(); /* a play refused at a start: its reset is not in the same frame */
+    sat_audio_bgm_stop();
+    g_cd.refuse = 1u;
+    assert(sat_audio_bgm_start("AUDIO/X.ADP"));
+    frame();
+    assert(g_cd.resets == 0u);
+    frame();
+    assert(g_cd.resets == 1u && g_cd.songs == 2u);
+    frame();
+    assert(g_cd.songs == 3u);
+
     playing(); /* the sound CPU stands still */
     g_cpu_on = false;
     run(25u);
     assert(sat_audio_fault_line() == NULL);
-    run(10u);
+    run(16u);
     assert(strcmp(sat_audio_fault_line(), "SOUND CPU STOPPED") == 0);
     g_cpu_on = true;
 
