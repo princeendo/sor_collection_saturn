@@ -354,3 +354,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-stream` | 5 | `b1622c4a` (branch) | None | 1: the open question on the pause says step 0 cannot be told from a block that refuses everything; at the start of a program it can (step 9 comes first) | No | With the author |
 | `M3.3-stream` | 6 | `53904f8b` (branch) | None | None | Yes (1) | Round 7 on the same files |
 | `M3.3-stream` | 7 | `53904f8b` (branch) | None | 1: the clip's picture shows the first part of the level, which the record leaves open; the likely cause follows from it | No | With the author |
+| `M3.3-stream` | 8 | `fc4eeb38` (branch) | None | 2: the clip starts 0.2 s earlier than the record says; the way to repeat one figure gives another song's | No | With the author |
