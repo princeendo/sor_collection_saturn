@@ -341,3 +341,19 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1f-disc` | 8 | `e25a951c` (branch) | none | none | Yes | Clean rounds: 3, 5 and 8 |
 | `M4.1f-disc` | 9 | `e25a951c` (branch) | none | none | Yes | Clean rounds: 3, 5, 8 and 9. Review gate met; merged after `M4.1e-packs`, which it is built on |
 | `M4.1e-budget` | 23 | `20d46e33` (branch) | 1: some object lists' own bytes are in no pack (5.0; Japan's 5.7) | none | No | With the author |
+| `M4.1e-budget` | 24 | `a57989f3` (branch) | none | 1: the most streams beside the list are 56, not 34 | No | Mended |
+| `M4.1e-budget` | 25 | `f412be15` (branch) | none | none | Yes | Clean rounds: 8, 17 and 25 |
+| `M4.1e-budget` | 26 | `f412be15` (branch) | 2: the players' name tiles and Zan's weapon kind `$84` are missing in places the tool's runs did not try | none | No | With the author |
+| `M4.1g-songs` | 1 | `eb8e4d80` (branch) | 3: a sample lost in the middle of a song that does not loop can pass the gate; "Residual, worst" is one window for looping songs; a figure in a docstring | 3: the same column; the same docstring; the packs' row in `TASKS.md` contradicts this one | No | With the author |
+| `M3.3-stream` | 1 | `83fbe1c9` (branch) | 6: a slow seek counts as a dead play; a retry over a live play lets a wrong sector in; a refused count read as "paused"; pause, fade and packs during a start that is retried; untrue sentences; `SOR2.BIN`'s end | 5: `SOR2.BIN`'s end; EXP-0102's sentence; "one try fits"; the whole-game runs lack their build and hashes; the log on 4 MiB | No | With the author |
+| `M4.1e-budget` | 27 | `156c2535` (branch) | 5: the 3 s rule can hang after a song that ends; near a loop 3 s is too little; `$9E` missing in 1.0; the name tiles of a container's item in 11 sections; Japan's battle result texts | 2: 8 B is 10 B now; section 8's reason is false for round 18 | No | With the author, who also closes the class by the code |
+| `M1.3-polish` | 1 | `27cf7e43` (branch) | 3: a dead disc loops the last 0.13 s on the shelf (`M3.3-stream` mends it and merges first); D-166 on the registers Yaul writes; the check "the drive was free" cannot fail | 5: *SoR1*'s launch time; D-166; the record cannot be repeated; a bar test that does not test; the CD error check covers 3 of 5 songs | No | With the author |
+| `M3.3-stream` | 2 | `e8143efc` (branch) | 1: a pack's play tried again over its own running play takes a wrong sector | 2: the list of plays is of the first version; the watch reads every eighth frame, not every frame | No | With the author |
+| `M3.3-stream` | 3 | `5218f518` (branch) | 1: a refused pause is ignored, so a play can still start over the running drive | 1: the 84 timed plays include a run with a planted fault, which the record does not say | No | With the author |
+| `M3.3-stream` | 4 | `94209df4` (branch) | None | 1: the record does not say that every CD read now needs a pause that no console run has shown | No | With the author |
+| `M3.3-stream` | 5 | `b1622c4a` (branch) | None | 1: the open question on the pause says step 0 cannot be told from a block that refuses everything; at the start of a program it can (step 9 comes first) | No | With the author |
+| `M3.3-stream` | 6 | `53904f8b` (branch) | None | None | Yes (1) | Round 7 on the same files |
+| `M3.3-stream` | 7 | `53904f8b` (branch) | None | 1: the clip's picture shows the first part of the level, which the record leaves open; the likely cause follows from it | No | With the author |
+| `M3.3-stream` | 8 | `fc4eeb38` (branch) | None | 2: the clip starts 0.2 s earlier than the record says; the way to repeat one figure gives another song's | No | With the author |
+| `M3.3-stream` | 9 | `4025bcb4` (branch) | None | None | Yes (2) | Round 10 on the same files |
+| `M3.3-stream` | 10 | `4025bcb4` (branch) | None | None | Yes (3, two in a row) | **Gate met**; merged to `main` |
