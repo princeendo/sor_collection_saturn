@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from array import array
+from collections import defaultdict
 from pathlib import Path
 from threading import Event
 from typing import Any
@@ -15,6 +17,8 @@ from tools.pack.sor3_budget import (
     CORE,
     EDITIONS,
     HIGH,
+    LATE,
+    PLAYERS,
     REGIONS,
     REQUESTS,
     RING,
@@ -22,6 +26,7 @@ from tools.pack.sor3_budget import (
     SECTOR,
     SLOT,
     Animations,
+    At,
     Lists,
     Section,
     Seen,
@@ -45,6 +50,7 @@ from tools.pack.sor3_budget import (
     outgrown,
     pack,
     partition,
+    pokes,
     program,
     ready,
     record,
@@ -55,6 +61,7 @@ from tools.pack.sor3_budget import (
     spans_of,
     unheard,
     uses,
+    whole,
     without,
     worst,
 )
@@ -166,9 +173,13 @@ def test_the_worst_pair_counts_a_shared_enemy_twice_and_a_double_once() -> None:
     assert foe.taken() == sum(map(sectors, foe.packs())) + SECTOR
     small = Section(0, 0, 0, 40, 0, [], (0, 0, 1, 0))
     assert followed({"2.0": small, "2.2": foe}) == [
-        (ROOM - SECTOR - foe.taken(), "2.0", "2.2"),
-        (ROOM - steps["in_play"] - SECTOR, "2.2", "2.0"),
+        (ROOM - LATE - SECTOR - foe.taken(), "2.0", "2.2"),
+        (ROOM - LATE - steps["in_play"] - SECTOR, "2.2", "2.0"),
     ]
+    assert small.most() == SECTOR
+    assert foe.most() == max(steps["first"], steps["in_play"])
+    # The cartridge, a sector of index, and two streams with 8 B before each.
+    assert whole(2 * SECTOR, [SECTOR - 16, 1]) == 5 * SECTOR
 
 
 def test_the_regions_meet_and_high_wram_adds_up() -> None:
@@ -419,7 +430,7 @@ def put(rom: bytearray, at: int, *words: int) -> None:
 
 def test_the_lists_of_a_section_name_its_kinds_and_are_walked_whole() -> None:
     rom = bytearray(0x22C000)
-    enemy = [0xFFE0, 0, 0x10, 0x1700, *[0] * 9]  # kind $20
+    enemy = [0xFFE0, 0, 0x10, 0x1700, *[0] * 9]  # kind $20, name $17
     put(rom, 0x22A802, 0x2E)  # stage 1: $22A830
     put(rom, 0x22A834, 0x22, 0xB000)  # section 1
     put(rom, 0x22B000, 0x22, 0xB100, 0x22, 0xB200, 0x22, 0xB300, 0x22, 0xB320)
@@ -433,15 +444,65 @@ def test_the_lists_of_a_section_name_its_kinds_and_are_walked_whole() -> None:
     put(rom, 0x22B200, 1, 0, 0, 0x2F, *[0] * 10)  # kind $5E
     put(rom, 0x22B300, 1, 0x52, 0, 0, 0, 0, 3, 0x54, 0, 0, 0, 0, 0xFFFF)  # 1 of 3
     put(rom, 0x22B320, 1, 0x6C, 0, 0, 0, 0, 0xFFFF)
-    out = listed(bytes(rom), 0, 0, 1, 1)
-    assert out.kinds == {0x20, 0x5E, 0x52, 0x54, 0x6C}
+    put(rom, 0x100, 0x80, *range(0x100, 0x500, 0x80))  # name tiles: a table of offsets
+    put(rom, 0x100 + 2 * 0x17, 0x900)
+    out = listed(bytes(rom), At(0, 0, 0x1000, 0x100), 1, 1)
+    # Beside them what a weapon becomes for Zan, and the cursor at "CONTINUE".
+    assert out.kinds == {0x20, 0x5E, 0x52, 0x54, 0x6C, 0x84, 0x66}
+    assert {(0x180, 0x200), (0xA00, 0xA80)} <= {*out.names}
     assert (out.streams, out.later) == ({("nem", 0x201234)}, set())
     assert merge(out.spans) == [
+        (0x100, 0x180),
         *((0x22A802, 0x22A804), (0x22A834, 0x22A838), (0x22B000, 0x22B020)),
         *((0x22B100, 0x22B106), (0x22B110, 0x22B110 + 2 + 18 + 26 + 2)),
         *((0x22B200, 0x22B21C), (0x22B300, 0x22B31A), (0x22B320, 0x22B32C)),
         *((0x22B400, 0x22B406), (0x22B410, 0x22B412)),
     ]
+
+
+def test_containers_and_first_actions_name_the_weapons_that_no_run_needs_to_meet() -> (
+    None
+):
+    def kinds(items: list[int], first: list[int]) -> set[int]:
+        rom = bytearray(0x22C000)
+        put(rom, 0x22A802, 0x2E)  # stage 1: $22A830
+        put(rom, 0x22A834, 0x22, 0xB000)  # section 1
+        put(rom, 0x22B000, 0x22, 0xB100, 0x22, 0xB200, 0x22, 0xB300, 0x22, 0xB100)
+        put(rom, 0x22B010, 0, 0xFFFF, 0xFFFF)
+        put(rom, 0x22B100, 0xFFFF)
+        put(rom, 0x22B200, 1, 0, 0, *first, *[0] * 13)
+        put(rom, 0x22B300, 1, *items, 0xFFFF, 0xFFFF)
+        put(rom, 0x1000 + 2 * 4, 0x585C)  # the fifth section's pair of weapons
+        rom[0x1000 + 0x89 + 0x26] = 0x62
+        return listed(bytes(rom), At(0, 0, 0x1000, 0x100), 1, 1).kinds - {0x66}
+
+    nobody = [0x10, 0]  # kind $20
+    assert kinds([0x6A, 0, 0, 0x34 << 8, 0], nobody) == {
+        *(0x20, 0x6A, 0x58, 0x5C, 0x56, 0x84)
+    }
+    assert kinds([0x6A, 0, 0, 0xA6 << 8, 0], nobody) == {0x20, 0x6A, 0x62, 0x84}
+    assert kinds([0x6A, 0, 0, 0x33 << 8, 0], nobody) == {
+        *(0x20, 0x6A, 0x4E, 0x50, 0x52, 0x54, 0x56)
+    }
+    assert kinds([0x6A, 0, 0, 0, 0], nobody) == {0x20, 0x6A}
+    # Not a container; $E draws a knife ($58), $2A leaves a part ($12A).
+    assert kinds([0x52, 0, 0, 0x34 << 8, 0], [7, 0, 0, 4]) == {0x52, 0xE, 0x58, 0x84}
+    assert kinds([0x52, 0, 0, 0, 0], [0x15, 0, 0, 4]) == {0x52, 0x2A, 0x12A}
+
+
+def test_every_player_is_asked_for_in_every_section_and_every_arena() -> None:
+    who: dict[str, set[int]] = defaultdict(set)
+    arenas = 0
+    for name, script, words in pokes("us"):
+        at = [x.split() for x in re.findall(r"\d+ \w+ \w+", words)]
+        if name.startswith("play-"):
+            who[name.split("-")[1]] |= {
+                int(v, 16) for _, a, v in at if a in ("DF0C", "E00C")
+            }
+        arenas += name == f"battle-{sum(x == '4:R' for x in script)}"
+    assert len(who) == 37
+    assert all(kinds == {*PLAYERS} for kinds in who.values())
+    assert arenas == 10
 
 
 def test_the_rows_and_floors_of_5_0_name_streams_that_no_run_needs_to_meet() -> None:
@@ -460,8 +521,8 @@ def test_the_rows_and_floors_of_5_0_name_streams_that_no_run_needs_to_meet() -> 
         put(rom, 0x22D816 + 2 * floor, plan - 0x21D800)
         put(rom, tiles, 0, 0, 0, 0x21, floor)
         put(rom, plan, 1, 0, 0, 0x22, floor, 0, 0, 0, 0x23, floor, 0)
-    out = listed(bytes(rom), 0x22C000, 0x22D800, 5, 0)
-    assert out.kinds == {0x5E}
+    out = listed(bytes(rom), At(0x22C000, 0x22D800, 0x1000, 0x100), 5, 0)
+    assert out.kinds == {0x5E, 0x84, 0x66}
     # The section begins with the last floor; the others are for later.
     assert out.streams == {("nem", 0x210003), ("eni", 0x220003), ("eni", 0x230003)}
     assert ("nem", 0x200007) in out.later and ("eni", 0x230000) in out.later
@@ -490,7 +551,7 @@ def test_what_one_editions_runs_used_counts_in_the_others() -> None:
             {},
             {},
             read,
-            {0: Lists(lists, set(), set(), [])},
+            {0: Lists(lists, set(), set(), [], [])},
         )
 
     one, other = seen([here], {0x20}), seen([there, only], {0x20, 0x3E})

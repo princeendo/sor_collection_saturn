@@ -66,6 +66,7 @@ STEPS = ("record", "sound", "spans", "searches", "report")
 SECTIONS = (3, 3, 3, 3, 8, 8, 5, 4)
 MENU = "250:- 6:S 114:- 6:S 114:- 6:S 114:- 6:S 114:- 60:-"  # 790 frames
 POKE = 791
+CONTINUE = 2400  # the frame of the second poke, in the runs with "CONTINUE"
 SCREENS = [*range(0x02, 0x0C, 2), *range(0x10, 0x20, 2), *range(0x24, 0x30, 2)]
 SCREENS += [*range(0x34, 0x48, 2)]
 
@@ -94,12 +95,14 @@ def presses(frames: int, buttons: str, seed: int) -> str:
 
 def pokes(edition: str) -> Iterator[tuple[str, list[str], str]]:
     """Places asked for by writing work RAM, not reached by play: name, options, words.
-    Every section with three pairs of players, every scene and screen (as M4.1b did)."""
+    Every section with each of the seven players, every scene and screen (as M4.1b did),
+    a battle in each of its ten arenas."""
 
     def poke(*words: tuple[int, int]) -> str:
         return " ".join(f"{POKE} {a:X} {v:X}" for a, v in words)
 
     fight = presses(3000, "R R RB B A U D RC", 4).split()
+    fists = fight[len(MENU.split()) :]
     for one, two in ((6, 8), (0xA, 4), (0xC, 2)):
         for stage, n in enumerate(SECTIONS):
             for section in range(n):
@@ -109,6 +112,25 @@ def pokes(edition: str) -> Iterator[tuple[str, list[str], str]]:
                     *((0xDF00, 0x58), (0xE000, 0x58), (0xFB06, 0)),
                 )
                 yield f"play-{stage}.{section}-{one:X}", ["--hold-life", *fight], at
+    # Ash and Roo; then both are at "CONTINUE", say no and yes again, and choose others:
+    # by the section a different pair.
+    for turn, (stage, section) in enumerate(
+        (stage, x) for stage, n in enumerate(SECTIONS) for x in range(n)
+    ):
+        at = poke(
+            *((0xFB04, stage), (0xFB02, section), (0xFB00, 0x0C)),
+            *((0xFF18, 0), (0xFF1A, 0xC), (0xDF0C, 0), (0xE00C, 0xC)),
+            *((0xDF00, 0x58), (0xE000, 0x58), (0xFB06, 0)),
+            *((0x88EE, 1), (0x88F0, 0x100), (0xFB0C, 0x101)),
+        )
+        for player in (0xDF00, 0xE000):
+            asked = (0, 0x5E), (0x68, 0), (0xA0, 3), (0xF4, 1800)
+            at += "".join(f" {CONTINUE} {player + a:X} {v:X}" for a, v in asked)
+        moves = "20:- 4:D/D 20:- 4:D/D 20:- 6:C/C 60:- " + "4:R/L 26:- " * (turn % 7)
+        half = len(fight) - len(fists) + (CONTINUE - POKE) // 8
+        script = [*fight[:half], *f"{moves}6:C/C 60:-".split()]
+        name = f"play-{stage}.{section}-continue"
+        yield name, ["--hold-life", *script, *fists[:150]], at
     slow = presses(6000, "- " * 19 + "S", 5).split()
     for flags in (0, 1):  # $FF88F1 and $FF88F2: which ending
         for scene in range(14 if edition == "jp" else 15):  # Japan has no scene $E
@@ -129,6 +151,13 @@ def pokes(edition: str) -> Iterator[tuple[str, list[str], str]]:
             [*MENU.split(), *moves.split()],
             poke(*given, (0xFB00, 0x14)),
         )
+    # The same with the flag of a battle: then the arena is chosen.
+    battle = (0x88EE, 0x101), (0x88F0, 0x100), (0xFF1A, 8)
+    for arena in range(10):
+        moves = f"200:- {'4:R/R 26:- ' * (arena % 5)}60:- 6:C/C 120:- "
+        moves += "4:R 26:- " * arena + "6:C 60:-"
+        script = [*MENU.split(), *moves.split(), *fists]
+        yield f"battle-{arena}", script, poke(*battle, (0xFB00, 0x14))
     # The attract mode's six demos, in a row; its route ends before the sixth.
     yield "attract", ["45000:-"], ""
 
@@ -251,9 +280,9 @@ Stream = tuple[str, int]  # "nem" or "eni", address
 SECTOR = 2048
 PLACE = [f"{s}.{x}" for s, n in enumerate(SECTIONS) for x in range(n)]
 DEMOS = [f"demo {x}" for x in ("0.0", "0.2", "1.1", "1.2", "2.1", "4.0")]
-PLACE += ["battle", *DEMOS]
+PLACE += DEMOS
 PLACE += [*(f"mode {4 * i:02X}" for i in range(19)), "demo start"]
-IN_PLAY = 37  # the sections come first
+IN_PLAY = 37  # the sections come first; a battle counts as the section of its arena
 SCREEN = PLACE.index("mode 00")  # from here on no player's pack is there
 ANY = set(range(len(PLACE)))
 # Places without packs: the game's own order never enters them (M4.1a).
@@ -286,9 +315,45 @@ BANKS = 0x1D0000  # the samples
 # its own, by floor and by half (the code: $048CD4, $049014, $0495EA, $049832), and for
 # each of the four floors a list of tiles and one of tile maps ($03D478, $03D418).
 LISTS = 0x22A800
-FLOORS = {"us": 0x22AFE4, "jp": 0x22B014, "eu": 0x22AFE4}
-MAPS = {"us": 0x2B45E2, "jp": 0x2B48E8, "eu": 0x2B45E2}
+
+
+class At(NamedTuple):
+    """Where an edition has the rows of 5.0's floors, its tables of tiles and maps, the
+    weapons in containers (the code: $012316) and the name tiles."""
+
+    floors: int
+    maps: int
+    weapons: int
+    names: int
+
+
+AT = {
+    "us": At(0x22AFE4, 0x2B45E2, 0x12384, 0x23CC62),
+    "jp": At(0x22B014, 0x2B48E8, 0x124A4, 0x23C9AC),
+}
+AT["eu"] = AT["us"]
 CONTROL = {0xFFFB: 4, 0xFFFC: 6, 0xFFFD: 8}  # bytes of a wave's entries without object
+
+# What the code makes, by constants, of or beside an object that the lists name, as far
+# as the kinds have tables of their own (all writes of a kind to +$0C were read).
+WEAPONS = {0x58, 0x5A, 0x5C, 0x5E, 0x62, 0x64}
+PARTS = {0x18: {0x12C, 0x12E}, 0x24: {0x5E}, 0x26: {0x5C}, 0x34: {0x124}, 0x36: {0x86}}
+PARTS |= {0x22: {0x88}, 0x28: {0x12A}, 0x2A: {0x12A}, 0x2C: {0x12A}, 0x48: {0x4C}}
+PARTS |= {0x3A: {0x90}, 0x3C: {0x8E}, 0x40: {0x92}}
+DRAWS = {4: 0x58, 5: 0x5A, 6: 0x58}  # by $E and $10, as the entry's first action
+ELECTRIC = 0x84  # what a weapon in Zan's hand becomes ($011838, $00CA52)
+CURSOR = 0x66  # at "CONTINUE" ($00F044)
+CONTAINERS = range(0x6A, 0x84, 2)
+# A container's number: 1 to $32 are kinds, by a table; $34 the weapon for who opens
+# it; the others one by chance (the code: $0122BC).
+KINDS_IN = 0x89  # that table, after the weapons
+LAST_KIND, OF_THE_PLAYER = 0x32, 0x34
+BY_CHANCE = {0x4E, 0x50, 0x52, 0x54, 0x56}
+# The status bar's names, 128 B each, by the number that a list or the code gives: the
+# empty one, the players', and those of bosses that code makes.
+NAME = 128
+NAMES = {0, 1, 2, 3, 4, 5, 6, 0x11}
+NAMES_MADE = {0x34: {0x3F}, 0x106: {0x21}, 0xDC: {0x3D, 0x3E}, 0xE6: {0x20}}
 
 
 class Lists(NamedTuple):
@@ -297,11 +362,13 @@ class Lists(NamedTuple):
     kinds: set[int]
     streams: set[Stream]  # of the set-up
     later: set[Stream]  # of 5.0's other floors, unpacked in play
-    spans: list[Span]
+    spans: list[Span]  # the lists, and the table of the name tiles
+    names: list[Span]  # the tiles, sent by DMA
 
 
-def listed(rom: bytes, floors: int, maps: int, stage: int, section: int) -> Lists:
-    out = Lists(set(), set(), set(), [])
+def listed(rom: bytes, where: At, stage: int, section: int) -> Lists:
+    out = Lists(set(), set(), set(), [(where.names, where.names + NAME)], [])
+    floors, maps, names = where.floors, where.maps, {*NAMES}
 
     def walked(a: int, b: int) -> int:
         out.spans.append((a, b))
@@ -318,12 +385,28 @@ def listed(rom: bytes, floors: int, maps: int, stage: int, section: int) -> List
                 end += 2
             walked(at, end + 2)
 
+    def enemy(at: int) -> None:
+        kind, action = 2 * rom[at + 5], rom[at + 11]
+        out.kinds.add(kind)
+        names.add(rom[at + 6])
+        if kind in (0xE, 0x10) and action in DRAWS:
+            out.kinds.add(DRAWS[action])
+
+    def contents(number: int) -> set[int]:
+        """Of a container. First weapon: if it is the best for who opens it."""
+        if number == OF_THE_PLAYER:
+            pair = where.weapons + 2 * (sum(SECTIONS[:stage]) + section)
+            return {*rom[pair : pair + 2], 0x56}
+        if number > LAST_KIND:
+            return BY_CHANCE
+        return {rom[where.weapons + KINDS_IN + number]} if number else set()
+
     def wave(at: int) -> int:
         start, left = at, word(rom, at)
         at += 2
         while left and word(rom, at) != 0xFFFE:
             if word(rom, at) not in CONTROL:
-                out.kinds.add(2 * rom[at + 5])
+                enemy(at)
             elif word(rom, at) == 0xFFFC:
                 palettes(long(at + 2))
             at += CONTROL.get(word(rom, at), 26)
@@ -340,6 +423,8 @@ def listed(rom: bytes, floors: int, maps: int, stage: int, section: int) -> List
             return None
         while left and word(rom, at) != 0xFFFF:
             out.kinds.add(word(rom, at))
+            if word(rom, at) in CONTAINERS:
+                out.kinds.update(contents(rom[at + 6] & 0x7F))
             at += 10
             left -= 1
         walked(start, at + 2 * bool(left))
@@ -391,12 +476,20 @@ def listed(rom: bytes, floors: int, maps: int, stage: int, section: int) -> List
         walked(start, waves + 2)
         count = word(rom, first)
         count = 0 if count == 0xFFFF else count
-        out.kinds.update(2 * rom[first + 7 + 26 * i] for i in range(count))
+        for i in range(count):
+            enemy(first + 2 + 26 * i)
         walked(first, first + 2 + 26 * count)
         group: int | None = more
         while group is not None:
             group = items(group)
         items(scenery)
+    for kind in [*out.kinds]:
+        out.kinds.update(PARTS.get(kind, ()))
+        names |= NAMES_MADE.get(kind, set())
+    out.kinds.update({CURSOR, *([ELECTRIC] if out.kinds & WEAPONS else [])})
+    for number in names:
+        tiles = where.names + word(rom, where.names + 2 * number)
+        out.names.append((tiles, tiles + NAME))
     return out
 
 
@@ -576,6 +669,10 @@ REGIONS["core"] = REGIONS["player 2"] + SLOT
 REGIONS["section"] = REGIONS["core"] + CORE
 REGIONS["end"] = REGIONS["songs"] = 0x002CF000
 ROOM = REGIONS["end"] - REGIONS["section"]
+# The last part of the section's region: four slots of 4 KiB for what no pack has, which
+# the program then reads from the disc (the record, section 8).
+LATE = 4 * 2 * SECTOR
+REGIONS["late"] = REGIONS["end"] - LATE
 HIGH = 0x060F8000 - 0x06004000  # High WRAM up to the limit of __end
 WORK = 325_488  # SoR2's use of it without its image and core pack (M4.1b, 6)
 REST = 77_914  # of an image that is not the game (M2.2c)
@@ -599,7 +696,7 @@ NOTE = [
     "A place has what the runs of any of the three editions used there, as far as this "
     "cartridge has it; its own object lists, whole, with every kind and stream that "
     "they name; and in data the bytes between two spans up to 256 B apart, if they "
-    "belong to no kind.",
+    "belong to no kind. A battle counts as the section whose arena it uses.",
     "nem, eni, in_play, enigma_index0: addresses of streams, hexadecimal.",
     "A place has a pack for its streams of set-up (nem and eni without in_play), one "
     "for those of in_play, and one for all that is uncompressed: other_art, data, and "
@@ -617,10 +714,14 @@ NOTE = [
     "the Z80's program, which are C in the port; and the samples, which SFX.PAK has.",
     "No packs for the places of left_out: the game's own order never enters them "
     "(M4.1a). What only they use is in in_no_pack and streams_in_no_place, but for "
-    "program code that they read as data, which is in code. These two lists go on the "
-    "disc too, uncompressed and unpacked, in packs apart.",
-    "enigma.py does not give the game's bytes for the maps of enigma_index0; "
-    "unpack0() in research/m4.1a-probes/enigma_index0.py does.",
+    "program code that they read as data, which is in code. These two lists are in no "
+    "pack: whole_file has them.",
+    "whole_file: one file an edition, for late reads of what no open pack has, in "
+    "whole sectors. The cartridge as it is, a byte at its address; then the streams' "
+    "index, sorted: 3 B address and 3 B offset in the last part, big-endian, filled up "
+    "with $FF; then every stream of the budget's list that unpacks, unpacked, behind "
+    "4 B with its unpacked and 4 B with its packed size, one after the other. late in "
+    "low_wram is where the program reads it to, at the end of the section's region.",
 ]
 
 
@@ -654,6 +755,12 @@ class Section:
             return steps["in_play"] if in_play else steps["first"] + steps["second"]
         return sum(every[in_play:])
 
+    def most(self) -> int:
+        """The most it takes at one time, set-up or play."""
+        if self.taken() <= ROOM:
+            return self.taken()
+        return max(self.two_steps()["first"], self.taken(in_play=True))
+
     def two_steps(self) -> dict[str, int]:
         """Of a place that does not fit at once, in whole sectors: what its set-up
         needs, what is read after it, and what is there in play. Four packs."""
@@ -673,6 +780,13 @@ def filled(contents: int, entries: int) -> int:
     """The bytes of a pack, for every pack here: a SPAK's header and entries, what is in
     it, and 3 bytes for each entry's alignment. Without contents there is no pack."""
     return contents and contents + spak.HEADER + (spak.ENTRY + 3) * entries
+
+
+def whole(rom: int, streams: Sequence[int]) -> int:
+    """The bytes of the file for late reads: the cartridge as it is, an index of 6 B a
+    stream, and every stream unpacked behind 8 B with its two sizes. Whole sectors."""
+    index = sectors(6 * len(streams))
+    return sectors(rom) + index + sectors(sum(streams) + 8 * len(streams))
 
 
 def pack(player: Animations) -> int:
@@ -695,9 +809,10 @@ def worst(section: Section, players: Mapping[int, Animations]) -> tuple[int, int
 
 
 def followed(sections: Mapping[str, Section]) -> list[tuple[int, str, str]]:
-    """What a section leaves free, in play, with another of its stage read ahead."""
+    """What a section leaves free, in play, with another of its stage read ahead, beside
+    the slots for late reads."""
     return sorted(
-        (ROOM - a.taken(in_play=True) - b.taken(), one, two)
+        (ROOM - LATE - a.taken(in_play=True) - b.taken(), one, two)
         for one, a in sections.items()
         for two, b in sections.items()
         if one != two and one[0] == two[0] and "." in one and "." in two
@@ -910,7 +1025,7 @@ def span_list(packs: Iterable[Iterable[Span]]) -> list[Span]:
 
 def crowd(layout: Mapping[str, Any]) -> dict[str, Any]:
     """The longest list, and the most entries that a search by 4 KiB page has to halve
-    (the page's and the one before), in any section, demo or battle, any two players."""
+    (the page's and the one before), in any section or demo, any two players."""
     tables = {
         k: shape_of([*t["art"], *t["animations"]])
         for key, t in layout["kinds"].items()
@@ -996,7 +1111,7 @@ def observed(out: Path, name: str) -> Seen:
         *(there, live, vdp),
         array("Q", (a | b for a, b in zip(read, more, strict=True))),
         {
-            p: listed(rom, FLOORS[name], MAPS[name], *at)
+            p: listed(rom, AT[name], *at)
             for p, at in enumerate(where)
             if PLACE[p] not in LEFT_OUT
         },
@@ -1122,6 +1237,11 @@ def edition(
             at["lent"].add(p)
             if x in named.later:
                 at["play"].add(p)
+    # Who played in a run at a place. After a change at "CONTINUE" the picture of the
+    # character before is still sent for some frames.
+    played: dict[tuple[str, int], set[int]] = defaultdict(set)
+    for use in (u for many in seen.values() for u in many):
+        played[use.run, use.place] |= {*use.players}
     moved: dict[int, list[Span]] = defaultdict(list)
     borrowed_art: dict[int, list[Span]] = defaultdict(list)
     for how, many in seen.items():
@@ -1206,18 +1326,21 @@ def edition(
         during = [x for x in here if p in streams[x]["play"]]
         kinds_here = {k for q in also for k in there[q]}
         bits = spans_of(everyone, sum(1 << q for q in also))
-        lists = own_runs.lists.get(p, Lists(set(), set(), set(), []))
+        lists = own_runs.lists.get(p, Lists(set(), set(), set(), [], []))
         # On a demo or a screen, players of the game before still lie in work RAM.
-        playing = {k for k in players if p <= IN_PLAY or drawn(k, kinds, bits)}
+        playing = {k for k in players if p < IN_PLAY or drawn(k, kinds, bits)}
         mine = {k: players[k] for k in players if k in playing and p < SCREEN}
         sent = merge(s for q in also for s in [*moved[q], *borrowed_art[q]])
         # Before play, objects of the place before lie in work RAM: they read nothing.
+        # What an enemy shares with a player proves nothing: the player may read it.
+        theirs = merge(x for a in mine.values() for x in a.data)
+        alone = {k: without(of[k].data, theirs) for k in kinds_here if k in of}
         own = sorted(
             k
             for k in kinds_here
             if k in of
             and k not in mine
-            and (k in live[p] or size(without(of[k].data, bits)) < size(of[k].data))
+            and (k in live[p] or size(without(alone[k], bits)) < size(alone[k]))
             and (k in playing or k not in players)
         )
         own = sorted({*own, *lists.kinds} & {*of} - {*mine})
@@ -1233,7 +1356,7 @@ def edition(
         )
         # A player's art is in his pack only if he plays.
         dmas = {
-            (u.source, u.source + u.length, u.players)
+            (u.source, u.source + u.length, frozenset(played[u.run, u.place]))
             for many in seen.values()
             for u in many
             if u.kind == "dma" and u.place in also
@@ -1244,7 +1367,12 @@ def edition(
             )
             for both in {both for _, _, both in dmas}
         }
-        dma = merge(x for a, b, both in dmas for x in without([(a, b)], with_art[both]))
+        dma = merge(
+            [
+                *(x for a, b, both in dmas for x in without([(a, b)], with_art[both])),
+                *lists.names,
+            ]
+        )
         # Tables and fonts are often read in part. A hole in them is filled up to 256 B,
         # but not with what belongs to a kind or to the program.
         used = without(merge([*bits, *lists.spans]), merge([*packs, *dma]))
@@ -1328,19 +1456,14 @@ def edition(
     if gap := partition(layout, packed, len(rom)):
         raise SystemExit(f"{name}: in no list: {hexes(gap)}")
     write_spans(out / f"{name}.spans", layout)
-    # The two lists of what no other pack has are packs too.
     rest = shape_of(layout["in_no_pack"])
-    unpacked_rest = [
-        n[1] for x, n in sizes.items() if not streams_at(streams[x], PACKED)
-    ]
-    single = [filled(size(x), len(x)) for x in (tables, parts["songs"], rest)]
+    single = [filled(size(x), len(x)) for x in (tables, parts["songs"])]
     of_players = {PLAYERS[k]: pack(a) for k, a in players.items()}
     if large := outgrown(of_players, single[0], single[1]):
         raise SystemExit(f"{name}: larger than their regions: {large}")
-    single += [
-        filled(sum(unpacked_rest), len(unpacked_rest)),
-        *of_players.values(),
-    ]
+    if large := [k for k, x in sections.items() if x.most() > ROOM - LATE]:
+        raise SystemExit(f"{name}: no room for late reads: {large}")
+    single += of_players.values()
     met = {k for kinds_there in own_runs.there.values() for k in kinds_there}
     result = {
         "streams": [
@@ -1407,6 +1530,7 @@ def edition(
         ],
         "in_no_pack": size(rest),
         "hot_tables": warmest(layout, hot),
+        "whole_file": whole(len(rom), [n[1] for n in sizes.values()]),
         "packs_on_disc": sum(
             x.taken() for k, x in sections.items() if k not in LEFT_OUT
         )
@@ -1579,7 +1703,9 @@ def report(out: Path) -> None:
         for rate in RATES
         for which, n in CODE.items()
     ]
-    packs = sum(e["packs_on_disc"] for e in figures["editions"].values())
+    packs = sum(
+        e["packs_on_disc"] + e["whole_file"] for e in figures["editions"].values()
+    )
     figures["disc_mib"] = round((SHELF + packs + 3 * HIGH) / 2**20 + SONGS, 1)
     layout["low_wram"] = {k: f"{v:08X}" for k, v in REGIONS.items()}
     (ROOT / "research/m4.1e-sor3-budget.json").write_text(rows(figures) + "\n")
