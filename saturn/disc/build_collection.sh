@@ -52,7 +52,8 @@
 #                        there; verify_sor3_packs.py reads them back, and AUDIO_DIR
 #                        must have given an .ADP for every SoR3 music request. A
 #                        failure stops the build. The launcher's Sound Room plays
-#                        SFX.PAK and the songs; SOR3.BIN is a stub and reads nothing
+#                        SFX.PAK and the songs; SOR3.BIN is a stub and reads nothing.
+#                        *_ALL.PAK are for its late reads
 #   SOR_INPUTS=DIR       the inputs folder instead of local/inputs/ (in the
 #                        repository; a test uses one cartridge's links)
 #   PAD_PROFILE=n        verification: a scripted run's port profile (0 QoL,

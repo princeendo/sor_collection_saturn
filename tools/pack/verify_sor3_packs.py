@@ -10,9 +10,11 @@ PACK_OUT is pack_sor3.py's. For each cartridge in DIR:
   and its bytes add up to the budget's (``research/m4.1e-sor3-budget.json``);
 - each pack is no larger than the budget's and fits its region, also beside the packs
   that are there with it, and beside the next section read ahead;
-- every byte of the cartridge is in a pack, or in the layout's lists of code, blank
-  bytes and bytes that no pack needs, and what is in these lists is there for a reason
-  that the cartridge itself shows (``unexplained``);
+- every byte of the cartridge is in a pack, or in the layout's lists: code, blank bytes
+  and bytes that no pack needs, each there for a reason that the cartridge itself shows
+  (``unexplained``), and what only late reads would find, as large as in the budget;
+- the file for late reads has the cartridge, and every stream of the budget's list that
+  unpacks, as the cartridge's own routine unpacks it, and nothing else;
 - each song, by the sound driver's own table of requests, is in the songs' pack, and
   each effect with that table and the driver's other tables in the core;
 - all 44 samples are there, at the level of the other two games' effects, and each is
@@ -44,8 +46,6 @@ from tools.pack.pack_sor3 import (
     PLAY,
     PLAYER,
     REPO,
-    REST,
-    REST_STREAMS,
     SET_UP,
     SONGS,
     Z80_HZ,
@@ -275,6 +275,48 @@ def check_pack(
     return out + [f"{x} not in the layout" for x in hexes(without(have, spans))]
 
 
+def check_whole(
+    blob: bytes, rom: bytes, streams: Unpacked, budget: Mapping[str, Any]
+) -> list[str]:
+    """The file for late reads, by a reader of its own: ``streams`` are all that it must
+    have. It has no checksum; MANIFEST.BIN has one of the file."""
+    out = []
+    if len(blob) != budget["whole_file"] or len(blob) % SECTOR:
+        out.append(f"{len(blob):,} B, {budget['whole_file']:,} in the budget")
+    if blob[: len(rom)] != rom:
+        out.append("not the cartridge's bytes")
+    index = blob[len(rom) :][: 2 * SECTOR]
+    last = blob[len(rom) + 2 * SECTOR :]
+    rows = [
+        (int.from_bytes(index[i : i + 3], "big"), int.from_bytes(index[i + 3 : i + 6]))
+        for i in range(0, len(index) - 5, 6)
+    ]
+    rows = rows[: next((i for i, r in enumerate(rows) if r[0] == 0xFFFFFF), len(rows))]
+    if {*index[6 * len(rows) :]} - {0xFF}:
+        out.append("something behind the index")
+    if [a for a, _ in rows] != sorted({a for a, _ in rows}):
+        out.append("the index is not sorted")
+    by_address = {a: s for (_, a), s in streams.items()}
+    found = {a for a, _ in rows}
+    out += [f"stream {a:06X} missing" for a in sorted({*by_address} - found)]
+    out += [f"stream {a:06X} is in no list" for a in sorted(found - {*by_address})]
+    end = 0
+    for a, at in rows:
+        if at != end:
+            out.append(f"stream {a:06X} does not follow the one before it")
+        length = int.from_bytes(last[at : at + 4], "big")
+        packed = int.from_bytes(last[at + 4 : at + 8], "big")
+        end = at + 8 + length
+        want, read = by_address.get(a, (b"", 0))
+        if a in by_address and (
+            last[at + 8 : end] != want or not read - 2 <= packed <= read
+        ):
+            out.append(f"stream {a:06X} is not what the cartridge unpacks")
+    if len(last) - end not in range(SECTOR) or {*last[end:]} - {0xFF}:
+        out.append("something behind the last stream")
+    return out
+
+
 def check_sizes(
     packs: Mapping[int, spak.Pack],
     sizes: Mapping[int, int],
@@ -304,10 +346,8 @@ def check_sizes(
         row = budget["players"][player]
         at = PLAYER | int(k, 16)
         compare(player, [at], row["art"] + row["animations"], row["pack"])
-    lost = {(k, a) for k, a in here["streams_in_no_place"]}
-    unpacked = sum(s[3] for s in budget["streams"] if (s[0], s[1]) in lost)
-    compare("in no pack", [REST], budget["in_no_pack"])
-    compare("streams in no place", [REST_STREAMS], unpacked)
+    if (lost := size(shape_of(here["in_no_pack"]))) != budget["in_no_pack"]:
+        out.append(f"in no pack: {lost:,} B, {budget['in_no_pack']:,} in the budget")
     places = {k: v for k, v in budget["places"].items() if k not in layout["left_out"]}
     if {place_id(x) for x in places} != {i & ~3 for i in sizes if i >= 0x1000}:
         out.append("other places than the budget's")
@@ -335,7 +375,7 @@ def check_sizes(
         in_play = [place_id(one) | p for p in (FIRST, PLAIN, PLAY)]
         ahead = [place_id(two) | p for p in range(4)]
         taken = sum(sectors(sizes.get(i, 0)) for i in [*in_play, *ahead])
-        if (left := low["end"] - low["section"] - taken) < free:
+        if (left := low["late"] - low["section"] - taken) < free:
             out.append(f"{two} ahead in {one}: {left:,} B free, {free:,} in the budget")
     return out
 
@@ -366,7 +406,11 @@ def check_edition(
         out.append("not this edition's file")
     if any((whole.data_offset + at) % SECTOR for _, _, at, _ in whole.index):
         out.append("a pack that is not on a sector")
-    have = [*shape_of([*here["code"], *here["blank"], *here["not_in_packs"]])]
+    lists = ("code", "blank", "not_in_packs", "in_no_pack")
+    have = shape_of([x for k in lists for x in here[k]])
+    for kind, at in here["streams_in_no_place"]:
+        a = int(at, 16)
+        have.append((a, a + streams[kind, a][1]))
     for i in sorted({*packs} & {*want}):
         if (packs[i].kind, packs[i].edition) != (want[i].kind, number):
             out.append(f"pack {i:04X}: kind or edition")
@@ -395,15 +439,22 @@ def check(
 ) -> list[str]:
     """What is wrong with the files, for the cartridges that are there."""
     songs, effects, sounds = counts
-    wanted = {f for n in roms for f in (EDITIONS[n].file, EDITIONS[n].sfx)}
+    wanted = {f for n in roms for f in EDITIONS[n][1:4]}
     out = [f"{f} missing" for f in sorted(wanted - {*files})]
     out += [f"{f}: no cartridge for it" for f in sorted({*files} - wanted)]
     for name, rom in roms.items():
-        file, sfx = EDITIONS[name].file, EDITIONS[name].sfx
+        file, whole, sfx = EDITIONS[name][1:4]
+        figures = budget["editions"][name]
+        known = {(s[0], int(s[1], 16)) for s in figures["streams"] if s[3]}
+        asked = {s for c in contents(layout, name).values() for s in c[1]}
+        lost = layout["editions"][name]["streams_in_no_place"]
+        asked |= {(k, int(at, 16)) for k, at in lost}
+        streams = unpack(name, rom, sorted(known | asked))
+        if whole in files:
+            all_of = {s: streams[s] for s in known}
+            faults = check_whole(files[whole], rom, all_of, figures)
+            out += [f"{whole}: {x}" for x in faults]
         if file in files:
-            asked = sorted({s for c in contents(layout, name).values() for s in c[1]})
-            streams = unpack(name, rom, asked)
-            figures = budget["editions"][name]
             faults = check_edition(
                 files[file],
                 rom,

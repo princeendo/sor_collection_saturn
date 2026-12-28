@@ -3,7 +3,7 @@
 ## 2026-12-27 — M4.1e-packs: *SoR3*'s packs (Host)
 
 - [Record](research/m4.1e-sor3-packs.md). `tools/pack/pack_sor3.py` builds the packs from the budget's layout, for any one, two or three cartridges. `verify_sor3_packs.py` reads them back: every stream equals what the cartridge's own 68000 code unpacks, every other entry the cartridge, every sample what its Z80 writes to the DAC, and the sizes and regions are the budget's.
-- An edition's 145 packs do not fit the disc's file table and manifest as files, so each edition is one file (D-163).
+- An edition's 141 packs do not fit the disc's file table and manifest as files, so each edition is one file (D-163).
 - Two faults in the budget's JSON were found and mended there (2.2's fourth pack, and art left out of the most with two players); no conclusion changed.
 - *SoR3*'s songs can now be rendered from any of the three cartridges, not the USA's only; three songs were tried from the other two and are the same bytes.
 - The disc with everything on it is 336.2 MiB of 700. Without `SOR3_PACKS=1` a build is the same bytes as before. Nothing on the Saturn has read `US.PAK`, `JP.PAK` or `EU.PAK` yet.
@@ -13,6 +13,7 @@
 - Then the packer followed the budget's new layout: the sound driver's tables, table of requests and 92 effects are in the core, its 36 songs in a pack of their own for the ring. All 128 equal the cartridge in each edition. The check had believed the layout's list of what no pack needs; now each span of it, of the code and of the blank bytes must show its reason in the cartridge, and nine planted losses were found.
 - The budget's review round 22 changed many places' packs and added the sixth demo: 145 packs an edition instead of 143. Core, players and songs are the same bytes. All seven sets of cartridges were packed and checked again; the packs were 14,336 to 18,432 B below the budget's sums.
 - Round 23's layout (`a57989f3`) changed 52 packs in each edition. The packs of all seven sets were built and checked again with it, and the disc's switch check passed in Mednafen; the packs are 20,480 B below the budget's sum in each edition. The Sound Room run was stopped, as the layout changes once more (round 26).
+- Round 26's layout (`156c2535`, in review) has 141 packs an edition, and the packer writes one more file for each: the whole data for late reads. The check reads it with a reader of its own. All seven sets were built and checked on the host; no disc yet.
 
 ## 2026-12-27 — M4.1e-budget: does *SoR3* fit, and how? (Host)
 

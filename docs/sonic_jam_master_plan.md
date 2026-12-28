@@ -167,6 +167,7 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
   COMMON.PAK                   # Stage cards and HUD art every stage loads, read with each stage's base pack (§3.2)
 /SOR3/
   US.PAK, JP.PAK, EU.PAK       # One for each cartridge supplied: all its packs (core, 7 players, places) in one file, each on a sector (M4.1e-packs, D-163)
+  US_ALL.PAK, JP_ALL.PAK, EU_ALL.PAK  # The edition's whole data, for late reads of what no open pack has (budget of M4.1e, section 8)
   SFX.PAK, SFX_JP.PAK          # The 44 samples: USA and Europe; Japan
 /AUDIO/
   S1_xx.ADP ..             # 32 kHz 4-bit Stereo ADPCM: header sector, loop-head sectors, body from 0x8800 (§4.1);

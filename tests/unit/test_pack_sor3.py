@@ -134,7 +134,12 @@ BUDGET = {
     "core": {"bytes": 4 + 16 + 8 + 180 + 1024 + 40, "with_index": 1400},
     "songs": {"bytes": 80, "with_index": 130},
     "players": {"Axel": {"art": 64, "animations": 10, "pack": 170}},
-    "streams": [["nem", "001300", 16, 32, "", ""], ["nem", "001000", 16, 32, "", ""]],
+    "streams": [
+        *(["nem", a, 16, 32] for a in ("001000", "001100", "001200", "001300")),
+        *(["eni", "001400", 8, 8], ["nem", "001500", 0, 0]),  # the last is none
+    ],
+    # The cartridge, the index, five streams.
+    "whole_file": 0x200000 + 4096 + 2048,
     "in_no_pack": 8,
     "places": {
         "0.0": row(40, 32, 80 + 10 + 3),
@@ -148,7 +153,7 @@ BUDGET = {
     "free_with_the_next_section": [[26624 - 6 * 2048, "2.2", "0.0"]],
 }
 LOW_WRAM = {"player 1": "00200000", "player 2": "00200800", "core": "00201000"}
-LOW_WRAM |= {"section": "00201800", "end": "00208000"}
+LOW_WRAM |= {"section": "00201800", "late": "00208000", "end": "00209000"}
 
 
 @pytest.fixture
@@ -193,13 +198,31 @@ def check(
 @pytest.mark.parametrize(
     ("there", "files"),
     [
-        ("us", ["SFX.PAK", "US.PAK"]),
-        ("jp", ["JP.PAK", "SFX_JP.PAK"]),
-        ("eu", ["EU.PAK", "SFX.PAK"]),
-        ("us jp", ["JP.PAK", "SFX.PAK", "SFX_JP.PAK", "US.PAK"]),
-        ("us eu", ["EU.PAK", "SFX.PAK", "US.PAK"]),
-        ("jp eu", ["EU.PAK", "JP.PAK", "SFX.PAK", "SFX_JP.PAK"]),
-        ("us jp eu", ["EU.PAK", "JP.PAK", "SFX.PAK", "SFX_JP.PAK", "US.PAK"]),
+        ("us", ["SFX.PAK", "US.PAK", "US_ALL.PAK"]),
+        ("jp", ["JP.PAK", "JP_ALL.PAK", "SFX_JP.PAK"]),
+        ("eu", ["EU.PAK", "EU_ALL.PAK", "SFX.PAK"]),
+        (
+            "us jp",
+            ["JP.PAK", "JP_ALL.PAK", "SFX.PAK", "SFX_JP.PAK", "US.PAK", "US_ALL.PAK"],
+        ),
+        ("us eu", ["EU.PAK", "EU_ALL.PAK", "SFX.PAK", "US.PAK", "US_ALL.PAK"]),
+        (
+            "jp eu",
+            ["EU.PAK", "EU_ALL.PAK", "JP.PAK", "JP_ALL.PAK", "SFX.PAK", "SFX_JP.PAK"],
+        ),
+        (
+            "us jp eu",
+            [
+                "EU.PAK",
+                "EU_ALL.PAK",
+                "JP.PAK",
+                "JP_ALL.PAK",
+                "SFX.PAK",
+                "SFX_JP.PAK",
+                "US.PAK",
+                "US_ALL.PAK",
+            ],
+        ),
     ],
 )
 def test_any_cartridges_give_their_editions(
@@ -222,12 +245,15 @@ def test_any_cartridges_give_their_editions(
     monkeypatch.setattr(pack_sor3, "LAYOUT", layout)
     assert pack_sor3.main([str(out), "--inputs", str(inputs)]) == 0
     got = {p.name: p.read_bytes() for p in (out / "SOR3").iterdir()}
-    assert sorted(got) == files
+    assert sorted(got) == sorted(files)
     mine = pack_sor3.cartridges(inputs)
     assert mine == {name: roms[name] for name in there.split()}
     assert check(got, mine, made_up(roms)) == []
     report = json.loads((out / "pack-report-sor3.json").read_text())
-    assert (sorted(report["files"]), report["effect"]) == (files, {"00": 0, "12": 1})
+    assert (sorted(report["files"]), report["effect"]) == (
+        sorted(files),
+        {"00": 0, "12": 1},
+    )
     # Not into the folder of an older set.
     assert pack_sor3.main([str(out), "--inputs", str(inputs)]) == 1
 
@@ -248,7 +274,7 @@ def test_what_goes_into_which_pack(roms: dict[str, bytes]) -> None:
     blob = pack_sor3.edition_file(roms["us"], made_up(roms), "us")
     whole = spak.parse(blob)
     packs = {i: spak.parse(whole.data[at : at + n]) for i, _, at, n in whole.index}
-    ids = [CORE, 0x0106, 0x0200, 0x0201, SONGS]
+    ids = [CORE, 0x0106, SONGS]
     ids += [0x1000 | p for p in (SET_UP, PLAIN, PLAY)]
     ids += [0x1220 | p for p in (FIRST, SET_UP, PLAIN, PLAY)]
     assert [*packs] == [*ids, 0x31C0 | SET_UP, 0x31C0 | PLAIN]  # and none for 6.0
@@ -266,17 +292,17 @@ def test_what_goes_into_which_pack(roms: dict[str, bytes]) -> None:
 
 
 def test_place_ids() -> None:
-    labels = ("4.7", "demo 4.0", "mode 44", "battle")
-    assert [pack_sor3.place_id(x) for x in labels] == [0x1470, 0x2400, 0x3440, 0x4000]
+    labels = ("4.7", "demo 4.0", "mode 44")
+    assert [pack_sor3.place_id(x) for x in labels] == [0x1470, 0x2400, 0x3440]
 
 
 def test_a_pack_over_its_region_stops_the_packer(roms: dict[str, bytes]) -> None:
     layout = made_up(roms)
-    layout["low_wram"] = LOW_WRAM | {"end": "00202FFF"}
+    layout["low_wram"] = LOW_WRAM | {"late": "00202FFF"}
     with pytest.raises(ValueError, match=r"too large: \['1000: 6,144 B .* 6,143 B"):
         pack_sor3.edition_file(roms["us"], layout, "us")
     sizes = {CORE: 2048, 0x106: 2049, 0x1221: 4096, 0x1222: 2048, 0x1220: 1}
-    low = LOW_WRAM | {"end": "00203000"}  # the set-up goes before the rest is read
+    low = LOW_WRAM | {"late": "00203000"}  # the set-up goes before the rest is read
     assert pack_sor3.too_large(sizes, low) == [
         "0106: 4,096 B in whole sectors, 2,048 B there"
     ]
@@ -386,9 +412,7 @@ def grow(entries: list[spak.Entry]) -> list[spak.Entry]:
     [
         (CORE, flip, "pack 0000: 000004+4 is not the cartridge's"),
         (0x0106, flip, "pack 0106: 000200+64 is not the cartridge's"),
-        (0x0200, flip, "pack 0200: 000500+8 is not the cartridge's"),
         (0x1001, flip, "pack 1001: stream 001000 is not what the cartridge unpacks"),
-        (0x0201, flip, "pack 0201: stream 001300 is not what the cartridge unpacks"),
         (0x1002, lambda e: e[1:], "pack 1002: 000200+80 missing"),
         (0x1001, lambda e: e[1:], "pack 1001: stream 001000 missing"),
         (CORE, lambda e: e[1:], "000004+4 is in no pack and no list"),
@@ -413,8 +437,9 @@ def test_the_check_finds_lost_and_foreign_files_and_packs(
 ) -> None:
     layout, mine = made_up(roms), {"us": roms["us"], "jp": roms["jp"]}
     files = pack_sor3.build(mine, layout)
-    without_jp = {k: v for k, v in files.items() if k != "JP.PAK"}
-    assert check(without_jp, mine, layout) == ["JP.PAK missing"]
+    for lost in ("JP.PAK", "JP_ALL.PAK"):
+        rest = {k: v for k, v in files.items() if k != lost}
+        assert check(rest, mine, layout) == [f"{lost} missing"]
     assert "JP.PAK: no cartridge for it" in check(files, {"us": roms["us"]}, layout)
     foreign = check(files | {"US.PAK": files["JP.PAK"]}, mine, layout)
     assert "US.PAK: not this edition's file" in foreign
@@ -429,6 +454,64 @@ def test_the_check_finds_lost_and_foreign_files_and_packs(
     problems = check(files, mine, layout)
     assert "US.PAK: pack 1003 missing" in problems
     assert "US.PAK: 0.0 streams in play: 0 B, 32 in the budget" in problems
+
+
+ROM, INDEX, LAST = 0, 0x200000, 0x201000  # the parts of the file for late reads
+
+
+def test_the_file_for_late_reads(roms: dict[str, bytes]) -> None:
+    layout, rom = made_up(roms), roms["us"]
+    blob = pack_sor3.whole_file(rom, layout, "us")
+    assert blob[:INDEX] == rom
+    # Also the stream that no place asks for; 8 B of sizes before each.
+    rows = [(0x1000, 0), (0x1100, 40), (0x1200, 80), (0x1300, 120), (0x1400, 160)]
+    index = b"".join(a.to_bytes(3, "big") + at.to_bytes(3, "big") for a, at in rows)
+    assert blob[INDEX:LAST] == index.ljust(4096, b"\xff")
+    tile = bytes([0, 0, 0, 32, 0, 0, 0, 16]) + nemesis.unpack(NEM, 0)[0]
+    cells = bytes([0, 0, 0, 8, 0, 0, 0, 8]) + b"\x12\x34" * 4
+    assert blob[LAST:] == (tile * 4 + cells).ljust(2048, b"\xff")
+    layout["editions"]["us"]["places"]["6.0"]["nem"] = ["001000"] * 2  # once
+    assert pack_sor3.whole_file(rom, layout, "us") == blob
+
+
+@pytest.mark.parametrize(
+    ("at", "wrong", "found"),
+    [
+        (ROM + 0x123456, b"\x55", "not the cartridge's bytes"),
+        (INDEX + 2, b"\x01", "stream 001000 missing"),
+        (INDEX + 2, b"\x01", "stream 001001 is in no list"),
+        (INDEX + 6, bytes.fromhex("001000"), "the index is not sorted"),
+        (INDEX + 11, b"\x29", "stream 001100 does not follow the one before it"),
+        (INDEX + 24, b"\xff\xff\xff", "stream 001400 missing"),
+        (INDEX + 4095, b"\x00", "something behind the index"),
+        (LAST + 3, b"\x21", "stream 001000 is not what the cartridge unpacks"),
+        (LAST + 47, b"\x11", "stream 001100 is not what the cartridge unpacks"),
+        (LAST + 90, b"\x99", "stream 001200 is not what the cartridge unpacks"),
+        (LAST + 175, b"\x00", "stream 001400 is not what the cartridge unpacks"),
+        (LAST + 176, b"\x00", "something behind the last stream"),
+        (LAST + 2048, bytes(2048), "2,105,344 B, 2,103,296 in the budget"),
+    ],
+)
+def test_the_check_finds_a_fault_in_the_file_for_late_reads(
+    roms: dict[str, bytes], at: int, wrong: bytes, found: str
+) -> None:
+    layout, mine = made_up(roms), {"us": roms["us"]}
+    files = pack_sor3.build(mine, layout)
+    old = files["US_ALL.PAK"]
+    files["US_ALL.PAK"] = old[:at] + wrong + old[at + len(wrong) :]
+    assert f"US_ALL.PAK: {found}" in check(files, mine, layout)
+
+
+def test_the_check_knows_the_streams_from_the_budget(roms: dict[str, bytes]) -> None:
+    """A stream that the layout loses is lost from the file too."""
+    layout, mine = made_up(roms), {"us": roms["us"]}
+    layout["editions"]["us"]["streams_in_no_place"] = []
+    problems = check(pack_sor3.build(mine, layout), mine, layout)
+    assert "US_ALL.PAK: stream 001300 missing" in problems
+    layout = made_up(roms)
+    layout["editions"]["us"]["in_no_pack"] = ["000500+7"]
+    problems = check(pack_sor3.build(mine, layout), mine, layout)
+    assert "US.PAK: in no pack: 7 B, 8 in the budget" in problems
 
 
 def test_the_samples_and_a_wrong_one(roms: dict[str, bytes]) -> None:
