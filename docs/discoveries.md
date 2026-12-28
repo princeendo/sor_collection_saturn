@@ -2277,9 +2277,10 @@ A port must compute the same. Record: [m4.1c-routes.md](../research/m4.1c-routes
 **Confirmed (Host: code, all three cartridges).** The frames of kinds whose art goes to VRAM by DMA hold the VDP's source registers, so the art of these kinds can be listed. Every piece of a player's art that a run sent was in the list; other art that DMA sends is not (52,704 B seen in the USA's runs).
 Axel has 200,992 B (Japan 201,056) and Blaze 193,824 B, against a slot of 163,840 B. Four enemies use a player's art: `$36` all of Axel's, `$48` all of Roo's, `$42` most of Shiva's and `$3E` all of Ash's, these two with art of their own besides.
 What is not code below `$050000` is 78,312 B (Japan 79,134), and all animations are 177,155 B (Japan 179,348): 70,595 B more than D-153 counted for the USA.
-**Modelled (nothing was built or run on a Saturn):** with slots of 214 KiB, 96 KiB for the program's and the sound's tables and 304 KiB for the section, every section that a run loaded fits with any pair of players. 2.2 fits only when loaded in two steps; after its set-up 827,392 of 847,872 B are taken. High WRAM then has 8,713 B to spare
-for one program with all three editions at 9.04 B of C an instruction, and 51,993 B at 8.36.
+**Modelled (nothing was built or run on a Saturn):** with slots of 214 KiB, 96 KiB for the program's and the sound's tables and 304 KiB for the section, every section that a run loaded fits with any pair of players. 2.2 fits only when loaded in two steps; after its set-up 827,392 of 847,872 B are taken. High WRAM then has 8,701 B to spare
+for one program with all three editions at 9.04 B of C an instruction, and 51,981 B at 8.36.
 **Confirmed (Host: code and runs, all three cartridges):** the character select draws Axel, Blaze, Skate, Zan and Roo, never Ash or Shiva. The attract mode has six demos: 1.2 (Axel, Blaze), 2.1 (Skate, Zan), 4.0 (Axel), 1.1 (Skate), 0.2 (Blaze), 0.0 (Zan).
+**Confirmed (Host: code and runs, all three cartridges; review round 26):** the status bar's names are 128 B of tiles each, by a table at `$23CC62` (Japan `$23C9AC`). Zan turns the weapons `$58` to `$5E` into `$84` when he picks one up. A battle is fought in one of ten sections of the game and loads its scenery. At CONTINUE each step of the choice turns the figure into the next character at once.
 Record: [m4.1e-sor3-budget.md](../research/m4.1e-sor3-budget.md).
 
 ## D-162 — *SoR3*'s effects play at most 21,001 samples of the white noise (M4.1e-budget, 2026-12-27)
