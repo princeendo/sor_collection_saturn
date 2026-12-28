@@ -499,8 +499,25 @@ On floor 0 stands door 9, at 904, behind such a stop too.
 files, packs, music. The kits that read on Colin's console sent that command only in a try without the filter's range, and no run is known to have needed one. A block that refuses only the pause would read nothing, and no game would
 start: in the Host model a whole read then fails after four tries in 2.1 s, `CD read failed: 0 FF00 0041`. There is no sign of such a block; Mednafen's takes the pause.
 
-- **To settle:** the next console kit. If the games start, the block takes it. If an error screen shows step 0, it was refused. The pause is the first command of a read, so a block that refuses everything shows step 0 too;
-  a kit that ignores the pause's refusal would tell the two apart.
+- **To settle:** the next console kit. If the games start, the block takes it. If not, a photo of the error screen tells. The first number after `cd first` is the step of the program's first CD fault.
+
+At a program's start `sat_hw_init` resets the block's filters until it takes that, then `sat_pak_init` resets them once more (`sat_cd_reset`, step 9 if refused) and reads the disc's root directory, whose play begins with the pause (step 0 if refused).
+So (the code; the numbers from the Host model, where the flags after `FF00` may differ from a console's):
+
+| The block | On the screen |
+|---|---|
+| refuses only the pause | `cd first 0 FF00 0041 at 166`, `cd last 0n ...`, `faults 4` |
+| refuses everything from between the two resets on | `cd first 9 FF00 0001 at 0`, `cd last 0n ...`, `faults 12` |
+| refuses everything from after the second reset on | `cd first 0 ...` as well, but `faults 10` |
+| refuses everything from the program's start on | no error screen: the program never leaves `sat_hw_init` |
+
+The launcher is the first program to read, so its screen is the one to expect. The words around these lines, when the directory cannot be read:
+
+- **launcher** (dark red, text): `SoR Collection - M0 stub shelf`, `DISC PROBLEM: CD directory unreadable`, the three `cd first`, `cd last`, `faults` lines, then the three games with `(absent)`;
+- ***SoR1*** (red): `SOR1 CANNOT START`, `/SOR1`, `is not readable.`, then the three lines;
+- ***SoR2*** (red): `SOR2 SLICE STOPPED`, `boot failed, step $000001 (0)`, then the three lines. That step is the game's own, not the CD's.
+
+A later failure to load a program shows its first fault as `CD read failed: 0 ...`: on the drawn shelf in one line, and under `Cannot load LAUNCHER.BIN` (dark blue) with the three lines below it. These two name the program's first fault since its start, and the count then has no fixed value.
 
 ## What stopped *SoR2*'s music on the console (Colin's clip, 2026-12-27)
 

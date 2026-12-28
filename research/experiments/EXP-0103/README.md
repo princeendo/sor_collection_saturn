@@ -228,8 +228,8 @@ BUILD=$(PAD_SCRIPT=saturn/disc/gates/m02_switch.pad sh saturn/disc/build_collect
 ## Not checked
 
 **Whether a console's block takes the pause.** Every read of the disc (directories, files, packs, music) now begins with that command, and no console run has shown it to work. A block that refuses only the pause would read nothing, and no
-game would start (Host: a whole read fails after four tries in 2.1 s, step 0; at `50fcce1a` and `5218f518` it was good). There is no sign of such a block. The next console kit answers it: the games start, or an error screen shows step 0
-([open](../../../docs/known_unknowns.md)).
+game would start (Host: a whole read fails after four tries in 2.1 s, step 0; at `50fcce1a` and `5218f518` it was good). There is no sign of such a block. The next console kit answers it: the games start, or the error screen shows `cd first 0` and `faults 4`
+(which screens, and how a block that refuses everything looks: [open question](../../../docs/known_unknowns.md)).
 In the register model a pause that is taken stops the old play at once. Whether a real drive can still bring a sector after it, and how much longer a pause before each play makes a real seek or a load, is not known.
 A console: neither the fault nor the repair, real times for a seek, for the block's answers and for its own restart after a full buffer. PAL.
 *SoR2*'s last picture and work RAM of the whole games were not laid against the cartridge's this time; no game code changed. The planted silence is a pause command, the refusal an answer made up in `sat_cd.c`: a real drive may fail in other ways.
