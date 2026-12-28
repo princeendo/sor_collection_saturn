@@ -415,6 +415,12 @@ sat_video_text_init(void)
     s_text = true;
 }
 
+const vdp2_registers_t *
+sat_video_first_regs(void)
+{
+    return &s_text_regs;
+}
+
 void
 sat_video_text_again(void)
 {

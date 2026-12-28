@@ -77,6 +77,8 @@ void sat_video_text_init(void);
 /* The console, also when a renderer or the loading screen had VDP1 and VDP2: its layout, cycle
  * patterns, maps and priorities would hide the text (A15). */
 void sat_video_text_again(void);
+/* VDP2's registers as the first sat_video_init left them (the launcher: its first text console). */
+const vdp2_registers_t *sat_video_first_regs(void);
 void sat_video_text_clear(void);
 void sat_video_text_puts(const char *s);
 void sat_video_text_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
