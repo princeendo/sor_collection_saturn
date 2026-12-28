@@ -529,4 +529,5 @@ The play at the song's loop comes at 144 s, so without a lost life it is exclude
 - **To settle:** a kit with `M3.3-stream`. If the music goes off or drops out again, the pause menu's last line tells which: `R` with a step number is the CD, `SOUND CPU STOPPED` the 68000. A photo of it is enough.
 - **Open:** a 68000 that stops is shown and not mended. To mend it the sound start would have to run again in play. Do that only if the line is ever seen.
 - **Open:** the lid opened in play. By Mednafen's source the disc then gives no data until the block has authenticated it again, which no read of ours asks for: the music stays off, and the next pack read ends in the disc error (Inference, not run).
+  The same holds on the shelf, where the menu song keeps the drive in use (`M1.3-polish`): the next START GAME would fail.
   Check 16 of the console kit opens the lid during a load; what the pause line shows after the lid was opened in a level would settle the music's side.
