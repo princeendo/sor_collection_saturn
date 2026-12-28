@@ -523,6 +523,8 @@ A later failure to load a program shows its first fault as `CD read failed: 0 ..
 
 With the 4 MiB cartridge the music went off in the first level. What is known fits a drive that fell silent, a play that was refused or ended, and a 68000 that stopped ([EXP-0103](../research/experiments/EXP-0103/README.md)).
 One candidate no emulator run can show: the CD block pauses the drive about twice a second when its buffer is full and must start it again by itself. Whether a console's block, or a Satiator, always does is not measured.
+It is the best lead: the clip is in the level's first part, about 23 s after the song's play by the timer, and a block that did not go on after its first full buffer would end the music at about 22 s (Inference; the cause stays unproven, and a life lost before would put the clip later).
+The play at the song's loop comes at 144 s, so without a lost life it is excluded.
 
 - **To settle:** a kit with `M3.3-stream`. If the music goes off or drops out again, the pause menu's last line tells which: `R` with a step number is the CD, `SOUND CPU STOPPED` the 68000. A photo of it is enough.
 - **Open:** a 68000 that stops is shown and not mended. To mend it the sound start would have to run again in play. Do that only if the line is ever seen.

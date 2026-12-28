@@ -10,6 +10,7 @@
 - Review round 3: that pause's refusal was thrown away; now it fails the play (step 0 on the error screens). All other ignored results of `sat_cd.c` were looked at: one more could give wrong sectors, a refused filter reset before a play without the range, and is mended. On the final code *SoR2* whole, 4 MiB, has 48 late frames (the 49 without one, none new) and the same 9 lists; *SoR1* whole, no cartridge, is unchanged (42 and 1).
 - Review round 4: no change of the code. Written down as open: every CD read now needs the block to take a pause, which no console run has shown; if it does not, no game starts and the error screen shows step 0.
 - Review round 5: how an error screen tells a block that refuses only the pause (`cd first 0`, `faults 4`) from one that refuses more is in [known_unknowns](docs/known_unknowns.md). No code changed.
+- Review round 7: the clip laid against pictures of the cartridge's game. It is in the level's first part, about 23 s after the song's play, so the play at the loop (144 s) is excluded unless a life was lost. A block that does not go on after its first full buffer would end the music at about 22 s: the best lead for the next kit, an Inference. The final code should mend that case if the block then says "paused" (Inference). Two figures corrected (the loop is at 149.6 s, not 150.7; 88 shows at 22.6 s, not 24). No code changed.
 - Next: a kit with it, and Colin's look at the pause menu if the music goes off again.
 
 ## 2026-12-26 — M4.1c-routes: recorded games of *SoR3* (Host)

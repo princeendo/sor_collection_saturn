@@ -6,8 +6,8 @@
 
 ## Symptom (tier: Hardware)
 
-Kit most likely `SOR1-M33D` (`d435c235`), 4 MiB cartridge, *SoR2* on HARD with 5 players' lives, first level. In the clip the timer goes from 88 to 87, the score is 2,190 and an
-R. SIGNAL is on the meter. Picture and play go on, there is no music.
+Kit most likely `SOR1-M33D` (`d435c235`), 4 MiB cartridge, *SoR2*, first level; HARD and a setting of 5 lives are Colin's word. In the clip the timer goes from 88 to 87 about 1.1 s after its start, the score is 2,190, an
+R. SIGNAL is on the meter, and the lives show as `x6`. A setting of 5 shows as `x5` in `hard.txt`; where the sixth comes from is not known. Picture and play go on, there is no music from the first frame on.
 
 Measured in the clip: a faint pattern repeats every 128.01 ms. The `Streamed` ring is 4,096 samples at 31,998.3 Hz, 128.007 ms; the `Synthesized` DAC ring would
 be 92.9 ms. So (Inference) the sound was `Streamed`, and the slots went round a ring that nobody filled any more.
@@ -34,15 +34,28 @@ What speaks for or against each, for the first level with the cartridge in:
 
 - **A play after a pack read: unlikely.** With the cartridge every pack is copied to it at the start (22 files), and in Stage 1 the CD gets nothing but the music (the list below). It
   would need a pack that failed its check at the start; the clip cannot show that.
-- **The rejoin: unlikely, not excluded.** The first level's song (`S2_00`) is 150.7 s to its loop, and the CD is asked to play again 144 s after the song's start. The timer goes down once in 100 ticks and
-  starts again at 99 in each part of the level. In `hard.txt` it shows 88 first 24 s after the song's start, with a score of 880, and in the second part 110 s after it, with 3,230. Colin's 2,190 fits either part.
-  In the first the rejoin is far away; in the second it needs a first part of more than about two minutes, which the timer (165 s) allows.
-- **The drive falls silent or stops in mid-song: open.** One case is special. The drive reads faster than the music needs. In Mednafen the block's 200 sectors were full about 3 s
-  after a song's start (measured on the title's song), and from then on the drive paused and went on by itself hundreds of times (579 pauses in 16,000 ticks, about two a second). The
-  game does nothing for that; the block must start the drive again each time. If a console's block or a Satiator does not do so once, the music ends about 19 s later (200 sectors, the ring and the FIFO).
-  Mednafen has no such fault, and no measurement on the console exists.
+- **The rejoin: excluded, unless a life was lost.** The first level's song (`S2_00`) is 149.6 s to its loop, and the CD is asked to play again 144 s after the song's first play. By the timer the clip begins about 23 s after
+  that play (next section). Only a timer that started again within the first part puts the clip later: a lost life does that, and the song goes on over it.
+- **The block does not start the drive again after a full buffer: open, and the best lead for the next kit.** The drive reads faster than the music needs. In Mednafen the block's 200 sectors were full 3.0 s
+  after the play of `S2_00`, and from then on the drive paused and went on by itself hundreds of times (579 pauses in 16,000 ticks, about two a second). The game does nothing for that; the block must start the drive again each time.
+  If a console's block or a Satiator does not do so at the first of these pauses, the music ends about 22.0 s after the play, 1 s before the clip begins; at the second or third, about 22.5 or 23 s. So the time fits (Inference). It proves nothing: see the next section.
+  Mednafen has no such fault, and no measurement on the console exists. **The final code should mend this case** (Inference) if the block then says "paused", as Mednafen's does: when the 200 sectors are taken, the play counts as lost after 0.5 s and the song is played again from there, while the ring and the FIFO
+  still hold about 6 s. The nearest fault run is "the drive paused after 1,000 sectors" (below): seen after 30 VBlanks, played 3 later, no gap. There the pause is a command, not the block's own. A block that says something else is given up after 5 s; then the music has a gap if the new play needs more than about 1 s.
+- **The drive falls silent or stops for another reason: open.** That can happen at any time, so the clip's time says nothing for or against it.
 - **The start of the song: unlikely.** Then no music would have sounded at all in the level.
 - **The 68000 stopped: open.** Nothing in the clip tells it from an empty FIFO.
+
+### Where in the level the clip is
+
+The clip against pictures of `hard.txt` and of variants of it from the cartridge's own code (Host, `run_mdrt`; a picture every 100 ticks, around the timer's steps every tick):
+
+- **The first part.** The clip shows the hedge and fence, the red `CLAP` sign, and the WEAVEN and DUNK shops. Only the first part has the hedge; the second is a brick alley. The timer starts again at 99 at the end of the first part, with the hedge still in the picture, but the view then
+  moves on by itself, and the hedge is gone within 100 ticks, long before the timer is at 88 again. The clip's view also stands further left than the place where the first part ends.
+- **About 23 s after the song's play.** The timer goes down once in 100 ticks. In `hard.txt` the song is asked for at frame 2,481, 88 shows from tick 3,832 (22.6 s later) and 87 from 3,932 (24.3 s). The clip begins 1.1 s before 87, so at about 23.1 s.
+- **The 22.0 s of the full buffer** (Emulator, final code, 4 MiB): at the first pause 149 sectors were taken and 200 were in the block, 349 in all. 17 of them are the file's header and loop head; the other 332 are 21.2 s of music, which begins to sound about 45 frames (0.75 s) after the play.
+- **Against it:** a clip that begins about 1 s after the music ends leaves little time to take up a phone, unless the game was paused in between. A pause stops the timer and the music together, so it does not change the figures above.
+- **A lost life would change them.** The timer then starts again at 99 in the same place, and the song goes on (the driver's track pointers are the same with and without three lost lives). The clip would be later by all the time before. `x6` with a setting of 5 speaks against a lost life,
+  but not surely, because the sixth is not explained. The score speaks a little for more time: 2,190 against 880 in `hard.txt` at the same timer; another player may simply score faster.
 
 If it happens again, the new pause line (below) tells the CD from the 68000, and a refused command from a drive that brings nothing; not which play it was.
 
@@ -208,6 +221,10 @@ SS_CART=extram4 tools/saturn/sor2_slice_run.sh DISC RUN 1600   # for sound: -sou
 ```
 
 The log is `g_sat_cd_log` (VBlank count, place, sectors) in the save state, by the build's `SOR2.sym`.
+
+The first full buffer is `g_sat_cd_full` in the save state (VBlank, sectors ready); the 149 sectors taken before it were counted with a temporary counter that is not in the code.
+The pictures: `run_mdrt --lag-free --timing exact --hold-life --ppm-every 100 --script hard.txt ntsc-u ROM OUT` (`tools/host_ref/mdrt`). It writes a picture only where a step of the script ends, so split the steps into single ticks first.
+For the lost lives: no input from tick 2,800 on, with and without `--hold-life`, and the longs at `$FFA016`, `$FFA0B6` and so on in `--wram-trace`.
 
 The whole games and the gates, on this change and (the games) on `50fcce1a`:
 
