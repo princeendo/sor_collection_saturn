@@ -1,5 +1,9 @@
 # Research Log
 
+## 2026-12-28 — SoR3 stock Saturn plan (planning only)
+
+[Execution checklist](docs/superpowers/plans/2026-12-28-sor3-stock-saturn.md) reconciles the independent US host study with the newer three-edition work on `m41-budget`. Start with design D and its single image. Check the stage 3 callers, two-phase 2.2 load and 4.6 to 4.7 transition separately. The US study used different player slots and table placement. Its margins cannot validate D. No implementation resumed or milestone closed.
+
 ## 2026-12-28 — Kit `SOR1-M33E`: the music fix, the menu song and the loading screen on one disc (Host, Emulator)
 
 - Built from `d9383d96` and staged in `build/hardware-m33e-sor1/` ([sign-off](research/m3.3-hardware-signoff.md)); it boots to the shelf on both cart settings, and a copy is on the homelab. Its first checks: do the games start (every read now begins with a pause of the drive), *SoR2*'s Stage 1 music, the menu song, the loading screen.
