@@ -8,7 +8,8 @@
 follow those before *SoR3*'s development goes deep. Being finished first: `M3.3-stream` (the streamed music recovers after a disc fault, branch
 `stream-recover`) and then `M1.3-polish` (menu music, loading screen, branch `menu-polish`), with their reviews and a new console kit.
 *SoR3*'s open work is on branches, not on `main`; their rows and records there are newer than the rows below:
-- `m41-budget`: `M4.1e-budget`, review round 27 being mended. It merges first.
+- `m41-budget`: `M4.1e-budget`, round 27's points mended and the code swept for missing data; round 28 to come. The top of its record has the next step and which
+  figures an SDK can change. It merges first.
 - `m41-packs`: `M4.1e-packs`, host work done; waits for the budget's final layout, then a full disc, its emulator runs and round 4.
 - `m41-songs`: `M4.1g-songs`, all 34 songs pass; round 1 being mended. Merging it replaces two streams under `local/`.
 - `m41-disc`: `M4.1f-disc`, review gate met; merges after the packs.
