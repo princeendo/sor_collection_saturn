@@ -467,6 +467,9 @@ def test_a_song_that_does_not_loop_must_end(
         "scan_complete": True,
         "stops_early": False,
         "sounds_on": sounds_on,
+        "slips": [],
+        "left_blocks": [9, 9, 0.1],
+        "right_blocks": [9, 9, 0.1],
         "last_sound": {"left": (9, 9), "right": (9, 9)},
         "quiet_max_rms": 1.0,
     }

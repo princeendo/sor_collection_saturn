@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from array import array
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
@@ -26,10 +26,20 @@ END = START + round(N / SLOT_STEP)
 TAIL = round((audio_gate.TAIL + 0.5) * RATE)
 
 
-def _capture() -> array[int]:
+# 60 Hz: a slip of one sample is under the limits on residual and on blocks.
+LOW = [
+    round(5000 * min(1, 2 * (N - i) / adp.RATE) * math.sin(i / 85)) for i in range(N)
+]
+
+
+def _capture(heard: Sequence[int] = HEARD) -> array[int]:
+    """What a slot plays that interpolates in 1/64 steps."""
     out = array("h", bytes(2 * (END + TAIL)))
     for i in range(START, END):
-        out[i] = round(0.84 * audio_gate.model(HEARD, i, START))
+        k, frac = divmod((i - START) * audio_gate.SLOT_UNITS, 2048)
+        if k + 1 < len(heard):
+            step = (heard[k + 1] - heard[k]) * (frac >> 5) / 64
+            out[i] = math.floor(0.84 * (heard[k] + step))
     return out
 
 
@@ -46,8 +56,8 @@ def _cut(cap: array[int]) -> None:
         cap[i] = 0
 
 
-def _drop(cap: array[int]) -> None:
-    del cap[START + 2 * RATE + RATE // 2]
+def _drop(cap: array[int], at: int = START + 5 * RATE // 2) -> None:
+    del cap[at]
     cap.append(0)
 
 
@@ -92,3 +102,15 @@ def test_a_song_that_does_not_loop(
     plant(cap)
     play = audio_gate.check_play(cap, cap, BLOB, START, 0)
     assert audio_gate.plays_match([play], 0) is ok, play
+
+
+@pytest.mark.parametrize("seconds", [1.0, 2.2, 2.7])
+@pytest.mark.parametrize("channels", ["left", "right", "both", ""])
+def test_a_lost_sample_in_a_low_song(channels: str, seconds: float) -> None:
+    blob, _ = adp.build(LOW, LOW, adp.RATE, None)
+    caps = {c: _capture(adp.playback(blob, 0)[0]) for c in ("left", "right")}
+    for name, cap in caps.items():
+        if channels in (name, "both"):
+            _drop(cap, START + round(seconds * RATE))
+    play = audio_gate.check_play(caps["left"], caps["right"], blob, START, 0)
+    assert audio_gate.plays_match([play], 0) is (not channels), play

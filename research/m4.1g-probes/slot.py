@@ -4,7 +4,7 @@
 
 The song must not loop. Fits 3,000 samples of the right channel, 2 s into the first
 play, with the position between two stream samples cut to 4 to 8 bits (0: exact), then
-judges the first play as it is and with a fault put in at 60% of it.
+judges the first play as it is and with faults put in at 5, 9 and 13 s (S3_1C).
 """
 
 import math
@@ -36,20 +36,34 @@ for bits in (0, 4, 5, 6, 7, 8):
         best = min(best, 10 * math.log10(err / sum(b * b for b in y)))
     print(f"position to {bits} bits: residual {best:.1f} dB")
 
-at = play["start"] + (play["play_end"] - play["start"]) * 6 // 10
-for name in ("as recorded", "a sample lost", "a sample twice", "20 samples +3000"):
+faults = [("as recorded", 0, 0.0, "LR"), ("20 samples +3000", 0, 9.0, "LR")]
+for n, t, which in (
+    (1, 5.0, "LR"),
+    (1, 9.0, "LR"),
+    (1, 13.0, "LR"),
+    (-1, 9.0, "LR"),
+    (1, 9.0, "L"),
+    (1, 9.0, "R"),
+    (2, 9.0, "LR"),
+    (4, 13.0, "LR"),
+):
+    faults.append((f"{abs(n)} {'lost' if n > 0 else 'repeated'}", n, t, which))
+for name, n, t, which in faults:
     caps = [array("h", c) for c in (left, right)]
-    for c in caps:
-        if name == "a sample lost":
-            del c[at]
-        elif name == "a sample twice":
+    at = play["start"] + round(t * gate.RATE)
+    for c in (c for c, side in zip(caps, "LR", strict=True) if side in which):
+        if n > 0:
+            del c[at : at + n]
+        elif n < 0:
             c.insert(at, c[at])
-        elif name[0] == "2":
+        elif t:
             for i in range(at, at + 20):
                 c[i] = max(-32768, min(32767, c[i] + 3000))
     res = gate.check_play(caps[0], caps[1], blob, play["start"], 0)
     print(
-        f"{name}: {'pass' if gate.plays_match([res], 1) else 'FAIL'}, residual "
+        f"{name}, {t:.0f} s, {which}: "
+        f"{'pass' if gate.plays_match([res], 1) else 'FAIL'}, residual "
         f"{res['left_resid_db']:.1f} and {res['right_resid_db']:.1f} dB, "
-        f"{len(res['events'])} events"
+        f"{len(res['events'])} events, {len(res['slips'])} blocks off the time of "
+        f"{res['left_blocks']} and {res['right_blocks']}"
     )

@@ -740,6 +740,15 @@ def check_audio(
         if oneshot:
             checks.append(
                 (
+                    f"play {i + 1} keeps the host decode's time",
+                    not play["slips"],
+                    "100 ms blocks judged, of, seconds after the last: "
+                    f"L {play['left_blocks']}, R {play['right_blocks']}; "
+                    f"off at {play['slips'][:3]}",
+                )
+            )
+            checks.append(
+                (
                     f"play {i + 1} ends as the host decode does, then silence",
                     play["scan_complete"]
                     and not play["stops_early"]
@@ -1219,6 +1228,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     bp.add_argument("bkr", type=Path)
     args = parser.parse_args(argv)
 
+    if args.cmd in ("run", "check") and args.flow == "packs" and args.game == 3:
+        parser.error("no pack check for SoR3: its stub loads no packs")
     if args.cmd == "bup":
         for f in bup_files(args.bkr.read_bytes()):
             print(
