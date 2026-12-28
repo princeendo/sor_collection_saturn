@@ -6,6 +6,7 @@
 - `songs_gate.sh` takes `GAME=3`. Songs that do not loop are compared to their end, and 7 s of silence must follow. *SoR1*'s and *SoR2*'s rules are as they were.
 - `S3_12` failed because its rejoin fell just after a drum and three notes begin, where the rule on steps cannot tell the music from a click. The loop now begins 4 frames later, and `S3_19`'s, which failed at 2 of 50 sampling positions on the host, 2 frames later. The music is the same, the rule unchanged. Nobody has listened.
 - Two streams have new hashes; `local/m41-audio/streams` and the packs' record must follow.
+- Review round 1 corrected: the gate timed a song that does not loop once, 2 s in, so that a sample lost later in a low-pitched song passed. It now holds the time in every 100 ms, in each channel, and the nine songs were run again: 18 of 18 runs pass, with no 100 ms off the time. Review round 2 is still to come. The table's residual was the one at the start of a looping song; the worst beside a seam now has its own column (`S3_13` -44.2 dB is the worst of all).
 
 ## 2026-12-27 — M4.1e-packs: *SoR3*'s packs (Host)
 
