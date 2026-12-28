@@ -4,7 +4,7 @@ The collection hub (master plan §7).
 
 - `main.c`: boot, `MANIFEST.BIN` → handoff (every boot, so a reset or another
   image cannot reuse the last disc's files), Backup RAM, the frame loop and the
-  launch. It also holds the M0 text shelf, which the gates' recorded pads drive
+  launch, and the shelf's song (`MENU_SONG`; `Y` turns it off, kept in the save). It also holds the M0 text shelf, which the gates' recorded pads drive
   (a build with `PAD_SCRIPT` and without `PAD_SHELF`) and which shows a disc
   problem.
 - `shelf_model.c/.h`: the menus without their drawing: what can be launched,
@@ -13,6 +13,7 @@ The collection hub (master plan §7).
   (`tests/c/test_shelf_model.c`).
 - `ui_shelf.c/.h`: the pictures. The boxes are VDP1 distorted sprites with the
   covers of `COVERS.PAK`; the city, the street and the text are on VDP2.
+  Also the loading screen that stays up into the game (`src/common/sat_loading.h`).
 - `jukebox_model.c/.h`: the Sound Room without its drawing and its sound: the lists
   (only what `MANIFEST.BIN` has), the selection, the clock and the loop counter,
   the refusals, the meters' scale. Host-tested (`tests/c/test_jukebox_model.c`).

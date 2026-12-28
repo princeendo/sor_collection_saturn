@@ -66,13 +66,15 @@ void sat_video_vdp1_at_commit(void);
 /* A committed VDP1 list is still being plotted (the VDP1 reads its
  * textures). */
 bool sat_video_vdp1_plotting(void);
+/* The VBlank-in handler, for one that does more (sat_loading.c). */
+void sat_video_on_vblank_in(void *context);
 /* VBlank count without committing anything. */
 void sat_video_wait_vblank(void);
 const sat_video_stats_t *sat_video_stats(void);
 
 /* Text console (Yaul dbgio font, the executable's own .rodata). */
 void sat_video_text_init(void);
-/* The console back after a renderer had VDP1 and VDP2: its layout, cycle
+/* The console, also when a renderer or the loading screen had VDP1 and VDP2: its layout, cycle
  * patterns, maps and priorities would hide the text (A15). */
 void sat_video_text_again(void);
 void sat_video_text_clear(void);
@@ -81,7 +83,8 @@ void sat_video_text_printf(const char *fmt, ...) __attribute__((format(printf, 1
 /* Background colour (backdrop). */
 void sat_video_backdrop(uint16_t rgb1555);
 
-/* §3.1 step 2: display masked (TVMD = 0) and VDP1 plotting stopped. */
+/* §3.1 step 2: VDP1 plotting stopped; and the display masked too (TVMD = 0). */
+void sat_video_plot_stop(void);
 void sat_video_mask(void);
 void sat_video_unmask(void);
 

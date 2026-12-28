@@ -127,6 +127,7 @@
 #include "sat_exec.h"
 #include "sat_heap.h"
 #include "sat_hw.h"
+#include "sat_loading.h"
 #include "sat_pad.h"
 #include "sat_crc32.h"
 #include "sat_pak.h"
@@ -469,6 +470,7 @@ static uint32_t load(const char *path, uint32_t addr, uint32_t cap, uint32_t ste
     sat_pak_loc_t loc;
     path = pak_path(path);
     if (!sat_pak_find(path, &loc)) sor2_sat_stop(SOR2_SAT_BOOT, step, 0u);
+    sat_loading_read(loc.size);
     const uint32_t size = sat_pak_sector_round(loc.size);
     if (size > cap) sor2_sat_stop(SOR2_SAT_BOOT, step, size);
     if (!sat_pak_read(loc.fad, loc.size, (void *)(SAT_UNCACHED | addr))) sor2_sat_stop(SOR2_SAT_BOOT, step, 1u);
@@ -541,6 +543,7 @@ static void cache_fill(void) {
     uint32_t off = 0u;
     for (unsigned p = 0; p < SOR2_RES_PACKS; p++) {
         const uint32_t n = sat_pak_sector_round(s_res_loc[p].size);
+        sat_loading_read(s_res_loc[p].size);
         if (CACHE_ADDR + off + n > CACHE_TABLE ||
             !sat_audio_pak_read(s_res_loc[p].fad, s_res_loc[p].size, (void *)(SAT_UNCACHED | (CACHE_ADDR + off)))) {
             return; /* the CD path for this pack and the rest */
@@ -647,7 +650,22 @@ void sor2_res_platform_cancel(void) {
     sat_audio_pak_cancel();
 }
 
+/* The bytes that boot reads, for the loading screen's bar. */
+static uint32_t boot_bytes(void) {
+    uint32_t all = 0u;
+    sat_pak_loc_t loc;
+    if (sat_pak_find(pak_path("SOR2/CORE_US.PAK"), &loc)) all += loc.size;
+    if (sat_pak_find(pak_path(SFX_PAK), &loc)) all += SAT_BAR_BANK(loc.size);
+    for (unsigned p = 0; p < SOR2_RES_PACKS; p++) {
+        char path[24] = "SOR2/";
+        strcat(path, g_sor2_res_names[p]);
+        if ((p == SOR2_RES_MENU || s_hw.extram_mb == 4u) && sat_pak_find(pak_path(path), &loc)) all += loc.size;
+    }
+    return all;
+}
+
 static void load_packs(void) {
+    sat_loading_take(boot_bytes());
     const uint32_t core = (uint32_t)g_core_pak & 0x07FFFFFFu;
     const uint32_t core_size = load("SOR2/CORE_US.PAK", core, sizeof(g_core_pak), 1u);
     cpu_cache_purge();
@@ -662,10 +680,12 @@ static void load_packs(void) {
     cache_fill();
     sor2_res_init(sizes, (uint8_t *)SAT_LOW_STAGE_ADDR, (uint8_t *)P1_ADDR, (uint8_t *)P2_ADDR);
     sor2_close_packs();
+    if (s_hw.extram_mb != 4u) sat_loading_read(sizes[SOR2_RES_MENU]);
     (void)sor2_res_update();
 }
 #else
 static void load_packs(void) {
+    sat_loading_take(0u); /* the bar stands: this build's packs are not the game's */
     const uint32_t core = (uint32_t)g_core_pak & 0x07FFFFFFu;
     const uint32_t core_size = load("SOR2/CORE_US.PAK", core, sizeof(g_core_pak), 1u);
     const uint32_t p1 = load(k_players[SOR2_P1 & 3], P1_ADDR, PLAYER_SIZE, 2u);
@@ -717,6 +737,7 @@ void user_init(void) {
 }
 
 static void boot_halt(const char *why) {
+    sat_video_text_again();
     sat_video_backdrop(0x8000u | 24u);
     sat_video_text_clear();
     sat_video_text_printf("\n\n  SOR2 HALTED\n\n  %s\n", why);
@@ -815,8 +836,6 @@ int main(void) {
     (void)sat_bup_load(&s_save); /* defaults when there is none */
     sat_hw_boot_mark(5u);
     sat_video_init();
-    sat_video_text_init();
-    sat_video_backdrop(0x8000u);
     sat_hw_boot_mark(6u);
     if (!boot_handoff_valid(h) || h->target != 2u || d->magic != SAT_DIAG_MAGIC) {
         boot_halt("no valid handoff: boot LAUNCHER.BIN");
@@ -826,9 +845,6 @@ int main(void) {
     if (h->extram_mb != s_hw.extram_mb) boot_halt("RAM cartridge changed since cold boot");
     probe_init();
 
-    sat_video_text_clear();
-    sat_video_text_puts("\n  SOR2.BIN M2.2b slice: loading packs\n");
-    sat_video_commit(NULL, 0);
     memset(g_wram, 0, sizeof(g_wram)); /* $000208's work RAM clear */
     /* The JP/EU editions' packs come from that cartridge (/SOR2J); Europe
      * at 60 Hz passes its region lock (D-132). At 50 Hz (Q-002 (d), Europe
@@ -839,6 +855,8 @@ int main(void) {
     g_sor2_lock_bypass = h->edition_id == ED_SOR2_EU && !s_pal;
     (void)sat_pak_init();
     load_packs();
+    sat_pak_loc_t sfx;
+    sat_loading_read(sat_pak_find(pak_path(SFX_PAK), &sfx) ? SAT_BAR_BANK(sfx.size) : 0u);
     (void)sat_audio_init(pak_path(SFX_PAK));
     sat_audio_mode_report_t mode;
 #if defined(SOR2_SYNTH)
@@ -847,6 +865,7 @@ int main(void) {
     (void)sat_audio_set_mode(h->audio_mode == 1u ? SAT_AUDIO_SYNTHESIZED : SAT_AUDIO_STREAMED, &mode);
 #endif
     d->audio_boot_tries = mode.tries;
+    sat_loading_end();
 
     sor2_sat_io_reset();
     sor2_sat_io_set_version((uint8_t)(sor2_sat_version_for(h->edition_id) | (s_pal ? 0x40u : 0u)));

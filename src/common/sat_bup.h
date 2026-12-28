@@ -51,7 +51,7 @@ typedef struct {
     uint8_t last_edition[SAT_SAVE_GAMES];
     uint8_t pad_profile[SAT_SAVE_GAMES][2];         /* 2. per-port controls per game */
     uint8_t btn_map[SAT_SAVE_GAMES][2][8];
-    uint8_t reserved0;
+    uint8_t menu_music_off;                         /* 1: the shelf is silent (M1.3-polish; 0 in older records) */
     sat_save_score_t scores[SAT_SAVE_EDITIONS][10]; /* 3. top-10 per edition (SoR1, SoR3) */
     uint8_t highest_stage[SAT_SAVE_EDITIONS][8];    /* 4. per (edition, character) */
     uint32_t sessions;                              /* games launched */

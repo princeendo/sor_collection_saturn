@@ -2270,3 +2270,10 @@ Seven recorded routes came in time and four late. Record: [m4.1c-routes.md](../r
 From four bars on its `DIVU` overflows, and the rest r becomes (r + 1) x 4: a life of 240 becomes 340 (seen in `us-2p` and `eu-2p`; `rules.py`).
 Special entries (bit 6 of byte `$18` set) do not come here: their life is from a table (`$049538`) and is stored right.
 A port must compute the same. Record: [m4.1c-routes.md](../research/m4.1c-routes.md).
+
+## D-166 — Nothing on the screen survives a program switch: Yaul clears both VDPs' memory at every start (M1.3-polish, 2026-12-27)
+
+**Confirmed (code of the pinned Yaul; Emulator).** `__vdp_init` runs before `user_init`. It sets `TVMD` to 0, then clears VDP2 VRAM and CRAM, VDP1 VRAM and both frame buffers. Of VDP2's other registers it changes only
+its own copy, which goes out at the next `vdp2_sync`. So a picture that the launcher leaves is lost, though the hardware would keep it.
+`src/common/sat_vdp_boot.c` stands in its place in the two native games: with the launcher's note in VRAM, VDP2's memory is left alone and the display is off only inside one VBlank. In Mednafen no frame of the switch differs from the one before.
+**Not covered:** a console. Record: [m1.3-polish.md](../research/m1.3-polish.md).

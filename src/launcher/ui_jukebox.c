@@ -8,7 +8,6 @@
 #include "jukebox_model.h"
 #include "sat_audio.h"
 #include "sat_diag.h"
-#include "sat_hw.h"
 #include "sat_pad.h"
 #include "sat_pak.h"
 #include "sat_video.h"
@@ -411,7 +410,8 @@ ui_jukebox_frame(uint16_t pressed, bool leave)
         t0 = cpu_frt_count_get();
     }
     if ((what & ROOM_DO_LEAVE) != 0u) {
-        (void)sat_hw_sound_start(NULL, 0u); /* the launcher's idle program, as at boot */
+        (void)sat_audio_init(NULL); /* the shelf's song: Streamed, no effects */
+        (void)sat_audio_set_mode(SAT_AUDIO_STREAMED, NULL);
         d->room_leaves++;
         s_level[0] = s_level[1] = 0u;
         told.there = false;

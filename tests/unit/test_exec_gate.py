@@ -114,7 +114,7 @@ def test_manifest_entry_size_matches_c_header() -> None:
 
 def test_diag_fields_cover_the_struct() -> None:
     fields = exec_gate.diag_fields()
-    assert fields[0] == "magic" and fields[-1] == "room_effects"
+    assert fields[0] == "magic" and fields[-1] == "loading_kept"
     # Low WRAM 0x002FE000 up to the switch stub's stack (top 0x002FEE00):
     # keep 1 KiB for it.
     assert 4 * len(fields) <= 0xE00 - 0x400
@@ -593,6 +593,44 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
         {"room_effects": 203},
     ):
         assert failed(exec_gate.check_room_games, games | change) == 1, change
+
+
+def test_the_menu_flow_fails_on_each_broken_rule() -> None:
+    """M1.3-polish: the shelf's song, its switch, and the loading screen."""
+    good = SHELF_DIAG | {
+        **{"menu_starts": 5, "menu_plays": 5, "menu_ends": 3, "menu_toggles": 3},
+        **{"room_opens": 1, "room_leaves": 1, "room_starts": 1},
+        **{"boots_sor1": 2, "boots_sor2": 1, "boots_launcher": 4, "switches": 6},
+        **{"loading_shown": 3, "loading_kept": 3},
+    }
+
+    def failed(d: dict[str, int], off: int = 1, cart: str = "none") -> int:
+        record = bytearray(1280)
+        record[exec_gate.MENU_MUSIC_OFF] = off
+        bkr = _bup_image([("SOR_COLL_01", "SOR JAM", bytes(record))])
+        return sum(not ok for _, ok, _ in exec_gate.check_menu(d, cart, bkr))
+
+    assert failed(good) == 0
+    assert failed(good, off=0) == failed(good, cart="extram4") == 1
+    for change in (
+        {"verdict": 0},
+        {"shelf_ticks_max": 1501},
+        {"shelf_late": 1},
+        {"menu_starts": 6},
+        {"menu_plays": 4},
+        {"menu_ends": 2},
+        {"menu_busy": 1},
+        {"menu_cd_errors": 1},
+        {"menu_starves": 1},
+        {"menu_toggles": 2},
+        {"room_leaves": 0},
+        {"boots_sor2": 0},
+        {"shelf_failures": 1},
+        {"loading_kept": 2},
+    ):
+        assert failed(good | change) == 1, change
+    empty = exec_gate.check_menu(good, "none", _bup_image([]))
+    assert sum(not ok for _, ok, _ in empty) == 1
 
 
 def _defaults(edition: int, hz: int) -> tuple[bytearray, bytearray]:

@@ -8,6 +8,7 @@
 #include "sat_crc32.h"
 #include "sat_diag.h"
 #include "sat_hw.h"
+#include "sat_loading.h"
 #include "sat_pad.h"
 #include "sat_pak.h"
 #include "sat_video.h"
@@ -102,7 +103,11 @@ jump(exec_target_t next)
     boot_handoff_t *const h = sat_exec_handoff();
     const uint32_t size = h->bins[next].byte_size;
 
-    sat_video_mask();
+    if (sat_loading_up()) {
+        sat_video_plot_stop(); /* the loading screen stays on through the switch */
+    } else {
+        sat_video_mask();
+    }
     sat_hw_teardown();
 
     if (s_frame_counter != NULL) {
