@@ -344,3 +344,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-budget` | 24 | `a57989f3` (branch) | none | 1: the most streams beside the list are 56, not 34 | No | Mended |
 | `M4.1e-budget` | 25 | `f412be15` (branch) | none | none | Yes | Clean rounds: 8, 17 and 25 |
 | `M4.1e-budget` | 26 | `f412be15` (branch) | 2: the players' name tiles and Zan's weapon kind `$84` are missing in places the tool's runs did not try | none | No | With the author |
+| `M4.1g-songs` | 1 | `eb8e4d80` (branch) | 3: a sample lost in the middle of a song that does not loop can pass the gate; "Residual, worst" is one window for looping songs; a figure in a docstring | 3: the same column; the same docstring; the packs' row in `TASKS.md` contradicts this one | No | With the author |
