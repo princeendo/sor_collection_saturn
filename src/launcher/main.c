@@ -200,7 +200,7 @@ song_sound_on(void)
     (void)sat_audio_set_mode(SAT_AUDIO_STREAMED, NULL); /* false: it has no effects */
 }
 
-/* One try: a disc without the song, or one that cannot be read, leaves the shelf silent. */
+/* A disc without the song leaves the shelf silent; one that brings nothing does too, and sat_audio.c tries again. */
 static void
 song_start(void)
 {

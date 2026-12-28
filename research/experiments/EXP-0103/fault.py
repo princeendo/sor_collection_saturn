@@ -32,9 +32,9 @@ while at >= 0:  # a program: its file starts where the manifest's CRC fits
         for size, crc in [struct.unpack_from(">II", iso, e + 16)]
         if start + size > at and zlib.crc32(iso[start : start + size]) == crc
     ]
-    if fits:  # not the boot copy of the launcher, which plays no music
+    iso[at + 8 : at + 24] = fault
+    if fits:  # else the boot copy of the launcher, which has no CRC
         start, entry, size = fits[0]
-        iso[at + 8 : at + 24] = fault
         crc = zlib.crc32(iso[start : start + size])
         struct.pack_into(">I", iso, entry + 20, crc)
         done += 1
