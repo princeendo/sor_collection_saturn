@@ -5,13 +5,15 @@ from __future__ import annotations
 import re
 from array import array
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 from threading import Event
 from typing import Any
 
 import pytest
 
-from tools.pack import sor3_budget
+from tools.decomp.m68k_decode import decode
+from tools.pack import sor3_budget, sor3_code
 from tools.pack.sor3_budget import (
     BANKS,
     CORE,
@@ -56,10 +58,12 @@ from tools.pack.sor3_budget import (
     record,
     routes,
     sectors,
+    sorts,
     sound,
     span_list,
     spans_of,
     unheard,
+    unlike,
     uses,
     whole,
     without,
@@ -423,6 +427,9 @@ def test_an_unknown_step_stops_the_tool_before_anything_runs(
     assert not (tmp_path / "new").exists()
 
 
+NONE = sor3_code.Made({}, {}, set())
+
+
 def put(rom: bytearray, at: int, *words: int) -> None:
     for i, w in enumerate(words):
         rom[at + 2 * i : at + 2 * i + 2] = w.to_bytes(2, "big")
@@ -446,9 +453,11 @@ def test_the_lists_of_a_section_name_its_kinds_and_are_walked_whole() -> None:
     put(rom, 0x22B320, 1, 0x6C, 0, 0, 0, 0, 0xFFFF)
     put(rom, 0x100, 0x80, *range(0x100, 0x500, 0x80))  # name tiles: a table of offsets
     put(rom, 0x100 + 2 * 0x17, 0x900)
-    out = listed(bytes(rom), At(0, 0, 0x1000, 0x100), 1, 1)
-    # Beside them what a weapon becomes for Zan, and the cursor at "CONTINUE".
-    assert out.kinds == {0x20, 0x5E, 0x52, 0x54, 0x6C, 0x84, 0x66}
+    # In code: $5E makes $84, and that makes $9E; section 1.1 makes $C8, every $66.
+    made = sor3_code.Made({0x5E: {0x84}, 0x84: {0x9E}}, {"1.1": {0xC8}}, {2, 0x66})
+    marks = sor3_code.Made({0x9E: {2}, 0x40: {3}}, {}, set())
+    out = listed(bytes(rom), At(0, 0, 0x1000, 0x100), 1, 1, made, marks)
+    assert out.kinds == {0x20, 0x5E, 0x52, 0x54, 0x6C, 0x84, 0x9E, 0xC8, 0x66}
     assert {(0x180, 0x200), (0xA00, 0xA80)} <= {*out.names}
     assert (out.streams, out.later) == ({("nem", 0x201234)}, set())
     assert merge(out.spans) == [
@@ -474,8 +483,10 @@ def test_containers_and_first_actions_name_the_weapons_that_no_run_needs_to_meet
         put(rom, 0x22B300, 1, *items, 0xFFFF, 0xFFFF)
         put(rom, 0x1000 + 2 * 4, 0x585C)  # the fifth section's pair of weapons
         rom[0x1000 + 0x89 + 0x26] = 0x62
-        return listed(bytes(rom), At(0, 0, 0x1000, 0x100), 1, 1).kinds - {0x66}
+        return listed(bytes(rom), At(0, 0, 0x1000, 0x100), 1, 1, made, NONE).kinds
 
+    weapons = {k: {0x84} for k in (0x58, 0x5C, 0x62)}
+    made = sor3_code.Made({**weapons, 0x2A: {0x12A}}, {}, set())
     nobody = [0x10, 0]  # kind $20
     assert kinds([0x6A, 0, 0, 0x34 << 8, 0], nobody) == {
         *(0x20, 0x6A, 0x58, 0x5C, 0x56, 0x84)
@@ -521,8 +532,8 @@ def test_the_rows_and_floors_of_5_0_name_streams_that_no_run_needs_to_meet() -> 
         put(rom, 0x22D816 + 2 * floor, plan - 0x21D800)
         put(rom, tiles, 0, 0, 0, 0x21, floor)
         put(rom, plan, 1, 0, 0, 0x22, floor, 0, 0, 0, 0x23, floor, 0)
-    out = listed(bytes(rom), At(0x22C000, 0x22D800, 0x1000, 0x100), 5, 0)
-    assert out.kinds == {0x5E, 0x84, 0x66}
+    out = listed(bytes(rom), At(0x22C000, 0x22D800, 0x1000, 0x100), 5, 0, NONE, NONE)
+    assert out.kinds == {0x5E}
     # The section begins with the last floor; the others are for later.
     assert out.streams == {("nem", 0x210003), ("eni", 0x220003), ("eni", 0x230003)}
     assert ("nem", 0x200007) in out.later and ("eni", 0x230000) in out.later
@@ -552,6 +563,7 @@ def test_what_one_editions_runs_used_counts_in_the_others() -> None:
             {},
             read,
             {0: Lists(lists, set(), set(), [], [])},
+            sor3_code.Code(b"", {}, {}, {}, {}),
         )
 
     one, other = seen([here], {0x20}), seen([there, only], {0x20, 0x3E})
@@ -575,3 +587,65 @@ def test_a_player_who_only_shares_what_was_read_is_not_drawn() -> None:
     enemy = Animations([0x42], 1, [(110, 130)], [])
     assert not drawn(2, [shiva, enemy], [(110, 125)])
     assert drawn(2, [shiva, enemy], [(110, 125), (204, 205)])
+
+
+def test_the_code_names_kinds_and_addresses_by_who_can_run_it() -> None:
+    rom = bytearray(0x60000)
+    put(rom, 0x1000, 0x317C, 0x84, 0x0C)  # MOVE.W #$84,$C(A0)
+    put(rom, 0x1006, 0x357C, 0x9E, 0x0C)  # MOVE.W #$9E,$C(A2)
+    put(rom, 0x100C, 0x317C, 0x99, 0x0E)  # another field
+    put(rom, 0x1012, 0x41F9, 5, 0x1000)  # LEA $51000.L,A0
+    put(rom, 0x1018, 0xD0F9, 5, 0x1002)  # ADDA.W $51002.L,A0
+    put(rom, 0x101E, 0x43F9, 5, 0x2000)  # LEA $52000.L,A1
+    put(rom, 0x1024, 0x0C80, 5, 0x3000)  # CMPI.L #$53000,D0: a number
+    put(rom, 0x51002, 0xFFF0)
+    insns, pc = {}, 0x1000
+    while pc < 0x102A:
+        insn = decode(bytes(rom), pc)
+        assert insn is not None
+        insns[pc], pc = insn, pc + insn.length
+    code = sor3_code.Code(
+        bytes(rom),
+        insns,
+        {0x58: {0x1000}, 0x84: {0x1006}, 0x20: {0x1012, 0x1018}},
+        {"1.1": {0x101E}, "2.0": set()},
+        {m: {0x1024} for m in sor3_code.PLAY},
+    )
+    made = sor3_code.made(code, sor3_code.KIND)
+    assert made == sor3_code.Made(
+        {0x58: {0x84}, 0x84: {0x9E}, 0x20: set()}, {"1.1": set(), "2.0": set()}, set()
+    )
+    assert sor3_code.spread({0x58}, made.kinds) == {0x58, 0x84, 0x9E}
+    named = sor3_code.named(code)
+    assert named == {0x50FF0: {0x1012}, 0x51002: {0x1018}, 0x52000: {0x101E}}
+    there = {"1.1": set(), "2.0": {0x20}}
+    assert sor3_code.users(code, there, named[0x50FF0]) == ({"2.0"}, set())
+    assert sor3_code.users(code, there, named[0x52000]) == ({"1.1"}, set())
+    # What nothing known runs counts for every section.
+    more = replace(code, insns={**insns, 0x2000: insns[0x1000]})
+    assert more.common == {0x100C, 0x1024, 0x2000}
+
+
+def test_what_two_editions_do_not_share_at_a_place_is_printed() -> None:
+    one, other = hall(), hall()
+    assert unlike({"us": one, "eu": other}, "us", "eu") == {}
+    other["places"]["2.2"] |= {"data": ["050060+33"], "kinds": ["36", "40"]}
+    assert unlike({"us": one, "eu": other}, "us", "eu") == {
+        "2.2": ["050080+1", "kinds 40"]
+    }
+
+
+def test_what_no_pack_has_is_put_in_sorts() -> None:
+    left = [
+        (0x50010, 0x50020),
+        (0x50030, 0x50032),
+        (0x50050, 0x50060),
+        (0x50070, 0x50080),
+    ]
+    out = sorts(left, {"texts": [(0x50000, 0x50018)]}, [(0x50040, 0x50070)], 0x50090)
+    assert out == {
+        "texts": [1, 8],
+        "under 4 B": [1, 2],
+        "between kinds' art or frames": [1, 16],
+        "others": ["050018+8", "050070+16"],
+    }
