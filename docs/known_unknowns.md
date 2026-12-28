@@ -532,3 +532,7 @@ The play at the song's loop comes at 144 s, so without a lost life it is exclude
 - **Open:** the lid opened in play. By Mednafen's source the disc then gives no data until the block has authenticated it again, which no read of ours asks for: the music stays off, and the next pack read ends in the disc error (Inference, not run).
   The same holds on the shelf, where the menu song keeps the drive in use (`M1.3-polish`): the next START GAME would fail.
   Check 16 of the console kit opens the lid during a load; what the pause line shows after the lid was opened in a level would settle the music's side.
+
+## SDK comparison follow-up
+
+[EXP-0104](../research/experiments/EXP-0104/README.md) leaves final linked size, VDP handoff, console timings and real span dispatch open. Keep the existing budget until measured.

@@ -1,5 +1,9 @@
 # Research Log
 
+## 2026-12-28 — B3 compiler and SDK screen
+
+[EXP-0104](research/experiments/EXP-0104/README.md) tested 23 units and 15 SH-2 probes. Keep Yaul -O2. GCC 14 produced identical probe images with either header set. No memory credit or SoR3 changes.
+
 ## 2026-12-28 — SoR3 stock Saturn plan (planning only)
 
 [Execution checklist](docs/superpowers/plans/2026-12-28-sor3-stock-saturn.md) reconciles the independent US host study with the newer three-edition work on `m41-budget`. Start with design D and its single image. Check the stage 3 callers, two-phase 2.2 load and 4.6 to 4.7 transition separately. The US study used different player slots and table placement. Its margins cannot validate D. No implementation resumed or milestone closed.

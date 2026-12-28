@@ -2287,3 +2287,9 @@ has a pattern that repeats every 128.01 ms. That it came about in this way is an
 The clip begins about 23 s after the song's play by the timer; a CD block that did not start the drive again after its first full buffer would end the music at about 22 s, the best lead (Inference, unproven).
 **Verified (Host and Emulator):** the play is tried again now where it was, for as long as the song should sound, and an empty FIFO is silent. In Mednafen a full CD buffer pauses the drive about 3 s after a song's start, and from then on the block pauses and
 restarts it by itself about twice a second; a block that says "paused" with an empty buffer was never seen without a fault. A new play over one that still runs lets a late sector of the old one in, although the filter has a range, because the range holds it too: every play, a pack's and a whole read's too, pauses the drive first, and fails if the block refuses the pause (Host, register model; up to `e8143efc` packs and whole reads did not pause, and at `5218f518` a refused pause was not looked at). **Not covered:** a console, the lid; [open](known_unknowns.md): whether a console's block takes that pause, which every read now needs. Record: [EXP-0103](../research/experiments/EXP-0103/README.md).
+
+## D-168 — Janus v0.1.0 needs VDP integration work
+
+Confirmed (Host). [EXP-0104](../research/experiments/EXP-0104/README.md)
+compiled 23 units on Yaul and 18 with Janus and a forwarding header.
+Both GCC 14 header configurations produced the same -O2 pack probe image.

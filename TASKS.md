@@ -3,6 +3,8 @@
 ## Current State — Native Collection Execution Plan (2026-12-12)
 
 **Start here:** Read [docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md) before writing code.
+**SDK comparison, 2026-12-28.** [B3 first pass](research/experiments/EXP-0104/README.md) keeps Yaul -O2. Janus failed five units. Keep Chevoz for isolated probes. Linked scenes and console timings remain open. SoR3 stays paused.
+
 
 **2026-12-28 planning handoff.** [Stock Saturn execution checklist](docs/superpowers/plans/2026-12-28-sor3-stock-saturn.md) covers the SDK comparison, budget round 28, packs, native link and console validation. Start with B1 on the budget branch when work resumes.
 
