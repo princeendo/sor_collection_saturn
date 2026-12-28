@@ -283,6 +283,7 @@ PROGRAM: list[AsmItem] = [
     A.b("ls", "ring_ok"),
     A.move("w", A.d(D0), A.d(D2)),
     A.label("ring_ok"),
+    A.move("w", A.d(D2), A.d(D7)),  # what silence may write (starved)
     A.cmpi("w", 2, mb(MB_PLAYING)),
     A.bw("eq", "silence"),
     A.move("l", mb(MB_SEG_LEFT), A.d(D0)),
@@ -349,7 +350,7 @@ PROGRAM: list[AsmItem] = [
     A.label("one_shot_end"),
     A.move("w", A.imm("w", 2), mb(MB_PLAYING)),
     A.bw("ra", "main"),
-    # --- Silence after a one-shot: zeros at the same pace.
+    # --- Silence after a one-shot, or while starved: zeros at the same pace.
     A.label("silence"),
     A.move("w", A.d(D2), A.d(D7)),
     A.subq("w", 1, A.d(D7)),
@@ -360,18 +361,20 @@ PROGRAM: list[AsmItem] = [
     A.add_to("w", D2, mb(MB_WRITTEN)),
     A.bw("sr", "ring_wrap"),
     A.bw("ra", "main"),
-    # --- The FIFO is empty.
+    # --- The FIFO is empty: silence behind what was decoded, or the slots
+    # play the ring round and round. The decoder's state stays.
     A.label("starved"),
-    A.tst("w", mb(MB_STARVED)),
-    A.bw("ne", "main"),
     *_play_pos(D0),
     A.move("w", mb(MB_WRITTEN), A.d(D1)),
     A.sub("w", A.d(D0), D1),
     A.cmpi("w", STARVE_LEAD, A.d(D1)),
     A.bw("ge", "main"),
+    A.move("w", A.d(D7), A.d(D2)),
+    A.tst("w", mb(MB_STARVED)),
+    A.bw("ne", "silence"),
     A.move("w", A.imm("w", 1), mb(MB_STARVED)),
     A.addq("w", 1, mb(MB_STARVES)),
-    A.bw("ra", "main"),
+    A.bw("ra", "silence"),
     # --- The slots passed the write position: restart it ahead of them.
     A.label("late"),
     A.addq("w", 1, mb(MB_LATE)),

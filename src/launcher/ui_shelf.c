@@ -43,7 +43,7 @@ read_pak(const sat_pak_loc_t *loc)
         also();
         uint32_t done = 0u;
         for (int got = 0; playing && got >= 0 && done < sectors; done += got > 0) {
-            got = sat_cd_take((uint8_t *)PAK_ADDR + 2048u * done);
+            got = sat_cd_take((uint8_t *)PAK_ADDR + 2048u * done, SAT_CD_SILENCE, SAT_CD_SILENCE);
         }
         if (done == sectors) {
             return true;

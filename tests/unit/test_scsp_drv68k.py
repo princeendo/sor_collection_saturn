@@ -266,6 +266,31 @@ def test_stop_silences_both_channels_together(runner: Path, tmp_path: Path) -> N
     assert 0 <= int(stats["behind"]) <= 256 + 8
 
 
+def test_starved_is_silent_and_goes_on_where_it_was(
+    runner: Path, tmp_path: Path
+) -> None:
+    """No bytes for a while (the disc): what was decoded plays out, then
+    silence and not the ring round and round, then the very next sample."""
+    gap_at, gap = 6_000, 30_000  # the FIFO still holds some 13,000 then
+    stats, got_l, got_r, want_l, want_r = _play(
+        runner, tmp_path, [0, 0, 0, gap_at, gap]
+    )
+    assert int(stats["starves"]) == 1 and int(stats["late"]) == 0
+    assert int(stats["stray_writes"]) == 0 and int(stats["guard_misses"]) == 0
+    start = next(i for i, v in enumerate(got_l) if v != 0) - next(
+        i for i, v in enumerate(want_l) if v != 0
+    )
+    cut = next(i for i in range(start + 100, len(got_l)) if not any(got_l[i : i + 200]))
+    back = next(i for i in range(cut, len(got_l)) if got_l[i] or got_r[i])
+    assert not any(got_r[cut + 1 : back]) and 10_000 < back - cut < gap
+    # The data came between two feeds of 735 samples; the lead of silence is 1,152.
+    assert back < gap_at + gap + 735 + 1_152 + 256
+    for got, want in ((got_l, want_l), (got_r, want_r)):
+        assert got[start:cut] == want[: cut - start]
+        tail = got[back : back + 20_000]
+        assert tail == want[cut - start : cut - start + len(tail)]
+
+
 def test_decode_cost_on_the_host_core(runner: Path, tmp_path: Path) -> None:
     rnd = random.Random(3)
     ram = bytearray(ram_image(b"", None, drv.TICK_STEP_44K))

@@ -9,7 +9,7 @@
  * again), at most FEED bytes a frame.
  *
  *   scsp_drv68k_run play RAM.bin BODY.bin LOOP_END REJOIN SAMPLES FEED OUT.pcm STEP
- *                        [PAUSE_AT RESUME_CYCLES STOP_AT]
+ *                        [PAUSE_AT RESUME_CYCLES STOP_AT [GAP_AT GAP]]
  *   scsp_drv68k_run bench RAM.bin SAMPLES
  *
  * RAM.bin is the 512 KiB Sound RAM image (program, table, loop head and
@@ -22,7 +22,8 @@
  * once PAUSE_AT samples are out, resume RESUME_CYCLES 68000 cycles later,
  * the stop command once STOP_AT samples are out (0: never). While the slots
  * are keyed off nothing is written out (the output is what is heard, gaps
- * removed); a key-on starts the slots again from the rings' start.
+ * removed); a key-on starts the slots again from the rings' start. With
+ * GAP: nothing is fed from GAP_AT samples out until GAP more are (the disc).
  */
 #include <assert.h>
 #include <stdio.h>
@@ -223,7 +224,7 @@ static int run_bench(uint32_t samples)
 
 static int run_play(const char *body_path, uint32_t loop_end, uint32_t rejoin, uint32_t samples,
     uint32_t feed, const char *out_path, uint32_t step, uint32_t pause_at, uint64_t resume_cycles,
-    uint32_t stop_at)
+    uint32_t stop_at, uint32_t gap_at, uint32_t gap)
 {
     FILE *f = fopen(body_path, "rb");
     if (f == NULL) {
@@ -269,6 +270,7 @@ static int run_play(const char *body_path, uint32_t loop_end, uint32_t rejoin, u
             const uint16_t r = be16(MB_FIFO_R);
             uint32_t room = 65535u - (uint16_t)(w - r);
             if (room > feed) room = feed;
+            if (emitted >= gap_at && emitted - gap_at < gap) room = 0u;
             while (room-- > 0u) {
                 g_ram[FIFO + w] = body[src];
                 w = (uint16_t)(w + 1u);
@@ -320,13 +322,14 @@ int main(int argc, char **argv)
         wait_status();
         return run_bench((uint32_t)strtoul(argv[3], NULL, 0));
     }
-    if ((argc == 10 || argc == 13) && strcmp(argv[1], "play") == 0) {
+    if ((argc == 10 || argc == 13 || argc == 15) && strcmp(argv[1], "play") == 0) {
         boot(argv[2]);
         wait_status();
         return run_play(argv[3], (uint32_t)strtoul(argv[4], NULL, 0), (uint32_t)strtoul(argv[5], NULL, 0),
             (uint32_t)strtoul(argv[6], NULL, 0), (uint32_t)strtoul(argv[7], NULL, 0), argv[8],
-            (uint32_t)strtoul(argv[9], NULL, 0), argc == 13 ? (uint32_t)strtoul(argv[10], NULL, 0) : 0u,
-            argc == 13 ? strtoull(argv[11], NULL, 0) : 0u, argc == 13 ? (uint32_t)strtoul(argv[12], NULL, 0) : 0u);
+            (uint32_t)strtoul(argv[9], NULL, 0), argc >= 13 ? (uint32_t)strtoul(argv[10], NULL, 0) : 0u,
+            argc >= 13 ? strtoull(argv[11], NULL, 0) : 0u, argc >= 13 ? (uint32_t)strtoul(argv[12], NULL, 0) : 0u,
+            argc == 15 ? (uint32_t)strtoul(argv[13], NULL, 0) : 0u, argc == 15 ? (uint32_t)strtoul(argv[14], NULL, 0) : 0u);
     }
     fprintf(stderr, "usage: see the header comment\n");
     return 2;

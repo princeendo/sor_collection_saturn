@@ -1,15 +1,13 @@
 /*
  * The collection's pause menu over SoR2's own pause (M2.3-user step 4):
  * Resume, each port's pad profile (QoL/Classic), in SoR1 the audio mode, and
- * Return to the shelf.
+ * Return to the shelf; under them, once the disc or the music had a fault, a line that says which.
  * SoR2 pauses itself ($FFFC3F set by a player's Start, $00B4CC) and
  * unpauses on a Start press ($007802); the menu holds the pads at zero
  * while it is up and resumes by feeding that Start. The game's code is
  * unchanged.
  */
-#ifdef SOR1_SLICE
 #include "sat_audio.h"
-#endif
 #include "sat_pad.h"
 #include "sor2_game.h"
 #include "sor2_sat.h"
@@ -101,5 +99,6 @@ unsigned sor2_pause_lines(const sor2_pause_t *p, const uint8_t profile[2], const
     lines[AUDIO] = sat_audio_mode() == SAT_AUDIO_STREAMED ? "AUDIO  STREAMED" : "AUDIO  SYNTH";
 #endif
     lines[ROWS - 1u] = "RETURN TO SHELF";
-    return ROWS;
+    lines[ROWS] = sat_audio_fault_line(); /* never the chosen row */
+    return lines[ROWS] != NULL ? ROWS + 1u : ROWS;
 }

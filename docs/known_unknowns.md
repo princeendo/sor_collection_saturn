@@ -492,3 +492,41 @@ On floor 0 stands door 9, at 904, behind such a stop too.
 
 - **Not shown:** whether anything opens the way, or whether the right half is left over and cannot be entered.
 - **To settle:** find what limits the scroll of 5.0 on each floor (`$FF8880`), and whether any state of the game lifts it. Until then `M4.1e-packs` should keep 5.3's data and `M4.2` its code.
+
+## Whether a console's CD block takes the pause that every read now begins with (M3.3-stream, 2026-12-28)
+
+**Open.** Since `M3.3-stream` every play begins with a pause of the drive (`0x11FF`, `0xFFFF`), and a play whose pause is refused fails ([EXP-0103](../research/experiments/EXP-0103/README.md), D-167). All reads go through it: directories,
+files, packs, music. The kits that read on Colin's console sent that command only in a try without the filter's range, and no run is known to have needed one. A block that refuses only the pause would read nothing, and no game would
+start: in the Host model a whole read then fails after four tries in 2.1 s, `CD read failed: 0 FF00 0041`. There is no sign of such a block; Mednafen's takes the pause.
+
+- **To settle:** the next console kit. If the games start, the block takes it. If not, a photo of the error screen tells. The first number after `cd first` is the step of the program's first CD fault.
+
+At a program's start `sat_hw_init` resets the block's filters until it takes that, then `sat_pak_init` resets them once more (`sat_cd_reset`, step 9 if refused) and reads the disc's root directory, whose play begins with the pause (step 0 if refused).
+So (the code; the numbers from the Host model, where the flags after `FF00` may differ from a console's):
+
+| The block | On the screen |
+|---|---|
+| refuses only the pause | `cd first 0 FF00 0041 at 166`, `cd last 0n ...`, `faults 4` |
+| refuses everything from between the two resets on | `cd first 9 FF00 0001 at 0`, `cd last 0n ...`, `faults 12` |
+| refuses everything from after the second reset on | `cd first 0 ...` as well, but `faults 10` |
+| refuses everything from the program's start on | no error screen: the program never leaves `sat_hw_init` |
+
+The launcher is the first program to read, so its screen is the one to expect. The words around these lines, when the directory cannot be read:
+
+- **launcher** (dark red, text): `SoR Collection - M0 stub shelf`, `DISC PROBLEM: CD directory unreadable`, the three `cd first`, `cd last`, `faults` lines, then the three games with `(absent)`;
+- ***SoR1*** (red): `SOR1 CANNOT START`, `/SOR1`, `is not readable.`, then the three lines;
+- ***SoR2*** (red): `SOR2 SLICE STOPPED`, `boot failed, step $000001 (0)`, then the three lines. That step is the game's own, not the CD's.
+
+A later failure to load a program shows its first fault as `CD read failed: 0 ...`: on the drawn shelf in one line, and under `Cannot load LAUNCHER.BIN` (dark blue) with the three lines below it. These two name the program's first fault since its start, and the count then has no fixed value.
+
+## What stopped *SoR2*'s music on the console (Colin's clip, 2026-12-27)
+
+With the 4 MiB cartridge the music went off in the first level. What is known fits a drive that fell silent, a play that was refused or ended, and a 68000 that stopped ([EXP-0103](../research/experiments/EXP-0103/README.md)).
+One candidate no emulator run can show: the CD block pauses the drive about twice a second when its buffer is full and must start it again by itself. Whether a console's block, or a Satiator, always does is not measured.
+It is the best lead: the clip is in the level's first part, about 23 s after the song's play by the timer, and a block that did not go on after its first full buffer would end the music at about 22 s (Inference; the cause stays unproven, and a life lost before would put the clip later).
+The play at the song's loop comes at 144 s, so without a lost life it is excluded.
+
+- **To settle:** a kit with `M3.3-stream`. If the music goes off or drops out again, the pause menu's last line tells which: `R` with a step number is the CD, `SOUND CPU STOPPED` the 68000. A photo of it is enough.
+- **Open:** a 68000 that stops is shown and not mended. To mend it the sound start would have to run again in play. Do that only if the line is ever seen.
+- **Open:** the lid opened in play. By Mednafen's source the disc then gives no data until the block has authenticated it again, which no read of ours asks for: the music stays off, and the next pack read ends in the disc error (Inference, not run).
+  Check 16 of the console kit opens the lid during a load; what the pause line shows after the lid was opened in a level would settle the music's side.

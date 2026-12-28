@@ -892,7 +892,7 @@ int main(void) {
     memset(&pad, 0, sizeof(pad));
     uint8_t profile[2] = { h->pad_profile[0], h->pad_profile[1] }; /* the launcher's, per port (§6.2); the pause menu toggles them */
     static sor2_pause_t s_pause;
-    static const char *s_menu[4];
+    static const char *s_menu[SOR2_PAUSE_ROWS];
     const sor2_sat_io_stats_t *const io = sor2_sat_io_stats();
     const sor2_sat_sound_stats_t *const snd = sor2_sat_sound_stats();
     sor2_rnd_commit(); /* start at a VBlank-in */
