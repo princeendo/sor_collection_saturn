@@ -65,6 +65,18 @@ from separate output paths under `local/` or `build/`.
   for the GitHub Pages showcase is tracked intentionally (keep raw high-res
   scans under `local/art/` untracked). Track non-sensitive metadata, clean-room
   assets, documented verification records, and synthetic fixtures.
+- Colin's agents on another machine can pull the untracked `local/` folder from
+  his homelab (Colin, 2026-12-27; about 700 MB): `shared-local/` in the archive
+  `/mnt/HD/Seagate22TB/filebrowser-inbox/Archives/StreetsOfRageCollection-Saturn/`.
+  Learn how to connect from the private repository
+  `princeendo/remote_server_maintenance` (`AGENTS.md`). If you cannot read that
+  repository, or cannot reach the homelab as it describes, skip this: do not
+  guess at access, and go on with work that needs no local assets. From this
+  repository's root, with the SSH user, key and host that it names:
+  `rsync -a --ignore-existing --rsync-path="sudo -n rsync" -e "ssh <options>" <user>@<host>:<archive>/shared-local/local/ local/`.
+  Check the files against `shared-local/SHA256SUMS`. The copy on Colin's Mac is
+  the source: after `local/` changes there, copy it again and renew the sums.
+  Never publish these files or commit them.
 - Keep the working folder small. When a milestone's figures are recorded, delete
   temporary build folders (`build/<program>.XXXXXX`), emulator captures (`.mov`,
   `.wav`) and traces. Keep only small evidence: final-screen images, logs,
