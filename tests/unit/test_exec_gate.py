@@ -643,6 +643,7 @@ def test_the_menu_flow_fails_on_each_broken_rule() -> None:
         (((1, 7), (15, 35), (45, 50)), False),  # and stops again
         (((1, 7), (15, 35), (37, 60)), False),  # no real silence: nothing was tried
         (((1, 7), (15, 35), (45, 46), (50, 60)), False),
+        (((1, 7), (15, 18), (45, 60)), False),  # hardly any song before the fault
     ],
 )
 def test_the_dead_disc_flow_wants_silence_and_the_song_back(

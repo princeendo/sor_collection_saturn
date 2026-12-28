@@ -685,7 +685,7 @@ static void load_packs(void) {
 }
 #else
 static void load_packs(void) {
-    sat_loading_take(0u); /* the bar stands: this build's packs are not the game's */
+    sat_loading_take(0u); /* no total, as this build's packs are not the game's: the first read fills the bar */
     const uint32_t core = (uint32_t)g_core_pak & 0x07FFFFFFu;
     const uint32_t core_size = load("SOR2/CORE_US.PAK", core, sizeof(g_core_pak), 1u);
     const uint32_t p1 = load(k_players[SOR2_P1 & 3], P1_ADDR, PLAYER_SIZE, 2u);
