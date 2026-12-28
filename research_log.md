@@ -1,5 +1,11 @@
 # Research Log
 
+## 2026-12-28 — Kit `SOR1-M33E`: the music fix, the menu song and the loading screen on one disc (Host, Emulator)
+
+- Built from `d9383d96` and staged in `build/hardware-m33e-sor1/` ([sign-off](research/m3.3-hardware-signoff.md)); it boots to the shelf on both cart settings, and a copy is on the homelab. Its first checks: do the games start (every read now begins with a pause of the drive), *SoR2*'s Stage 1 music, the menu song, the loading screen.
+- Whole games on that code end on the cartridge's picture. *SoR2* drops 10 sprite lists when started from the shelf (8 and 9 before the menu work), with 48 and 47 late frames; *SoR1* is unchanged ([figures](research/m1.3-polish.md)).
+- Next: Colin's run. All other work waits for him.
+
 ## 2026-12-27 — M1.3-polish: a song on the shelf and a loading screen (Host, Emulator)
 
 - [Record](research/m1.3-polish.md). *SoR2*'s Player Select plays on the shelf and the launch card, fades before a game or the Sound Room and comes back after. `Y` turns it off; the save keeps it in a byte that was reserved.

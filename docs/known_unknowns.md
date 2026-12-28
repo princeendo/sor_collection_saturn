@@ -356,6 +356,7 @@ about 1 dB louder (median). The rest is left: more would clip `S2_0E`.
 | Display Original | 287 and 270 | 299 and 276 |
 
 The day before the kit's changes it was 4, 16 and 163 dropped lists. D-155's clearing polygon, which starts higher, and the new disc reads take the time: with Display Original mostly the polygon, in Streamed both alike (D-137).
+With the menu work (2026-12-28, kit `SOR1-M33E`) *SoR2* Streamed drops 10 lists when started from the shelf, on both carts ([figures](../research/m1.3-polish.md)); the likely cause is code placement (Inference).
 - **To try once the kit has shown on the console that row 176 leaves no line:** a clearing from row 184, still 7 rows above the line at 191. In the
   emulator the kit's code then drops 7 lists in Streamed (8) and 234 with Display Original (276).
 
