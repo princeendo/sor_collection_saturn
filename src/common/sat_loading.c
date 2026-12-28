@@ -69,7 +69,8 @@ sat_loading_take(uint32_t bytes)
     }
     sat_bar_begin(&s_bar, SAT_LOADING_GAME_FROM, 8u * SAT_LOADING_BAR_CELLS, bytes);
     up();
-    sat_diag()->loading_kept++;
+    /* RAMCTL is the one register that Yaul's start has written over the picture (D-166). */
+    sat_diag()->loading_kept += vdp2_regs_get()->ramctl == s_boot_regs.ramctl;
 }
 
 void

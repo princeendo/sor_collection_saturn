@@ -27,7 +27,8 @@ int main(void) {
     sat_bar_read(&b, 900u << 10); /* more than was announced: not past the end */
     for (unsigned i = 0; i < 400u; i++) last = sat_bar_step(&b);
     assert(last == 128u);
-    sat_bar_begin(&b, 0u, 32u, 0u); /* no size known: no division by it */
+    sat_bar_begin(&b, 0u, 32u, 0u); /* no size known: no division by it, which gives 0 on some hosts */
+    assert(b.kib == 32u << 16);
     sat_bar_read(&b, 0u);
     assert(sat_bar_step(&b) == 0u);
     puts("sat_loading_bar OK");

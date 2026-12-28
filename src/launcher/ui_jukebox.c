@@ -200,6 +200,7 @@ ui_jukebox_open(const uint8_t *manifest, uint32_t size)
 {
     static sat_spak_t catalog;
     sat_diag_t *const d = sat_diag();
+    d->menu_busy += sat_audio_bgm_state() != SAT_BGM_OFF; /* the reads below need the drive */
     if (!s_listed) {
         const uint32_t n = load("GALLERY/SNDROOM.PAK", s_catalog, sizeof(s_catalog));
         room_init(&s_room, manifest, size, sat_spak_open(&catalog, s_catalog, n) == SAT_SPAK_OK ? &catalog : NULL);

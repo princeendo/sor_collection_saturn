@@ -175,7 +175,7 @@ typedef struct {
     uint32_t menu_cd_errors;
     uint32_t menu_starves;
     uint32_t loading_shown;       /* by the launcher, before a switch */
-    uint32_t loading_kept;        /* by a game, after it */
+    uint32_t loading_kept;        /* by a game, after it, with RAMCTL as the picture has it */
     /* sat_diag fields end */
 } sat_diag_t;
 

@@ -220,6 +220,17 @@ song_frame(void)
     }
 }
 
+/* What went wrong under the song that ends now: the next start clears the counts. */
+static void
+song_count(void)
+{
+    sat_diag_t *const d = sat_diag();
+    sat_audio_status_t st;
+    sat_audio_status(&st);
+    d->menu_cd_errors += st.cd_errors;
+    d->menu_starves += st.starves;
+}
+
 /* Quiet, and the drive free. The picture stays as it is. */
 static void
 song_end(void)
@@ -231,14 +242,10 @@ song_end(void)
             sat_audio_update();
             sat_video_wait_vblank();
         }
-        sat_audio_status_t st;
-        sat_audio_status(&st);
-        d->menu_cd_errors += st.cd_errors;
-        d->menu_starves += st.starves;
+        song_count();
         d->menu_ends++;
     }
     sat_audio_bgm_stop();
-    d->menu_busy += sat_audio_bgm_state() != SAT_BGM_OFF;
 }
 
 /* Y was pressed: kept at once, since there may be no launch to keep it. */
@@ -249,6 +256,7 @@ song_toggled(void)
     int32_t verify;
     d->menu_toggles++;
     if (s_save.menu_music_off != 0u) {
+        song_count();
         sat_audio_bgm_fade(FADE_FRAMES);
         if (sat_audio_bgm_state() == SAT_BGM_STARTING) {
             sat_audio_bgm_stop();
@@ -271,6 +279,7 @@ launch(uint8_t edition, bool text_shelf)
     sat_diag_t *const d = sat_diag();
     boot_handoff_t *const h = sat_exec_handoff();
     const unsigned game = shelf_game_of(edition);
+    d->menu_busy += sat_audio_bgm_state() != SAT_BGM_OFF; /* the program's read needs the drive */
     s_save.sessions++;
     s_save.last_shelf_cursor = (uint8_t)game;
     s_save.last_edition[game] = edition;

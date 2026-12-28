@@ -700,9 +700,9 @@ setup_video(const uint8_t *font, const uint8_t *icons)
 #undef BANK
 #undef NA
 #undef RW
-    vdp2_vram_control_set(&ctl);
+    vdp2_vram_control_set(&ctl); /* which clears a bit of the colour RAM's mode */
+    vdp2_cram_mode_set(1); /* Yaul's own: a game's start sets it again under the loading screen (sat_loading_take checks) */
     vdp2_vram_cycp_set(&cycp);
-    vdp2_cram_mode_set(0);
     for (unsigned p = 0; p < PALS; p++) {
         for (unsigned i = 0; i < 4u; i++) {
             MEMORY_WRITE(16, VDP2_CRAM_MODE_0_OFFSET(0, p, i + 1u), k_colours[p][i]);
@@ -891,6 +891,7 @@ ui_loading_show(uint8_t edition, uint32_t bytes)
         s_text[SAT_LOADING_ROW][SAT_LOADING_BAR_COL + c] = (uint32_t)PAL_BAR << 16 | CELL_NO(SAT_LOADING_BAR_CHARS);
     }
     ui_text_show();
+    sat_video_wait_vblank(); /* the cover's copy ends anywhere in a frame, and a late plot would leave the boxes a frame longer */
     ui_list_begin(); /* no boxes */
     memset(&s_cmds[s_ncmds], 0, sizeof(s_cmds[0]));
     vdp1_cmdt_end_set(&s_cmds[s_ncmds++]);
