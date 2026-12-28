@@ -44,7 +44,7 @@ What speaks for or against each, for the first level with the cartridge in:
 - **The start of the song: unlikely.** Then no music would have sounded at all in the level.
 - **The 68000 stopped: open.** Nothing in the clip tells it from an empty FIFO.
 
-The new pause line tells these apart if it happens again (below).
+If it happens again, the new pause line (below) tells the CD from the 68000, and a refused command from a drive that brings nothing; not which play it was.
 
 ## Every play that the CD gets (Emulator, `-DSAT_CD_LOG=200`)
 
@@ -102,6 +102,7 @@ Without a cartridge the same, but the packs are read when they are needed: the p
 
   On an emulated block that answers (Emulator, `5218f518`; the final code sends the same commands; SH-2 timer around every play of `hard.txt`: 34 without a fault and without a cartridge, 50 with 4 MiB and the drive paused after 1,000 sectors and in the next four plays) a play takes 26 to 43 ticks of 4.8 us, 0.21 ms at most, of a frame's 3,507 ticks; the pause that is new in it 6 to 12 of them.
   The last two of the table were never seen; the 500 ms wait is older than this change (a command that was sent must not be given up, or a sector is lost).
+  This is the music's own play. The play of a pack read over frames still asks half a second for each command, as before this change, so a block that refuses can hold the game that long.
 - **A song's start** that is tried again can last. A pause that comes meanwhile holds the song back until the game goes on; a fade runs and ends the start; both hold over a pack read. An asynchronous pack gets the CD between the tries and
   while the game is paused.
 - **Packs and pauses:** a pack read under the music ends a try that is due; the play after it is that try. Stopping or changing the song ends it.
@@ -123,7 +124,7 @@ refused after a pack, a pack while a try is due, a long pack, a pause, four faul
 Also seeks of 88 to 290 frames with three packs one after another (no play given up; up to 115 frames no gap and no line), a drive that needs 7 s or says "paused" for a second, a paused drive that brings nothing four times more, a pack's play refused while the song's still runs, a pause,
 a fade and packs while a start is tried again.
 `test_sat_cd.c`: the short play's cost, the reset, both ways about the range, the silences, a sector refused once, an answer missing after "paused", and an old play that still runs: its next sector at 140 moments, before a try with and without the range, after a stop, with nothing between (a pack asked for again), and in a whole read's second try; none enters the new play.
-A block that refuses commands for 99 lengths of time from the start of a play over a live one: the play fails or finds the drive paused. A reset refused before a try without the range: no old range is left.
+A block that refuses commands for 99 lengths of time from the start of a play over a live one: the play fails or finds the drive paused. A reset refused before a try without the range: no old range is left; refused again in the play, there is no play.
 Each of these fails when its part of the repair is taken out. `test_scsp_drv68k.py`: an empty FIFO is silent and the song goes on where it was; this fails with the old program.
 
 ## Emulator (Mednafen 1.32.1, muted, sound recorded)
@@ -226,5 +227,9 @@ BUILD=$(PAD_SCRIPT=saturn/disc/gates/m02_switch.pad sh saturn/disc/build_collect
 
 ## Not checked
 
+**Whether a console's block takes the pause.** Every read of the disc (directories, files, packs, music) now begins with that command, and no console run has shown it to work. A block that refuses only the pause would read nothing, and no
+game would start (Host: a whole read fails after four tries in 2.1 s, step 0; at `50fcce1a` and `5218f518` it was good). There is no sign of such a block. The next console kit answers it: the games start, or an error screen shows step 0
+([open](../../../docs/known_unknowns.md)).
+In the register model a pause that is taken stops the old play at once. Whether a real drive can still bring a sector after it, and how much longer a pause before each play makes a real seek or a load, is not known.
 A console: neither the fault nor the repair, real times for a seek, for the block's answers and for its own restart after a full buffer. PAL.
 *SoR2*'s last picture and work RAM of the whole games were not laid against the cartridge's this time; no game code changed. The planted silence is a pause command, the refusal an answer made up in `sat_cd.c`: a real drive may fail in other ways.

@@ -912,7 +912,7 @@ sat_audio_bgm_state(void)
 void
 sat_audio_bgm_stop(void)
 {
-    s_pak.started = false; /* the selector reset below ends its play; it starts again */
+    s_pak.started = false; /* it starts again, and that play ends this one */
     s_start.failed = false;
     s_bgm.faults = 0u;
     if (s_start.phase != START_NONE) {

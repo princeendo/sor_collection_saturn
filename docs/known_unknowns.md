@@ -493,6 +493,15 @@ On floor 0 stands door 9, at 904, behind such a stop too.
 - **Not shown:** whether anything opens the way, or whether the right half is left over and cannot be entered.
 - **To settle:** find what limits the scroll of 5.0 on each floor (`$FF8880`), and whether any state of the game lifts it. Until then `M4.1e-packs` should keep 5.3's data and `M4.2` its code.
 
+## Whether a console's CD block takes the pause that every read now begins with (M3.3-stream, 2026-12-28)
+
+**Open.** Since `M3.3-stream` every play begins with a pause of the drive (`0x11FF`, `0xFFFF`), and a play whose pause is refused fails ([EXP-0103](../research/experiments/EXP-0103/README.md), D-167). All reads go through it: directories,
+files, packs, music. The kits that read on Colin's console sent that command only in a try without the filter's range, and no run is known to have needed one. A block that refuses only the pause would read nothing, and no game would
+start: in the Host model a whole read then fails after four tries in 2.1 s, `CD read failed: 0 FF00 0041`. There is no sign of such a block; Mednafen's takes the pause.
+
+- **To settle:** the next console kit. If the games start, the block takes it. If an error screen shows step 0, it was refused. The pause is the first command of a read, so a block that refuses everything shows step 0 too;
+  a kit that ignores the pause's refusal would tell the two apart.
+
 ## What stopped *SoR2*'s music on the console (Colin's clip, 2026-12-27)
 
 With the 4 MiB cartridge the music went off in the first level. What is known fits a drive that fell silent, a play that was refused or ended, and a 68000 that stopped ([EXP-0103](../research/experiments/EXP-0103/README.md)).

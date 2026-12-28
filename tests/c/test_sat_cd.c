@@ -21,7 +21,7 @@ static struct {
     uint16_t hirq, cr[4], answer[4], words;
     uint32_t now, busy_until, seek_until, from, to, at, range_from, range_to, taken_fad;
     bool range_on, connected, transfer;
-    unsigned waits, plays, refuse_gets, silent_plays, dead, ranged, no_ranges, no_connect_flag, paused, good_gets, stuck, no_length, late_gets, no_counts, still, no_data;
+    unsigned waits, plays, refuse_gets, silent_plays, dead, ranged, no_ranges, no_connect_flag, paused, good_gets, stuck, no_length, late_gets, no_counts, still, no_data, no_resets;
     uint32_t time, pace, answer_at; /* FRT ticks; between sectors; of a late answer */
     uint32_t head, head_at, foreign; /* the play before still runs: its next sector, when that comes; one that came in */
     uint32_t runs; /* a play runs on after the buffer was emptied, its next sector so many ticks later, less one */
@@ -47,7 +47,7 @@ static void run(void) {
     b.answer[0] = b.still != 0u ? 0x0100u : 0x0300u; /* paused; playing */
     if (code == 0x63 && b.late_gets != 0u) b.late_gets--, b.answer_at = b.time + SECOND / 100u;
     else b.hirq |= 1u;
-    if (b.dead || (b.no_counts != 0u && code == 0x51) || (b.no_ranges != 0u && code == 0x40)) { b.answer[0] = 0xFF00u; return; }
+    if (b.dead || (b.no_counts != 0u && code == 0x51) || (b.no_ranges != 0u && code == 0x40) || (b.no_resets != 0u && b.cr[0] == 0x48FCu)) { b.answer[0] = 0xFF00u; return; }
     if (b.now < b.busy_until) { b.answer[0] |= 0x8000u; b.waits++; return; }
     const uint32_t fad = (uint32_t)(c[0] & 0x7Fu) << 16 | c[1], count = (uint32_t)(c[2] & 0x7Fu) << 16 | c[3];
     bool selector = true;
@@ -361,6 +361,9 @@ int main(void) {
     b.dead = 1u;
     sat_cd_again(true);
     b.dead = 0u;
+    b.no_resets = 1u; /* and refused again in the play: no play */
+    assert(!sat_cd_play_brief(968u, 632u) && f->last.step == SAT_CD_RESET && b.range_on);
+    b.no_resets = 0u;
     assert(sat_cd_play_brief(968u, 632u) && !b.range_on);
 
     /* The old play still runs, some sectors ahead: whenever its next sector comes, none of them enters the new

@@ -23,7 +23,7 @@ int sat_cd_take(void *dst, uint32_t silent, uint32_t still);
 /* Before a play is tried again, as briefly: every filter and partition as after power on, and
  * `other_way`: from here on plays with the range if they went without, or without. */
 void sat_cd_again(bool other_way);
-/* Drop what is in the buffer. */
+/* Drop what is in the buffer; the drive runs on until the next play pauses it. */
 void sat_cd_stop(void);
 /* End what another program left; every filter and partition as after power on. */
 void sat_cd_reset(void);
