@@ -9,6 +9,8 @@
 
 static sat_audio_mode_t s_mode;
 sat_audio_mode_t sat_audio_mode(void) { return s_mode; }
+static const char *s_fault;
+const char *sat_audio_fault_line(void) { return s_fault; }
 
 static sor2_pause_t s_p;
 static uint8_t s_profile[2];
@@ -28,6 +30,8 @@ int main(void) {
     s_mode = SAT_AUDIO_SYNTHESIZED;
     (void)sor2_pause_lines(&s_p, s_profile, lines);
     assert(strcmp(lines[3], "AUDIO  SYNTH") == 0);
+    s_fault = "R1 S0"; /* a sixth line, which the cursor below never reaches */
+    assert(sor2_pause_lines(&s_p, s_profile, lines) == 6u && lines[5] == s_fault);
     for (int i = 0; i < 3; i++) assert(press(SAT_ACT_DOWN) == SOR2_PAUSE_HOLD);
     assert(press(SAT_ACT_A) == SOR2_PAUSE_AUDIO && press(SAT_ACT_LEFT) == SOR2_PAUSE_AUDIO && press(SAT_ACT_RIGHT) == SOR2_PAUSE_AUDIO);
     assert(s_profile[0] == 0u && s_profile[1] == 0u); /* the pads' rows are above it */

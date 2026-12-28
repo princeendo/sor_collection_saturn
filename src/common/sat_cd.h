@@ -10,21 +10,28 @@
 #include <stdint.h>
 
 /* Play `sectors` sectors from `fad` into the empty buffer. The filter's range lets only them in,
- * unless reads work only without it (sat_cd_read): then the drive is paused first. */
+ * unless reads work only without it (sat_cd_read, sat_cd_again): then the drive is paused first. */
 bool sat_cd_play(uint32_t fad, uint32_t sectors);
+/* The same for a caller that will try again and has a frame to keep: a command refused for 5 ms fails. */
+bool sat_cd_play_brief(uint32_t fad, uint32_t sectors);
 /* The next sector of the play into dst (2,048 bytes): 1 taken, 0 none has come yet or the CD
- * block is busy, -1 it refused the sector, or none came for SAT_CD_SILENT_S seconds. Never waits for the disc,
+ * block is busy, -1 it refused the sector, or none came for `silent` FRT/128 ticks, or for a third of that
+ * with the block saying all the time that the drive is paused. Never waits for the disc,
  * and hardly for a block that refuses: the caller may ask again. */
-int sat_cd_take(void *dst);
+int sat_cd_take(void *dst, uint32_t silent);
+/* Before a play is tried again, as briefly: every filter and partition as after power on, and
+ * from here on plays with the filter's range if they went without, or the other way round. */
+void sat_cd_again(bool other_way);
 /* Drop what is in the buffer. */
 void sat_cd_stop(void);
 /* End what another program left; every filter and partition as after power on. */
 void sat_cd_reset(void);
 /* Whole sectors, waiting for them. After a fault or a silence the rest is played again, 4 tries in
- * all; the last two go without the filter's range, and the program's later plays too if that works. */
+ * all; the last two go the other way about the filter's range, and the program's later plays too if that works. */
 bool sat_cd_read(uint32_t fad, uint32_t sectors, void *dst);
 
-#define SAT_CD_SILENT_S 5u /* a stopped drive spins up and seeks in less */
+#define SAT_CD_SECOND 210000u /* in FRT/128 ticks */
+#define SAT_CD_SILENCE (5u * SAT_CD_SECOND) /* a stopped drive spins up and seeks in less */
 
 typedef enum {
     SAT_CD_QUIET = 0, /* a failure of this command is not recorded */

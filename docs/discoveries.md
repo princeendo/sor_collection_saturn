@@ -2270,3 +2270,11 @@ Seven recorded routes came in time and four late. Record: [m4.1c-routes.md](../r
 From four bars on its `DIVU` overflows, and the rest r becomes (r + 1) x 4: a life of 240 becomes 340 (seen in `us-2p` and `eu-2p`; `rules.py`).
 Special entries (bit 6 of byte `$18` set) do not come here: their life is from a table (`$049538`) and is stored right.
 A port must compute the same. Record: [m4.1c-routes.md](../research/m4.1c-routes.md).
+
+## D-167 — A read of the streamed music that brought nothing ended the music for the rest of the song (M3.3-stream, 2026-12-27)
+
+**Confirmed (Host test on the old code).** Up to the kit `SOR1-M33D`, `sat_audio.c` never started a play of the playing song again: a play that was refused, fell silent or ended short left the music off until the next song, and the slots
+repeated the last 128 ms of the ring, because the 68000 writes nothing while its FIFO is empty. **Observed (Hardware, one console, one clip):** *SoR2*'s music went off in the first level with the 4 MiB cartridge in, and the clip
+has a pattern that repeats every 128.01 ms. That it came about in this way is an Inference; which read failed, or whether the 68000 stopped, is **not known**.
+**Verified (Host and Emulator):** the play is tried again now where it was, for as long as the song should sound, and an empty FIFO is silent. In Mednafen a full CD buffer pauses the drive about 3 s after a song's start, and from then on the block pauses and
+restarts it by itself about twice a second; a block that says "paused" with an empty buffer was never seen without a fault. **Not covered:** a console. Record: [EXP-0103](../research/experiments/EXP-0103/README.md).

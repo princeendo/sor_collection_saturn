@@ -35,9 +35,13 @@ void sat_hw_sound_load_program(const uint8_t *prog, size_t size) { g_program = s
 bool sat_pak_find(const char *name, sat_pak_loc_t *loc) { (void)name, (void)loc; return false; }
 bool sat_pak_read(uint32_t fad, uint32_t size, void *dst) { (void)fad, (void)size, (void)dst; return false; }
 bool sat_cd_play(uint32_t fad, uint32_t sectors) { (void)fad, (void)sectors; return true; }
+bool sat_cd_play_brief(uint32_t fad, uint32_t sectors) { return sat_cd_play(fad, sectors); }
+void sat_cd_again(bool other_way) { (void)other_way; }
+const sat_cd_faults_t *sat_cd_faults(void) { static const sat_cd_faults_t k_none; return &k_none; }
 static const signed char *g_takes; /* what each take gives; NULL: nothing */
 static unsigned g_reads_fad, g_reads_sectors, g_cd_reads;
-int sat_cd_take(void *dst) {
+int sat_cd_take(void *dst, uint32_t silent) {
+    (void)silent;
     const int got = g_takes != NULL ? *g_takes++ : 0;
     if (got > 0) memset(dst, 0x5A, 2048u);
     return got;
@@ -204,7 +208,7 @@ static void refused_sectors(void) {
     g_takes = k_under;
     assert(sat_audio_pak_read(500u, sizeof pack, pack) && g_cd_reads == 1u && g_reads_fad == 502u && g_reads_sectors == 2u);
     assert(pack[2u * 2048u - 1u] == 0x5Au && pack[2u * 2048u] == 0xA6u);
-    /* The music itself. */
+    /* The music itself: its play is tried again (test_sat_audio_stream.c). */
     memset(&s_bgm, 0, sizeof s_bgm);
     s_bgm.end_sector = 9u;
     g_takes = k_music;

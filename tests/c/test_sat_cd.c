@@ -21,7 +21,7 @@ static struct {
     uint16_t hirq, cr[4], answer[4], words;
     uint32_t now, busy_until, seek_until, from, to, at, range_from, range_to, taken_fad;
     bool range_on, connected, transfer;
-    unsigned waits, plays, refuse_gets, silent_plays, dead, ranged, no_ranges, no_connect_flag, paused, good_gets, stuck, no_length, late_gets, no_counts;
+    unsigned waits, plays, refuse_gets, silent_plays, dead, ranged, no_ranges, no_connect_flag, paused, good_gets, stuck, no_length, late_gets, no_counts, still;
     uint32_t time, pace, answer_at; /* FRT ticks; between sectors; of a late answer */
 } b;
 static uint16_t g_frt;
@@ -41,7 +41,7 @@ static void run(void) {
     const uint16_t *const c = b.cr;
     const uint8_t code = (uint8_t)(c[0] >> 8);
     memset(b.answer, 0, sizeof b.answer);
-    b.answer[0] = 0x0100u; /* paused */
+    b.answer[0] = b.still != 0u ? 0x0100u : 0x0300u; /* paused; playing */
     if (code == 0x63 && b.late_gets != 0u) b.late_gets--, b.answer_at = b.time + SECOND / 100u;
     else b.hirq |= 1u;
     if (b.dead || (b.no_counts != 0u && code == 0x51) || (b.no_ranges != 0u && code == 0x40)) { b.answer[0] = 0xFF00u; return; }
@@ -185,7 +185,7 @@ int main(void) {
     b.no_ranges = 1u;
     b.silent_plays = 99u;
     assert(!sat_cd_read(91953u, 3u, to));
-    assert(strncmp(sat_cd_fault_text(), "  cd first 1 FF00 0001 at 91953\n  cd last 8n 0100 0041 at 91953\n  faults 4 ", 74u) == 0);
+    assert(strncmp(sat_cd_fault_text(), "  cd first 1 FF00 0001 at 91953\n  cd last 8n 0300 0041 at 91953\n  faults 4 ", 74u) == 0);
 
     s_f.faults = 12u;
     s_f.waits = 34u;
@@ -193,14 +193,14 @@ int main(void) {
     assert(strstr(sat_cd_fault_text(), "\n  faults 12 waits 34 late 56\n") != NULL);
 
     power_on(); /* nothing yet is not a fault */
-    assert(sat_cd_play(300u, 1u) && sat_cd_take(to) == 0 && f->faults == 0u);
+    assert(sat_cd_play(300u, 1u) && sat_cd_take(to, SAT_CD_SILENCE) == 0 && f->faults == 0u);
 
     power_on(); /* the music's take: a refusal costs little of the frame */
     assert(sat_cd_play(300u, 9u));
     b.seek_until = 0u;
     b.stuck = 1u;
     uint32_t since = b.time;
-    assert(sat_cd_take(to) == -1 && f->last.step == SAT_CD_GET && b.time - since < SECOND / 60u);
+    assert(sat_cd_take(to, SAT_CD_SILENCE) == -1 && f->last.step == SAT_CD_GET && b.time - since < SECOND / 60u);
     assert(strcmp(sat_cd_fault_line(), "CD read failed: 7 FF00 0041 at 300") == 0);
 
     power_on(); /* a block that refuses everything */
@@ -215,7 +215,7 @@ int main(void) {
     assert(sat_cd_play(300u, 2u));
     b.late_gets = 1u;
     int got;
-    while ((got = sat_cd_take(to)) == 0) {}
+    while ((got = sat_cd_take(to, SAT_CD_SILENCE)) == 0) {}
     assert(got == 1 && f->faults == 0u);
     check(to, 300u, 1u);
 
@@ -223,17 +223,84 @@ int main(void) {
     assert(sat_cd_play(300u, 9u));
     b.busy_until = b.now + 100000u;
     since = b.time;
-    assert(sat_cd_take(to) == 0 && f->faults == 0u && f->waits != 0u && b.time - since < SECOND / 60u);
+    assert(sat_cd_take(to, SAT_CD_SILENCE) == 0 && f->faults == 0u && f->waits != 0u && b.time - since < SECOND / 60u);
     b.busy_until = 1u;
-    while ((got = sat_cd_take(to)) == 0) {}
+    while ((got = sat_cd_take(to, SAT_CD_SILENCE)) == 0) {}
     assert(got == 1 && f->faults == 0u);
     check(to, 300u, 1u);
     b.busy_until = b.now + 1000u; /* a play still waits longer than a take */
     since = b.time;
     assert(sat_cd_play(300u, 9u) && b.time - since > SECOND / 60u);
     b.dead = 1u; /* and then for ever: the silence ends it */
-    while ((got = sat_cd_take(to)) == 0) {}
+    while ((got = sat_cd_take(to, SAT_CD_SILENCE)) == 0) {}
     assert(got == -1 && f->faults == 1u && f->first.step == SAT_CD_SILENT && f->first.cr1 == 0xFF00u);
+
+    power_on(); /* the music's play is as brief as its take, on a busy block and on a dead one */
+    b.busy_until = b.now + 1000u;
+    since = b.time;
+    assert(!sat_cd_play_brief(300u, 9u) && f->faults == 1u && b.time - since < SECOND / 60u);
+    b.busy_until = 1u;
+    assert(sat_cd_play_brief(300u, 9u) && f->faults == 1u);
+    while ((got = sat_cd_take(to, SAT_CD_SILENCE)) == 0) {}
+    assert(got == 1);
+    check(to, 300u, 1u);
+    b.dead = 1u;
+    since = b.time;
+    sat_cd_again(false);
+    assert(!s_no_range && b.time - since < SECOND / 60u);
+    since = b.time;
+    assert(!sat_cd_play_brief(300u, 9u) && b.time - since < SECOND / 60u);
+
+    power_on(); /* it chooses its own silence */
+    b.silent_plays = 1u;
+    since = b.time;
+    assert(sat_cd_play_brief(300u, 9u));
+    while ((got = sat_cd_take(to, SECOND)) == 0) {}
+    assert(got == -1 && f->first.step == SAT_CD_SILENT && b.time - since > SECOND && b.time - since < SECOND + SECOND / 60u);
+
+    for (unsigned stops = 0; stops < 2u; stops++) { /* a third of it when the block says all the while that the drive stands still */
+        power_on();
+        b.silent_plays = 1u;
+        b.still = 1u;
+        since = b.time;
+        assert(sat_cd_play_brief(300u, 9u));
+        while ((got = sat_cd_take(to, 3u * SECOND)) == 0) {
+            if (stops == 0u && b.time - since > SECOND / 2u && b.time - since < SECOND) b.still = 0u; /* it moved meanwhile */
+            else b.still = 1u;
+        }
+        const uint32_t took = b.time - since, want = stops == 0u ? 2u * SECOND : SECOND;
+        assert(got == -1 && f->first.step == SAT_CD_SILENT && f->first.cr1 >> 8 == 1u);
+        assert(took >= want && took < want + SECOND / 60u);
+    }
+    power_on(); /* but a drive that pauses because the buffer is full is no fault, nor one that waits for a whole read */
+    b.still = 1u;
+    assert(sat_cd_play_brief(300u, 9u));
+    for (unsigned i = 0; i < 9u; i++) {
+        since = b.time;
+        while (b.time - since < SECOND) (void)sat_hw_frt(); /* the ring had no room */
+        while ((got = sat_cd_take(to, 3u * SECOND)) == 0) {}
+        assert(got == 1);
+        check(to, 300u + i, 1u);
+    }
+    assert(f->faults == 0u);
+
+    power_on(); /* tried again after a reset, and then without the range; the next whole read goes that way first */
+    b.stuck = b.no_length = 1u;
+    assert(sat_cd_play_brief(300u, 9u));
+    while ((got = sat_cd_take(to, SAT_CD_SILENCE)) == 0) {}
+    assert(got == -1);
+    sat_cd_again(false);
+    assert(!s_no_range && sat_cd_play_brief(300u, 9u) && b.ranged == 2u);
+    while ((got = sat_cd_take(to, SAT_CD_SILENCE)) == 0) {}
+    assert(got == 1);
+    sat_cd_again(true);
+    assert(s_no_range && sat_cd_play_brief(301u, 9u) && b.ranged == 2u);
+    while ((got = sat_cd_take(to, SAT_CD_SILENCE)) == 0) {}
+    assert(got == 1);
+    check(to, 301u, 1u);
+    assert(sat_cd_read(400u, 2u, to) && s_no_range && b.ranged == 2u);
+    b.silent_plays = 2u; /* and tries the range as well when that brings nothing */
+    assert(sat_cd_read(400u, 2u, to) && !s_no_range && b.ranged == 3u);
     puts("sat_cd: ok");
     return 0;
 }

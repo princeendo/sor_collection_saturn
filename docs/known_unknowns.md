@@ -492,3 +492,11 @@ On floor 0 stands door 9, at 904, behind such a stop too.
 
 - **Not shown:** whether anything opens the way, or whether the right half is left over and cannot be entered.
 - **To settle:** find what limits the scroll of 5.0 on each floor (`$FF8880`), and whether any state of the game lifts it. Until then `M4.1e-packs` should keep 5.3's data and `M4.2` its code.
+
+## What stopped *SoR2*'s music on the console (Colin's clip, 2026-12-27)
+
+With the 4 MiB cartridge the music went off in the first level. What is known fits a drive that fell silent, a play that was refused or ended, and a 68000 that stopped ([EXP-0103](../research/experiments/EXP-0103/README.md)).
+One candidate no emulator run can show: the CD block pauses the drive about twice a second when its buffer is full and must start it again by itself. Whether a console's block, or a Satiator, always does is not measured.
+
+- **To settle:** a kit with `M3.3-stream`. If the music goes off or drops out again, the pause menu's last line tells which: `R` with a step number is the CD, `SOUND CPU STOPPED` the 68000. A photo of it is enough.
+- **Open:** a 68000 that stops is shown and not mended. To mend it the sound start would have to run again in play. Do that only if the line is ever seen.

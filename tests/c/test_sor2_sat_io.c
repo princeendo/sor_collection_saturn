@@ -407,6 +407,8 @@ static void save_hooks(void) {
 }
 
 /* The pause menu over SoR2's own pause (M2.3-user step 4). */
+static const char *s_fault;
+const char *sat_audio_fault_line(void) { return s_fault; }
 static void pause_menu(void) {
     memset(g_wram, 0, sizeof(g_wram));
     set_mode(0x20u, 0x00762Cu);
@@ -418,7 +420,7 @@ static void pause_menu(void) {
 
     sor2_pause_t p = { 0 };
     uint8_t around[4] = { 9u, SAT_PAD_PROFILE_QOL, SAT_PAD_PROFILE_QOL, 9u }, *const prof = around + 1; /* 9: not the menu's */
-    const char *lines[4];
+    const char *lines[SOR2_PAUSE_ROWS];
     uint16_t a[2] = { SAT_ACT_B, 0u };
     CHECK(sor2_pause_input(&p, a, prof) == SOR2_PAUSE_PLAY && a[0] == SAT_ACT_B);
     sor2_pause_after(&p, false, true, 0u); /* a fade sets the byte: no menu */
@@ -430,6 +432,9 @@ static void pause_menu(void) {
 #define STEP(a0, a1, want) (a[0] = (a0), a[1] = (a1), sor2_pause_input(&p, a, prof) == (want))
     CHECK(STEP(SAT_ACT_START, 0u, SOR2_PAUSE_HOLD) && a[0] == 0u && p.open && p.row == 0u);
     CHECK(sor2_pause_lines(&p, prof, lines) == 4u && strcmp(lines[1], "1P PAD  QOL") == 0);
+    s_fault = "R1 S0"; /* a fifth line, which the cursor never reaches (the wrap below) */
+    CHECK(sor2_pause_lines(&p, prof, lines) == 5u && lines[4] == s_fault && strcmp(lines[3], "RETURN TO SHELF") == 0);
+    s_fault = NULL;
     CHECK(STEP(0u, 0u, SOR2_PAUSE_HOLD));
     CHECK(STEP(SAT_ACT_LEFT, SAT_ACT_RIGHT, SOR2_PAUSE_HOLD) && around[0] == 9u); /* RESUME has no profile either */
     CHECK(STEP(SAT_ACT_DOWN, 0u, SOR2_PAUSE_HOLD) && p.row == 1u);

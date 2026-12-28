@@ -15,12 +15,12 @@ enum {
     HIRQ_DRDY = 0x0002, /* a sector's data can be read */
     HIRQ_ESEL = 0x0040, /* a filter or buffer command took effect */
     STATUS_WAIT = 0x80, /* in the answer's status byte; 0xFF, refused, has it too */
+    STATUS_PAUSE = 1, /* its low four bits: the drive stands still */
     SECTOR_WORDS = 1024,
-    SECOND = 210000,        /* in FRT/128 ticks */
+    SECOND = SAT_CD_SECOND,
     STEP_TICKS = SECOND / 2,
     TAKE_TICKS = SECOND / 200, /* a refused take: the music asks again in the next frame */
     ESEL_TICKS = SECOND / 20,
-    SILENT_TICKS = (int)SAT_CD_SILENT_S * SECOND,
     READ_TRIES = 4,
 };
 
@@ -28,10 +28,65 @@ enum {
 void SAT_CD_NOTE_PLAY(uint32_t fad); /* a game counts its reads */
 #endif
 
+/*
+ * Verification builds only (EXTRA_CFLAGS_ALL; research/experiments/EXP-0103).
+ * SAT_CD_LOG=n: the first n plays and faults, each the VBlank count, the place, the sectors (a fault: 0, and
+ * its step at the top of the place), read from a save state. SAT_CD_TEST: `times` of the music's plays from
+ * the `play`-th on are refused (kind 1), or bring `sectors` sectors, then the drive is paused (2), or are asked
+ * for no more than that (3); EXP-0103's fault.py writes the four numbers into the disc image.
+ */
+#ifdef SAT_CD_LOG
+#include "sat_video.h"
+__attribute__((used)) uint32_t g_sat_cd_log[SAT_CD_LOG][3], g_sat_cd_logged;
+static void
+note(uint32_t place, uint32_t sectors)
+{
+    if (g_sat_cd_logged < SAT_CD_LOG) {
+        uint32_t *const e = g_sat_cd_log[g_sat_cd_logged++];
+        e[0] = sat_video_stats()->vblank_in;
+        e[1] = place;
+        e[2] = sectors;
+    }
+}
+/* Per status: the takes that found no sector, those that found some, and the changes into it; then the
+ * VBlank count and the sectors at the first "paused" with sectors there (the buffer was full), and the
+ * longest run of takes, in VBlanks, that found "paused" and none. */
+__attribute__((used)) uint32_t g_sat_cd_status[16][3], g_sat_cd_full[2], g_sat_cd_still;
+static uint8_t s_status;
+static void
+count_status(uint32_t ready)
+{
+    static uint32_t last = 16u, since;
+    const uint32_t now = sat_video_stats()->vblank_in;
+    g_sat_cd_status[s_status][ready != 0u]++;
+    g_sat_cd_status[s_status][2] += s_status != last;
+    last = s_status;
+    if (s_status == 1u && ready != 0u && g_sat_cd_full[1] == 0u) {
+        g_sat_cd_full[0] = now;
+        g_sat_cd_full[1] = ready;
+    }
+    if (s_status != 1u || ready != 0u) {
+        since = now;
+    } else if (now - since > g_sat_cd_still) {
+        g_sat_cd_still = now - since;
+    }
+}
+#else
+#define note(place, sectors) ((void)0)
+#define count_status(ready) ((void)0)
+#endif
+#ifdef SAT_CD_TEST
+static const volatile struct {
+    char magic[8];
+    uint32_t kind, play, times, sectors;
+} k_test = { "CDTEST!", 0u, 0u, 0u, 0u };
+static uint32_t s_test_plays, s_test_left;
+#endif
+
 static sat_cd_faults_t s_f;
 static uint32_t s_fad;
 static uint32_t s_patience = STEP_TICKS; /* how long a refused command is sent again */
-static bool s_no_range; /* plays go without the filter's range: the last way tried */
+static bool s_no_range; /* plays go without the filter's range */
 
 const sat_cd_faults_t *
 sat_cd_faults(void)
@@ -46,6 +101,7 @@ fault(sat_cd_step_t step, uint16_t cr1)
         return;
     }
     s_f.last = (sat_cd_fault_t){ step, s_no_range, cr1, MEMORY_READ(16, CD_HIRQ), s_fad };
+    note((uint32_t)step << 24 | s_fad, 0u);
     if (s_f.faults++ == 0u) {
         s_f.first = s_f.last;
     }
@@ -72,6 +128,8 @@ wait_over(wait_t *w, uint32_t limit)
 }
 
 static wait_t s_silent; /* since the last sector, or the play's start */
+static wait_t s_paused; /* since the block last said anything else than "paused, and no sector here" */
+static uint8_t s_status; /* the block's, with its last answer */
 
 static bool
 hirq_wait(uint16_t flag, uint32_t limit)
@@ -108,6 +166,7 @@ command(sat_cd_step_t step, uint16_t done, const uint16_t cr[4], uint16_t *cr4)
         cr1 = MEMORY_READ(16, CD_CR1);
         const uint16_t last = MEMORY_READ(16, CD_CR1 + 12u);
         if (answered && ((cr1 >> 8) & STATUS_WAIT) == 0u) {
+            s_status = (cr1 >> 8) & 0x0Fu;
             if (cr4 != NULL) {
                 *cr4 = last;
             }
@@ -119,7 +178,7 @@ command(sat_cd_step_t step, uint16_t done, const uint16_t cr[4], uint16_t *cr4)
             }
             /* No console read has shown that every such command raises the flag. If one does not and
              * is still at work, the next is answered WAIT and sent again. */
-            if (done != 0u && !hirq_wait(done, ESEL_TICKS)) {
+            if (done != 0u && !hirq_wait(done, s_patience < ESEL_TICKS ? s_patience : ESEL_TICKS)) {
                 s_f.late++;
             }
             return true;
@@ -140,7 +199,8 @@ sat_cd_play(uint32_t fad, uint32_t sectors)
 #ifdef SAT_CD_NOTE_PLAY
     SAT_CD_NOTE_PLAY(fad);
 #endif
-    s_silent = wait_start();
+    note(fad, sectors);
+    s_silent = s_paused = wait_start();
     /* A sector of the last play may still arrive after the buffer was emptied (D-128): the range
      * keeps it out; without one, the drive is paused first. */
     if (s_no_range) {
@@ -154,24 +214,54 @@ sat_cd_play(uint32_t fad, uint32_t sectors)
         COMMAND(SAT_CD_PLAY, 0u, 0x1080u | fad_high, (uint16_t)fad, 0x0080u | count_high, (uint16_t)sectors);
 }
 
+bool
+sat_cd_play_brief(uint32_t fad, uint32_t sectors)
+{
+#ifdef SAT_CD_TEST
+    s_test_left = 0u;
+    if (++s_test_plays >= k_test.play && s_test_plays < k_test.play + k_test.times) {
+        if (k_test.kind == 1u) {
+            s_fad = fad;
+            fault(SAT_CD_PLAY, 0xFF00u);
+            return false;
+        }
+        if (k_test.kind == 2u) {
+            s_test_left = k_test.sectors;
+        } else if (sectors > k_test.sectors) {
+            sectors = k_test.sectors;
+        }
+    }
+#endif
+    s_patience = TAKE_TICKS;
+    const bool ok = sat_cd_play(fad, sectors);
+    s_patience = STEP_TICKS;
+    return ok;
+}
+
 /* `ask_again`: the caller will, so a count that the block does not give yet is no sector yet. */
 static int
-take(void *dst, bool ask_again)
+take(void *dst, uint32_t silent, bool ask_again)
 {
     uint16_t ready = 0u;
     if (!command(ask_again ? SAT_CD_QUIET : SAT_CD_COUNT, 0u, (const uint16_t[4]){ 0x5100u, 0u, 0u, 0u }, &ready) &&
         !ask_again) {
         return -1;
     }
+    count_status(ready);
     if (ready == 0u) {
-        if (!wait_over(&s_silent, SILENT_TICKS)) {
+        /* With its buffer full the drive pauses too, but then there are sectors to take. */
+        if (!ask_again || s_status != STATUS_PAUSE) {
+            s_paused = wait_start();
+        }
+        const bool stopped = wait_over(&s_paused, silent / 3u);
+        if (!wait_over(&s_silent, silent) && !stopped) {
             return 0;
         }
         fault(SAT_CD_SILENT, MEMORY_READ(16, CD_CR1));
-        s_silent = wait_start();
+        s_silent = s_paused = wait_start();
         return -1;
     }
-    s_silent = wait_start();
+    s_silent = s_paused = wait_start();
     const bool got = COMMAND(SAT_CD_GET, HIRQ_DRDY, 0x6300u, 0u, 0u, 1u); /* get and delete one */
     if (got) {
         uint16_t *to = dst;
@@ -181,14 +271,20 @@ take(void *dst, bool ask_again)
     }
     /* A sector taken is taken: if this fails, so does the next get. */
     (void)COMMAND(SAT_CD_QUIET, 0u, 0x0600u, 0u, 0u, 0u);
+#ifdef SAT_CD_TEST
+    if (s_test_left != 0u && --s_test_left == 0u) {
+        (void)COMMAND(SAT_CD_QUIET, 0u, 0x11FFu, 0xFFFFu, 0u, 0u);
+        (void)COMMAND(SAT_CD_QUIET, HIRQ_ESEL, 0x4800u, 0u, 0u, 0u);
+    }
+#endif
     return got ? 1 : -1;
 }
 
 int
-sat_cd_take(void *dst)
+sat_cd_take(void *dst, uint32_t silent)
 {
     s_patience = TAKE_TICKS;
-    const int got = take(dst, true);
+    const int got = take(dst, silent, true);
     s_patience = STEP_TICKS;
     return got;
 }
@@ -205,6 +301,15 @@ sat_cd_reset(void)
     (void)COMMAND(SAT_CD_QUIET, 0u, 0x0600u, 0u, 0u, 0u);         /* end a transfer */
     (void)COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x48FCu, 0u, 0u, 0u); /* every filter and partition */
     (void)COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x6000u, 0u, 0u, 0u); /* 2,048-byte sectors */
+}
+
+void
+sat_cd_again(bool other_way)
+{
+    s_no_range = s_no_range != other_way;
+    s_patience = TAKE_TICKS; /* no transfer to end: a take ends its own */
+    (void)(COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x48FCu, 0u, 0u, 0u) && COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x6000u, 0u, 0u, 0u));
+    s_patience = STEP_TICKS;
 }
 
 static int
@@ -245,12 +350,12 @@ sat_cd_read(uint32_t fad, uint32_t sectors, void *dst)
             sat_cd_reset();
         }
         /* The first console run failed right after the range was set (EXP-0102). */
-        s_no_range = was || tries >= READ_TRIES / 2u;
+        s_no_range = was != (tries >= READ_TRIES / 2u);
         if (!sat_cd_play(fad + done, sectors - done)) {
             continue;
         }
         while (done < sectors) {
-            const int got = take((uint8_t *)dst + 2048u * done, false);
+            const int got = take((uint8_t *)dst + 2048u * done, SAT_CD_SILENCE, false);
             if (got < 0) {
                 break;
             }

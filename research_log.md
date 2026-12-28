@@ -1,5 +1,12 @@
 # Research Log
 
+## 2026-12-27 — M3.3-stream: the streamed music comes back after a read that brings nothing (Hardware report, then Host and Emulator)
+
+- Colin's clip: *SoR2*, first level, HARD, 4 MiB cartridge, no music. The ring's last 128 ms repeat, so nothing filled it any more (Inference: `Streamed`). Which read failed, or whether the 68000 stopped, is not known.
+- The old code never started a song's play again. Now it is tried again at the sector where it was, 0.5 to 1.5 s after the drive goes silent; an empty FIFO is silent; the pause menus show a line after a fault ([EXP-0103](research/experiments/EXP-0103/README.md), D-167).
+- With faults planted in the emulator (refused, silent, short; both games, both cart settings) the music goes on where it was, and no frame is late for it. In whole games without a fault *SoR1* has one late frame more (43, the new one with the display off), *SoR2* 48 as before.
+- Next: a kit with it, and Colin's look at the pause menu if the music goes off again.
+
 ## 2026-12-26 — M4.1c-routes: recorded games of *SoR3* (Host)
 
 A look-ahead bot recorded 22 routes from power-on (`research/m4.1c-routes/`); `replay.py` reproduces each one's work RAM twice, with 0 faults. Together they run 51,047 of 60,227 instructions (USA), 51,176 of 59,870 (Japan) and 47,289 of 60,227 (Europe). The timer in 5.0 chooses stage 6 or 7. The source of `+$DF` was read in the code. 5.3 was not reached: walls stop the players before doors 7 and 8. `us-shiva` finishes the game without held life.
