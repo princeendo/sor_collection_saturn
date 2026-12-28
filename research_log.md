@@ -5,6 +5,8 @@
 - [Record](research/m1.3-polish.md). *SoR2*'s Player Select plays on the shelf and the launch card, fades before a game or the Sound Room and comes back after. `Y` turns it off; the save keeps it in a byte that was reserved.
 - The game's cover with a bar replaces "loading packs". Yaul clears both VDPs' memory at every program start (D-166), so the games now start through a version that leaves VDP2's alone.
 - A launch takes 8 to 24 frames more, of which 16 are the fade: without a cartridge up to 8 (*SoR1*) and 6 (*SoR2*) beyond it. Accepted.
+- With `M3.3-stream` merged in, a disc that brings nothing leaves the shelf silent and the song comes back by itself; a launch meanwhile starts the game (faults planted in the emulator).
+- *SoR2* did not link after the merge (576 B over); the loading screen now shares the VDP2 registers that `sat_video.c` keeps. The gates ran on that code.
 - Next: a look at both on the console.
 
 ## 2026-12-27 — M3.3-stream: the streamed music comes back after a read that brings nothing (Hardware report, then Host and Emulator)
