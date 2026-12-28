@@ -943,9 +943,8 @@ stream_resume(void)
     }
 }
 
-/* The stream takes the CD, after a reset: its old play may still run if the pack's was refused. The pack asks again
- * for its next sector, a few times. The stream claims the CD back sooner than sat_cd_take calls a play silent, so
- * that a play that brought nothing counts. */
+/* The stream takes the CD; the pack asks again for its next sector, a few times. The stream
+ * claims it back sooner than sat_cd_take calls a play silent, so that a play that brought nothing counts. */
 static bool
 pak_fault(void)
 {
@@ -954,7 +953,7 @@ pak_fault(void)
         s_pak.on = false;
         s_pak.failed = true;
     }
-    s_bgm.again = BGM_AGAIN_FIRST;
+    stream_resume();
     return false;
 }
 

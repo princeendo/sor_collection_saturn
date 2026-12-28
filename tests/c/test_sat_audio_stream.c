@@ -56,6 +56,7 @@ static struct {
     unsigned seek, since;            /* frames to the first sector; ticks since the last one */
     bool dead;                       /* this play brings nothing more */
     bool still;                      /* and the block says "paused" */
+    bool unpacked;
     unsigned plays, songs, resets, other;
     unsigned refuse, silent, brief;  /* the next plays refused; that bring nothing; cut off */
     unsigned stop_at;                /* the play now falls silent before this place */
@@ -67,9 +68,10 @@ bool sat_cd_play(uint32_t fad, uint32_t sectors) {
     const bool song = fad < PACK;
     g_cd.plays++;
     g_cd.songs += song;
-    /* never over a play of the song that still brings its sectors */
-    assert(!song || g_cd.dead || g_cd.at == g_cd.end || g_cd.at >= PACK);
-    if (g_cd.refuse != 0u) return g_cd.refuse--, false; /* the play before runs on */
+    /* never over a play of the song that still brings its sectors: it would only be sought again */
+    assert(!song || g_cd.dead || g_cd.at == g_cd.end || g_cd.at >= PACK || g_cd.unpacked);
+    g_cd.unpacked = !song && g_cd.refuse != 0u; /* a pack's refused play left the song's running: sat_cd_play stops that one */
+    if (g_cd.refuse != 0u) return g_cd.refuse--, false;
     g_cd.at = fad;
     g_cd.end = fad + sectors;
     g_cd.seek = g_seek;
@@ -107,10 +109,12 @@ bool sat_cd_read(uint32_t fad, uint32_t sectors, void *dst) { (void)fad, (void)s
 static uint16_t g_sound[0x40000];
 static uint32_t g_next, g_wraps, g_empty; /* the byte that it reads next; frames without a byte */
 static bool g_cpu_on = true;
+static uint16_t g_level; /* of the music's left slot */
 #define MB(off) g_sound[(SAT_AUDIO_DRV_MAILBOX + (off)) / 2u]
 
 static uint16_t bus_read(uint32_t at) { return at >= SOUND_RAM && at < SOUND_RAM + 0x80000u ? g_sound[(at - SOUND_RAM) / 2u] : 0u; }
 static void bus_write(uint32_t at, uint16_t value, unsigned size) {
+    if (at == SCSP_REGS + SAT_AUDIO_BGM_SLOT_L * 0x20u + R_TL) g_level = value;
     if (at < SOUND_RAM || at >= SOUND_RAM + 0x80000u) return;
     uint16_t *const w = &g_sound[(at - SOUND_RAM) / 2u];
     *w = size == 16u ? value : at % 2u != 0u ? (uint16_t)((*w & 0xFF00u) | (value & 0xFFu)) : (uint16_t)((*w & 0xFFu) | value << 8);
@@ -285,7 +289,7 @@ int main(void) {
     g_seek = 20u;
     g_still = false;
 
-    playing(); /* a pack's play refused while the song's still runs: that one is stopped before the next (the model asserts it) */
+    playing(); /* a pack's play refused while the song's still runs */
     g_cd.refuse = 1u;
     assert(sat_audio_pak_request(PACK, sizeof pack, pack));
     run(600u);
@@ -335,7 +339,7 @@ int main(void) {
         if (hold == 0u) sat_audio_bgm_pause(true);
         else sat_audio_bgm_fade(hold == 1u ? 187u : 1000u);
         if (hold == 2u) (void)sat_audio_pak_read(PACK, 4u * 2048u, pack); /* which starts it anew */
-        for (unsigned i = 0; i < 1200u; i++) frame(), assert(MB(MB_PLAYING) != 1u || (hold != 0u && s_fade_tl > 20u));
+        for (unsigned i = 0; i < 1200u; i++) frame(), assert(MB(MB_PLAYING) != 1u || (hold != 0u && s_fade_tl > 20u && g_level == s_fade_tl));
         assert(sat_audio_bgm_state() == (hold == 0u ? SAT_BGM_STARTING : SAT_BGM_OFF) && g_cd.refuse == 0u);
         if (hold != 0u) continue;
         assert(sat_audio_pak_request(PACK, sizeof pack, pack)); /* a pack in the paused game */

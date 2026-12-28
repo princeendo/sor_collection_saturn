@@ -9,8 +9,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Play `sectors` sectors from `fad` into the empty buffer. The filter's range lets only them in,
- * unless reads work only without it (sat_cd_read, sat_cd_again): then the drive is paused first. */
+/* Pause the drive, then play `sectors` sectors from `fad` into the empty buffer. The filter's range lets only them
+ * in, unless reads work only without it (sat_cd_read, sat_cd_again). */
 bool sat_cd_play(uint32_t fad, uint32_t sectors);
 /* The same for a caller that will try again and has a frame to keep: a command refused for 5 ms fails. */
 bool sat_cd_play_brief(uint32_t fad, uint32_t sectors);
@@ -19,10 +19,10 @@ bool sat_cd_play_brief(uint32_t fad, uint32_t sectors);
  * data never came, or no sector came for `silent` FRT/128 ticks, or for `still` ticks with the block saying
  * all the time that the drive is paused. Never waits for the disc, and hardly for a block that refuses. */
 int sat_cd_take(void *dst, uint32_t silent, uint32_t still);
-/* Before a play is tried again, as briefly: the drive paused, because the old play may still run, every filter and
+/* Before a play is tried again, as briefly: every filter and
  * partition as after power on, and `other_way`: from here on plays with the range if they went without, or without. */
 void sat_cd_again(bool other_way);
-/* Pause the drive and drop what is in the buffer: nothing of the last play comes any more. */
+/* Drop what is in the buffer. */
 void sat_cd_stop(void);
 /* End what another program left; every filter and partition as after power on. */
 void sat_cd_reset(void);

@@ -204,12 +204,11 @@ sat_cd_play(uint32_t fad, uint32_t sectors)
     note(fad, sectors);
     s_refused = 0u;
     s_silent = s_paused = wait_start();
-    /* A sector of the last play may still arrive after the buffer was emptied (D-128): the range
-     * keeps it out; without one, the drive is paused first. */
-    if (s_no_range) {
-        (void)COMMAND(SAT_CD_QUIET, 0u, 0x11FFu, 0xFFFFu, 0u, 0u);
-    } else if (!COMMAND(SAT_CD_RANGE, HIRQ_ESEL, 0x4000u | fad_high, (uint16_t)fad, count_high, (uint16_t)sectors) ||
-        !COMMAND(SAT_CD_MODE, HIRQ_ESEL, 0x4440u, 0u, 0u, 0u)) {
+    /* A sector of the last play may still arrive after the buffer was emptied (D-128), and the range lets it in
+     * when it is the same file's (D-167): so the drive is paused first. */
+    (void)COMMAND(SAT_CD_QUIET, 0u, 0x11FFu, 0xFFFFu, 0u, 0u);
+    if (!s_no_range && (!COMMAND(SAT_CD_RANGE, HIRQ_ESEL, 0x4000u | fad_high, (uint16_t)fad, count_high, (uint16_t)sectors) ||
+            !COMMAND(SAT_CD_MODE, HIRQ_ESEL, 0x4440u, 0u, 0u, 0u))) {
         return false;
     }
     return COMMAND(SAT_CD_EMPTY, HIRQ_ESEL, 0x4800u, 0u, 0u, 0u) &&
@@ -305,7 +304,7 @@ sat_cd_take(void *dst, uint32_t silent, uint32_t still)
 void
 sat_cd_stop(void)
 {
-    (void)(COMMAND(SAT_CD_EMPTY, 0u, 0x11FFu, 0xFFFFu, 0u, 0u) && COMMAND(SAT_CD_EMPTY, HIRQ_ESEL, 0x4800u, 0u, 0u, 0u));
+    (void)COMMAND(SAT_CD_EMPTY, HIRQ_ESEL, 0x4800u, 0u, 0u, 0u);
 }
 
 void
@@ -321,8 +320,7 @@ sat_cd_again(bool other_way)
 {
     s_no_range = s_no_range != other_way;
     s_patience = TAKE_TICKS; /* no transfer to end: a take ends its own */
-    (void)(COMMAND(SAT_CD_RESET, 0u, 0x11FFu, 0xFFFFu, 0u, 0u) &&
-        COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x48FCu, 0u, 0u, 0u) && COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x6000u, 0u, 0u, 0u));
+    (void)(COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x48FCu, 0u, 0u, 0u) && COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x6000u, 0u, 0u, 0u));
     s_patience = STEP_TICKS;
 }
 
