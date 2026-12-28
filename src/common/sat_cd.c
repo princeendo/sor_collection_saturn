@@ -88,6 +88,7 @@ static sat_cd_faults_t s_f;
 static uint32_t s_fad;
 static uint32_t s_patience = STEP_TICKS; /* how long a refused command is sent again */
 static bool s_no_range; /* plays go without the filter's range */
+static bool s_ranged; /* the filter may still have an old play's range */
 
 const sat_cd_faults_t *
 sat_cd_faults(void)
@@ -193,6 +194,17 @@ command(sat_cd_step_t step, uint16_t done, const uint16_t cr[4], uint16_t *cr4)
 
 #define COMMAND(step, done, ...) command((step), (done), (const uint16_t[4]){ __VA_ARGS__ }, NULL)
 
+/* Every filter and partition as after power on. */
+static bool
+clear_filters(void)
+{
+    if (!COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x48FCu, 0u, 0u, 0u)) {
+        return false;
+    }
+    s_ranged = false;
+    return true;
+}
+
 bool
 sat_cd_play(uint32_t fad, uint32_t sectors)
 {
@@ -206,10 +218,19 @@ sat_cd_play(uint32_t fad, uint32_t sectors)
     s_silent = s_paused = wait_start();
     /* A sector of the last play may still arrive after the buffer was emptied (D-128), and the range lets it in
      * when it is the same file's (D-167): so the drive is paused first. */
-    (void)COMMAND(SAT_CD_QUIET, 0u, 0x11FFu, 0xFFFFu, 0u, 0u);
-    if (!s_no_range && (!COMMAND(SAT_CD_RANGE, HIRQ_ESEL, 0x4000u | fad_high, (uint16_t)fad, count_high, (uint16_t)sectors) ||
-            !COMMAND(SAT_CD_MODE, HIRQ_ESEL, 0x4440u, 0u, 0u, 0u))) {
+    if (!COMMAND(SAT_CD_PAUSE, 0u, 0x11FFu, 0xFFFFu, 0u, 0u)) {
         return false;
+    }
+    if (s_no_range) {
+        if (s_ranged && !clear_filters()) { /* the reset before this play was refused */
+            return false;
+        }
+    } else {
+        s_ranged = true;
+        if (!COMMAND(SAT_CD_RANGE, HIRQ_ESEL, 0x4000u | fad_high, (uint16_t)fad, count_high, (uint16_t)sectors) ||
+            !COMMAND(SAT_CD_MODE, HIRQ_ESEL, 0x4440u, 0u, 0u, 0u)) {
+            return false;
+        }
     }
     return COMMAND(SAT_CD_EMPTY, HIRQ_ESEL, 0x4800u, 0u, 0u, 0u) &&
         COMMAND(SAT_CD_CONNECT, HIRQ_ESEL, 0x3000u, 0u, 0u, 0u) &&
@@ -311,7 +332,7 @@ void
 sat_cd_reset(void)
 {
     (void)COMMAND(SAT_CD_QUIET, 0u, 0x0600u, 0u, 0u, 0u);         /* end a transfer */
-    (void)COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x48FCu, 0u, 0u, 0u); /* every filter and partition */
+    (void)clear_filters();
     (void)COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x6000u, 0u, 0u, 0u); /* 2,048-byte sectors */
 }
 
@@ -320,7 +341,7 @@ sat_cd_again(bool other_way)
 {
     s_no_range = s_no_range != other_way;
     s_patience = TAKE_TICKS; /* no transfer to end: a take ends its own */
-    (void)(COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x48FCu, 0u, 0u, 0u) && COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x6000u, 0u, 0u, 0u));
+    (void)(clear_filters() && COMMAND(SAT_CD_RESET, HIRQ_ESEL, 0x6000u, 0u, 0u, 0u));
     s_patience = STEP_TICKS;
 }
 

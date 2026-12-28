@@ -48,7 +48,7 @@ The new pause line tells these apart if it happens again (below).
 
 ## Every play that the CD gets (Emulator, `-DSAT_CD_LOG=200`)
 
-*SoR2*, `hard.txt` (one player, HARD, 5, 16,000 ticks), 4 MiB cartridge, the final code without a fault; VBlanks since the program's start:
+*SoR2*, `hard.txt` (one player, HARD, 5, 16,000 ticks), 4 MiB cartridge, `5218f518` without a fault (the final code's plays come at the same VBlanks, up to the planted fault at 7,007); VBlanks since the program's start:
 
 | VBlank | Play |
 |---:|---|
@@ -77,6 +77,9 @@ Without a cartridge the same, but the packs are read when they are needed: the p
   the filter's range as the play that failed, each later one the other way than the one before.
 - **Every play pauses the drive first**, the packs' and the whole reads' too. The filter's range keeps out the sectors of another file, but not those of an old play of the same file that still runs: one that came between the commands
   "connect" and "play" went in as the first sector, and the read reported success. So it could be for a song tried again, a song stopped and started again, a pack asked for again after three refused sectors, and a whole read's second try.
+  A play whose pause is refused fails, and is tried again like any other: at `5218f518` it went on, and a block that refused commands for about 6 to 10 ms let the late sector in after all (Host).
+- **A play without the range never goes under an old play's range.** The reset before such a try could be refused, and nobody looked; the range of the play before stayed, and could cut off the new one's first sectors, so that a later sector was taken for the first (Host).
+  Such a play now sends the reset itself when the last one was not taken, and fails if it is refused again.
 - **When a play counts as dead:** no sector for 5 s, as long as before this change; or 0.5 s in which the block always says "paused" with an empty buffer. A command that it does not answer with a status is not "paused". A full buffer
   pauses the drive too, but then there are sectors to take. A new play throws away the seek under way, so a slow drive must not be sent off early: no seek under 5 s is given up, as before, unless the block calls the drive paused all through half a second of it. After a try that brought nothing the 5 s
   become 10, and the 0.5 s grow by 0.5 s with each try, up to 5 s. A try that failed is followed by the next after half a second.
@@ -93,11 +96,11 @@ Without a cartridge the same, but the packs are read when they are needed: the p
 
 | Block | Play with the range | without | Reset |
 |---|---|---|---|
-| busy, or it refuses everything | 10 ms | 10 ms | 5 ms |
-| takes every command but never says that it is done | **20 ms, more than a frame** | 10 ms | 10 ms |
+| busy, or it refuses everything | 5 ms | 5 ms | 5 ms |
+| takes every command but never says that it is done | **20 ms, more than a frame** | 10 ms; 15 ms when the reset before it was refused | 10 ms |
 | does not answer at all any more | **500 ms, once**, then 5 ms a command | the same | the same |
 
-  On an emulated block that answers (Emulator, final code, SH-2 timer around each of 84 plays, `hard.txt` on both cart settings) a play takes 26 to 43 ticks of 4.8 us, 0.21 ms at most, of a frame's 3,507 ticks; the pause that is new in it 6 to 12 of them.
+  On an emulated block that answers (Emulator, `5218f518`; the final code sends the same commands; SH-2 timer around every play of `hard.txt`: 34 without a fault and without a cartridge, 50 with 4 MiB and the drive paused after 1,000 sectors and in the next four plays) a play takes 26 to 43 ticks of 4.8 us, 0.21 ms at most, of a frame's 3,507 ticks; the pause that is new in it 6 to 12 of them.
   The last two of the table were never seen; the 500 ms wait is older than this change (a command that was sent must not be given up, or a sector is lost).
 - **A song's start** that is tried again can last. A pause that comes meanwhile holds the song back until the game goes on; a fade runs and ends the start; both hold over a pack read. An asynchronous pack gets the CD between the tries and
   while the game is paused.
@@ -108,7 +111,7 @@ Without a cartridge the same, but the packs are read when they are needed: the p
 ## The pause menu's line
 
 Under Return to Shelf, in both games, and only after a fault since the game's start. `R2 S1 8 0100 0041`: the music's play was tried again twice (`R`), the music ran dry once (`S`); the first fault of the
-CD: its step (8: no sector came; the numbers are in `sat_cd.h`; `N`: without the range), the block's answer and its flags. `SOUND CPU STOPPED`: the 68000's tick count stood still for half a second.
+CD: its step (8: no sector came; 0: the drive's pause before a play was refused; the numbers are in `sat_cd.h`; `N`: without the range), the block's answer and its flags. `SOUND CPU STOPPED`: the 68000's tick count stood still for half a second.
 
 **A stopped 68000 is shown, not mended.** The SH-2 sees it by reading two of its counters in Sound RAM every eighth frame. To mend it the whole sound start would have to run in play: the program and the effects loaded again, the slots set up, the song
 from its beginning. *SoR1*'s AUDIO row in the pause menu does that by hand; *SoR2* has none. No run has shown such a stop ([open](../../../docs/known_unknowns.md)).
@@ -120,6 +123,7 @@ refused after a pack, a pack while a try is due, a long pack, a pause, four faul
 Also seeks of 88 to 290 frames with three packs one after another (no play given up; up to 115 frames no gap and no line), a drive that needs 7 s or says "paused" for a second, a paused drive that brings nothing four times more, a pack's play refused while the song's still runs, a pause,
 a fade and packs while a start is tried again.
 `test_sat_cd.c`: the short play's cost, the reset, both ways about the range, the silences, a sector refused once, an answer missing after "paused", and an old play that still runs: its next sector at 140 moments, before a try with and without the range, after a stop, with nothing between (a pack asked for again), and in a whole read's second try; none enters the new play.
+A block that refuses commands for 99 lengths of time from the start of a play over a live one: the play fails or finds the drive paused. A reset refused before a try without the range: no old range is left.
 Each of these fails when its part of the repair is taken out. `test_scsp_drv68k.py`: an empty FIFO is silent and the song goes on where it was; this fails with the old program.
 
 ## Emulator (Mednafen 1.32.1, muted, sound recorded)
@@ -133,7 +137,7 @@ Each of these fails when its part of the repair is taken out. `test_scsp_drv68k.
 | none | both | | one place in the song from its first note to the end, over the rejoin |
 | the play at the rejoin refused 20 times | both | 576 VBlanks later | 2.6 s of silence, then on from the place where it stopped, to the end; 1 starve |
 | the drive paused after 1,000 sectors | 4 MiB | seen after 30 VBlanks of "paused" and empty, played 3 later | the same as without a fault |
-| **the same, and in the next four plays at once** | both | 571 VBlanks after the drive stopped was seen | 4.1 s of silence (4.0 without the cartridge), then on from the place where it stopped, to the end; 1 starve |
+| **the same, and in the next four plays at once** | both | 571 VBlanks after the drive stopped was seen | 4.1 s of silence (4.0 without the cartridge; reviewer B measured 4.09 there at `5218f518`), then on from the place where it stopped, to the end; 1 starve |
 | no more than 1,000 sectors asked for | none | seen as above, played 3 later | the same as without a fault |
 | the play after `OBJ1.PAK` refused | none | 10 VBlanks later | the same |
 
@@ -151,8 +155,8 @@ Late frames are those of the run without a fault in every one: 9 with the cartri
 
 The four silent plays in a row are the case that reviewer B ran on the first version (3.74 s there). They cost more now because each try waits longer than the one before, for the sake of a drive that is only slow.
 
-**Which figures come from which code.** The change was made in three steps: `83fbe1c9`, `e8143efc` (review round 1) and the final code (round 2: every play pauses the drive first). From `e8143efc`: the two tables above. On the final code again: the run
-without a fault (4 MiB) and the fault in bold (4 MiB): the next good play again 571 VBlanks after the stop was seen, 4.1 s of silence, then on from the place where it stopped, to the end, 1 starve, 9 late frames, the last at 2,434.
+**Which figures come from which code.** The change was made in four steps: `83fbe1c9`, `e8143efc` (review round 1), `5218f518` (round 2: every play pauses the drive first) and the final code (round 3: a refused pause fails the play, and no try without the range keeps an old one;
+without a fault it sends the block the same commands as `5218f518`). From `e8143efc`: the two tables above. At `5218f518`: the run without a fault (4 MiB). At `5218f518` and on the final code: the fault in bold (4 MiB), with the same result on both: the next good play again 571 VBlanks after the stop was seen, 4.1 s of silence, then on from the place where it stopped, to the end, 1 starve, 9 late frames, the last at 2,434.
 
 **Normal runs** of `e8143efc` against `50fcce1a`: the same machine, script and build options for both sides (below), `Streamed`, no fault planted, one run each. "The same" was checked against the lists of frames. 0 starves and 0 CD errors in all.
 
@@ -165,23 +169,23 @@ without a fault (4 MiB) and the fault in bold (4 MiB): the next good play again 
 | `songs_gate.sh`: `S2_13`, `S2_08`, `S1_90`, `S1_84`, three loops and a change of mode each, both cart settings | not run | 8 times PASS |
 | `exec_gate` flow `switch`, both cart settings | not run | twice GATE PASS |
 
-**The final code**, the same commands, one cart setting for each whole game:
+**The two last steps**, the same commands, one cart setting for each whole game:
 
-| Run | Final code |
-|---|---|
-| *SoR2* whole, 4 MiB | 47 late frames: the 49 without 44,167 and 93,827, no other; the same 9 lists dropped; 0 starves, 0 CD errors |
-| *SoR1* whole, no cartridge | the same 42 late frames, 20 lit, the same list dropped; 0 starves, 0 CD errors; work RAM equal the cartridge's |
-| `songs_gate.sh`, the same four songs, both cart settings | 8 times PASS |
-| `exec_gate` flow `switch`, both cart settings | twice GATE PASS |
+| Run | `5218f518` | Final code |
+|---|---|---|
+| *SoR2* whole, 4 MiB | 47 late frames: the 49 without 44,167 and 93,827, no other; the same 9 lists dropped; 0 starves, 0 CD errors | 48: the 49 without 93,827, no other; the same 9; 0 and 0 |
+| *SoR1* whole, no cartridge | the same 42 late frames, 20 lit, the same list dropped; 0 starves, 0 CD errors; work RAM equal the cartridge's | the same 42, 20 lit, the same list; 0 and 0; work RAM equal |
+| `songs_gate.sh`, the same four songs, both cart settings | 8 times PASS | `S2_13` and `S1_90`: 4 times PASS |
+| `exec_gate` flow `switch`, both cart settings | twice GATE PASS | 4 MiB: GATE PASS |
 
-Why two late frames of *SoR2* are gone was not looked for; it is no aim of this change. (93,827 came and went with the first version too.)
-Discs of the final code (`satiator/sor-collection.bin`): *SoR2* `b0f676beb246876109c481de5927daf09b6e085606b8489f7eee867f955410b3`, *SoR1* `37088cc2cd9a328a2a4d263f5e0ed1f88c4269958c3c253486818100457dc7c8`, `switch` `ed6bdabc3c153fde2b5b90cb8621001c370f9cb411139840851edb78ae2946b0`.
+Two frames of *SoR2*, 44,167 and 93,827, are late in one build and not in another (93,827 changed with the first version too). Why was not looked for; probably they are so near the limit that the program's layout decides (Inference).
+Discs of the final code (`satiator/sor-collection.bin`): *SoR2* `b0de99429df2c2fd3b860fd62531389c67aa115dc9bedc9bb051e19ddd1abdcc`, *SoR1* `57e30f6290e3d7b7381633c7b26fd0144eedc5cb6af415819b42ec32d8b474bb`, `switch` `257992c0f73a46eff25e9b6dbd62358b3bc9e22b84e599b3ee06f2493525dbba`; of `5218f518` (`satiator/sor-collection.bin`): *SoR2* `b0f676beb246876109c481de5927daf09b6e085606b8489f7eee867f955410b3`, *SoR1* `37088cc2cd9a328a2a4d263f5e0ed1f88c4269958c3c253486818100457dc7c8`, `switch` `ed6bdabc3c153fde2b5b90cb8621001c370f9cb411139840851edb78ae2946b0`.
 
 Discs at `e8143efc` (SHA-256 of `satiator/sor-collection.bin`): *SoR2* `e8574b5c43a109d9b8d2d73b9d763d60c4900bd669718510daf4ce59639f371a` before and `abac57e5db374a86b97c3a592d0879a97cdd3e69fa2027e8ab5c1e10a51fe45a` after; *SoR1* `4a6494200bf3267245e77378c138c38fa75a06960fed8dae42c6d76779913ef3` before. *SoR1*'s disc after may have been hashed before it was fully written, so its hash is left out; the same command on the same commit gives a `SOR1.BIN` of the same 349,424 bytes, SHA-256 `ae224771e986eae458411d584d11ef975976107475b405c699879b118e3c9781`; the `switch` disc `0010107a86bf96826d2dbd92687b65a2ecafe6629dd2fd2659147833fdfa5b11`.
 
 The first version of this change read the sound CPU's two counters in every frame, and *SoR1* then had one late frame more (177,302, display off). With a read every eighth frame it has not.
 
-The program ends of a plain build (`AUDIO_DIR=local/m33-audio SOR1_PACKS=1 SOR2_PACKS=1 sh saturn/disc/build_collection.sh NAME`): *SoR2* `0x060F7050` before and `0x060F7850` after (`e8143efc` and the final code the same), 1,968 B under the limit `0x060F8000`; *SoR1* `0x060C6EB0` and `0x060C76B0`.
+The program ends of a plain build (`AUDIO_DIR=local/m33-audio SOR1_PACKS=1 SOR2_PACKS=1 sh saturn/disc/build_collection.sh NAME`): *SoR2* `0x060F7050` before and `0x060F7850` after (`e8143efc`, `5218f518` and the final code the same), 1,968 B under the limit `0x060F8000`; *SoR1* `0x060C6EB0` and `0x060C76B0`.
 The first version ended at `0x060F7050` in that build too; the `0x060F7850` given for it here was from a build with a pad script.
 
 The pause menus with a planted fault showed `R1 S0 5 FF00 0DD7` as the last line in both games (first version; the drawing has not changed since).

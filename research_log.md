@@ -7,6 +7,7 @@
 - With faults planted in the emulator (refused, silent, silent in several plays in a row, short; both games, both cart settings) the music goes on where it was, and no frame is late for it. In whole games without a fault every late frame and dropped list is where it was before: *SoR2* 48 and 8 without a cartridge, 49 and 9 with 4 MiB; *SoR1* 42 and 1.
 - Review round 1: the first version called a play dead after 1.5 s, which would have thrown away slow seeks; now 5 s as before, or 0.5 s of "paused" with an empty buffer. The old play is paused before a new one, one refused sector no longer costs a play, and a pause, a fade or a pack that comes during a start is kept.
 - Review round 2: the same hazard was left in the packs' and whole reads' second plays. Now `sat_cd_play` itself pauses the drive, in one place for all. On that code: *SoR2* whole, 4 MiB, 47 late frames (two of the 49 gone, none new) and the same 9 lists; *SoR1* whole, no cartridge, the same 42 and 1.
+- Review round 3: that pause's refusal was thrown away; now it fails the play (step 0 on the error screens). All other ignored results of `sat_cd.c` were looked at: one more could give wrong sectors, a refused filter reset before a play without the range, and is mended. On the final code *SoR2* whole, 4 MiB, has 48 late frames (the 49 without one, none new) and the same 9 lists; *SoR1* whole, no cartridge, is unchanged (42 and 1).
 - Next: a kit with it, and Colin's look at the pause menu if the music goes off again.
 
 ## 2026-12-26 — M4.1c-routes: recorded games of *SoR3* (Host)

@@ -9,8 +9,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Pause the drive, then play `sectors` sectors from `fad` into the empty buffer. The filter's range lets only them
- * in, unless reads work only without it (sat_cd_read, sat_cd_again). */
+/* Pause the drive, then play `sectors` sectors from `fad` into the empty buffer; false: a command was refused, the
+ * pause too, and nothing plays that may be taken. The filter's range lets only them in, unless reads work only
+ * without it (sat_cd_read, sat_cd_again). */
 bool sat_cd_play(uint32_t fad, uint32_t sectors);
 /* The same for a caller that will try again and has a frame to keep: a command refused for 5 ms fails. */
 bool sat_cd_play_brief(uint32_t fad, uint32_t sectors);
@@ -19,8 +20,8 @@ bool sat_cd_play_brief(uint32_t fad, uint32_t sectors);
  * data never came, or no sector came for `silent` FRT/128 ticks, or for `still` ticks with the block saying
  * all the time that the drive is paused. Never waits for the disc, and hardly for a block that refuses. */
 int sat_cd_take(void *dst, uint32_t silent, uint32_t still);
-/* Before a play is tried again, as briefly: every filter and
- * partition as after power on, and `other_way`: from here on plays with the range if they went without, or without. */
+/* Before a play is tried again, as briefly: every filter and partition as after power on, and
+ * `other_way`: from here on plays with the range if they went without, or without. */
 void sat_cd_again(bool other_way);
 /* Drop what is in the buffer. */
 void sat_cd_stop(void);
@@ -34,7 +35,7 @@ bool sat_cd_read(uint32_t fad, uint32_t sectors, void *dst);
 #define SAT_CD_SILENCE (5u * SAT_CD_SECOND) /* a stopped drive spins up and seeks in less */
 
 typedef enum {
-    SAT_CD_QUIET = 0, /* a failure of this command is not recorded */
+    SAT_CD_PAUSE = 0, /* 0: stopping the drive before a play */
     SAT_CD_RANGE,     /* 1: the filter's range */
     SAT_CD_MODE,      /* 2: the filter's mode */
     SAT_CD_EMPTY,     /* 3: emptying the buffer */
@@ -44,6 +45,7 @@ typedef enum {
     SAT_CD_GET,       /* 7: asking for one: refused, or (a good answer) its data never came */
     SAT_CD_SILENT,    /* 8: none came */
     SAT_CD_RESET,     /* 9 */
+    SAT_CD_QUIET,     /* a failure of this command is not recorded (the pause menu has room for one digit) */
 } sat_cd_step_t;
 
 /* What went wrong, first and last, for the error screens: a photo must be enough. */

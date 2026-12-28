@@ -219,7 +219,8 @@ int main(void) {
 
     power_on(); /* a block that refuses everything */
     b.dead = 1u;
-    assert(!sat_cd_read(400u, 1u, to) && f->first.step == SAT_CD_RANGE);
+    assert(!sat_cd_read(400u, 1u, to) && f->first.step == SAT_CD_PAUSE);
+    assert(strcmp(sat_cd_fault_line(), "CD read failed: 0 FF00 0041 at 400") == 0);
 
     power_on(); /* a block that never says how many have come: a whole read fails and names it */
     b.no_counts = 1u;
@@ -326,11 +327,41 @@ int main(void) {
     }
     check(to, 301u, 1u);
 
+    power_on(); /* nor do the refusals of the play before count */
+    for (unsigned play = 0; play < 2u; play++) {
+        assert(sat_cd_play_brief(300u, 9u));
+        b.seek_until = 0u;
+        b.stuck = 1u;
+        for (unsigned i = 1; i < TAKE_REFUSALS; i++) assert(sat_cd_take(to, SAT_CD_SILENCE, SAT_CD_SILENCE) == 0);
+    }
+    assert(f->faults == 2u * (TAKE_REFUSALS - 1u));
+
     power_on(); /* a sector taken whose data never comes is gone: the next is not taken for it */
     assert(sat_cd_play_brief(300u, 9u));
     b.no_data = 1u;
     while ((got = sat_cd_take(to, SAT_CD_SILENCE, SAT_CD_SILENCE)) == 0) {}
     assert(got == -1 && f->last.step == SAT_CD_GET);
+
+    /* The block refuses commands for a while from the start of a play over one that still runs: the play fails, or
+     * comes over a drive that stands still (the model asserts it). */
+    unsigned refused = 0u;
+    for (unsigned wait = 1; wait < 100u; wait++) {
+        power_on();
+        assert(sat_cd_play_brief(1000u, 500u));
+        b.busy_until = b.now + wait * 10u;
+        since = b.time;
+        const bool ok = sat_cd_play_brief(1009u, 491u);
+        assert(ok ? f->faults == 0u : f->first.step == SAT_CD_PAUSE && b.time - since < SECOND / 150u);
+        refused += !ok;
+    }
+    assert(refused > 0u && refused < 99u);
+
+    power_on(); /* the reset before a try without the range refused: the old play's range must not cut the new one */
+    assert(sat_cd_play_brief(1500u, 100u));
+    b.dead = 1u;
+    sat_cd_again(true);
+    b.dead = 0u;
+    assert(sat_cd_play_brief(968u, 632u) && !b.range_on);
 
     /* The old play still runs, some sectors ahead: whenever its next sector comes, none of them enters the new
      * play. Before a second try, with the range and without; after a stop, when the same song starts again; and
