@@ -352,3 +352,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-stream` | 3 | `5218f518` (branch) | 1: a refused pause is ignored, so a play can still start over the running drive | 1: the 84 timed plays include a run with a planted fault, which the record does not say | No | With the author |
 | `M3.3-stream` | 4 | `94209df4` (branch) | None | 1: the record does not say that every CD read now needs a pause that no console run has shown | No | With the author |
 | `M3.3-stream` | 5 | `b1622c4a` (branch) | None | 1: the open question on the pause says step 0 cannot be told from a block that refuses everything; at the start of a program it can (step 9 comes first) | No | With the author |
+| `M3.3-stream` | 6 | `53904f8b` (branch) | None | None | Yes (1) | Round 7 on the same files |
