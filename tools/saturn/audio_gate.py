@@ -23,6 +23,13 @@ stream starts. At each seam, tau is fitted again just before and just after
 it: a dropped or repeated stream sample moves it by 1 / SLOT_STEP output
 samples. Pure Python; it reads only windows around the seams.
 
+A song that does not loop (M4.1g-songs, *SoR3*) has no seams: ``--wraps 0``
+compares it from its start to its end, where the last sound in each channel
+must be the host decode's, with silence for TAIL seconds after it. The time is
+held in every 100 ms, in each channel (``slot_slips``). Add ``--keyed 0`` to
+refuse any other difference too; without it a click, or a gap of 30 ms in the
+middle, may only be listed as an event.
+
     python -m tools.saturn.audio_gate CAPTURE.wav STREAM.ADP --wraps 3 1 [--effects]
     python -m tools.saturn.audio_gate soak STATE.mca CAPTURE.wav [--seconds 400]
 
@@ -45,9 +52,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import struct
 import sys
 import wave
+from array import array
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -55,12 +62,14 @@ from typing import Any
 from tools.pack import adp
 
 RATE = 44100
-SLOT_STEP = 1486 / 2048
+SLOT_UNITS = 1486  # 1/2,048 stream samples per output sample
+SLOT_STEP = SLOT_UNITS / 2048
 ENV_BLOCK = 441  # 10 ms
 WIN = RATE // 10  # 100 ms
 FIT = 3000  # output samples fitted per window
 SEAM_GUARD = 3  # output samples either side of a seam that count as "at" it
 MAX_DTAU = 0.25  # output samples
+SHIFT_SEEN = 2  # RMS that a shift of 2 * MAX_DTAU must make for a block to be judged
 SILENCE = 0.4  # seconds of zero output before a play
 NEAR = 50  # output samples either side of a seam that the timing fits leave out
 NEAR_FLOOR = 64  # a difference this small always passes near a seam
@@ -77,15 +86,18 @@ SIDE_RATIO = (
 # shortcut: S2_0B's repeats are silent (its last sound is at 8.6 s), so its seam rows
 # compare nothing and a recording cannot show whether it loops.
 STOP_LEVEL = 16
+LATE = 2 * adp.RATE  # stream samples: a channel starting later than this is on its own
 
 
-def read_wav(path: Path) -> tuple[list[int], list[int]]:
+def read_wav(path: Path) -> tuple[array[int], array[int]]:
     with wave.open(str(path)) as w:
         if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (2, 2, RATE):
             raise ValueError(f"{path}: want 16-bit stereo at {RATE} Hz")
         raw = w.readframes(w.getnframes())
-    pcm = struct.unpack(f"<{len(raw) // 2}h", raw)
-    return list(pcm[0::2]), list(pcm[1::2])
+    pcm = array("h", raw)  # not a list: 27 minutes of ints take 5 GB
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    return pcm[0::2], pcm[1::2]
 
 
 def model(ch: Sequence[int], n: float, tau: float) -> float:
@@ -94,6 +106,63 @@ def model(ch: Sequence[int], n: float, tau: float) -> float:
     if k < 0 or k + 1 >= len(ch):
         return 0.0
     return ch[k] + (ch[k + 1] - ch[k]) * (p - k)
+
+
+def slot_residual(
+    ch: Sequence[int], cap: Sequence[int], p0: int, n0: int, n1: int
+) -> float:
+    """Residual / signal energy of cap[n0:n1] against a slot that is at p0 / 2,048
+    stream samples at output sample 0 and interpolates in 1/64 steps, rounded down.
+    Measured on S3_21 in Mednafen: -58 dB so, -43 exactly, -41 in 1/128 steps."""
+    xy = xx = yy = 0.0
+    for i in range(n0, n1):
+        k, frac = divmod(p0 + i * SLOT_UNITS, 2048)
+        x = 0.0
+        if 0 <= k < len(ch) - 1:
+            x = ch[k] + (ch[k + 1] - ch[k]) * (frac >> 5) / 64
+        y = cap[i]
+        xy += x * y
+        xx += x * x
+        yy += y * y
+    if not xx or not yy:
+        return 1.0
+    return max(1 - xy * xy / (xx * yy), 1e-12)
+
+
+def slot_slips(
+    ch: Sequence[int], cap: Sequence[int], p0: int, g: float, n0: int, n1: int
+) -> tuple[list[int], list[int]]:
+    """The 100 ms blocks of cap[n0:n1] that lie MAX_DTAU or more off the slot's time,
+    and all that could be judged. A block fits best within MAX_DTAU of p0 when it
+    fits better there than 2 * MAX_DTAU earlier and later (the error grows as the
+    square of the shift). One too quiet or low to show that shift is not judged."""
+    shift = round(2 * MAX_DTAU * SLOT_UNITS)
+    slips: list[int] = []
+    judged: list[int] = []
+    for b in range(n0, min(n1, len(cap)) - WIN + 1, WIN):
+        errs = [0.0, 0.0, 0.0]
+        seen = 0.0
+        for i in range(b, b + WIN):
+            x = []
+            for p in (p0, p0 - shift, p0 + shift):
+                k, frac = divmod(p + i * SLOT_UNITS, 2048)
+                inside = 0 <= k < len(ch) - 1
+                x.append(
+                    g * (ch[k] + (ch[k + 1] - ch[k]) * (frac >> 5) / 64)
+                    if inside
+                    else 0.0
+                )
+            y = cap[i]
+            errs[0] += (y - x[0]) ** 2
+            errs[1] += (y - x[1]) ** 2
+            errs[2] += (y - x[2]) ** 2
+            seen += (x[1] - x[0]) ** 2
+        if seen < SHIFT_SEEN**2 * WIN:
+            continue
+        judged.append(b)
+        if errs[0] >= min(errs[1:]):
+            slips.append(b)
+    return slips, judged
 
 
 def fit(
@@ -149,11 +218,11 @@ def find_play(cap: Sequence[int], ref: Sequence[int], start: int) -> int:
     return int(onset - ref_first / SLOT_STEP)
 
 
-def both(left: Sequence[int], right: Sequence[int]) -> list[int]:
+def both(left: Sequence[int], right: Sequence[int]) -> array[int]:
     """The quieter channel's level, sample by sample. The flow's effects are in one
     channel, so find_play sees only the stream: the press that launches the game
     also plays an effect, while a song may still be silent (S1_91, 0.65 s)."""
-    return [min(abs(a), abs(b)) for a, b in zip(left, right, strict=False)]
+    return array("H", (min(abs(a), abs(b)) for a, b in zip(left, right, strict=False)))
 
 
 def locate_play(
@@ -193,6 +262,18 @@ def play_end(cl: Sequence[int], cr: Sequence[int], frm: int) -> int:
     return min(ends, default=n)
 
 
+def last_sound(ch: Sequence[int], tau: float, gain: float, n0: int, n1: int) -> int:
+    """The last output sample in [n0, n1) where the model is over STOP_LEVEL."""
+    for i in range(n1 - 1, n0, -1):
+        if abs(gain * model(ch, i, tau)) > STOP_LEVEL:
+            return i
+    return n0
+
+
+def first_sound(ch: Sequence[int]) -> int:
+    return next((i for i, v in enumerate(ch) if abs(v) > STOP_LEVEL), 0)
+
+
 def residual_holds(before: float, after: float) -> bool:
     """The fit is no worse after a seam: within 6 dB, or below the fit window's
     own -40 dB. S1_90's notes after its rejoin rise 5.7 dB where there is no
@@ -202,24 +283,25 @@ def residual_holds(before: float, after: float) -> bool:
 
 
 def check_play(
-    cl: list[int], cr: list[int], blob: bytes, start: int, wraps: int
+    cl: Sequence[int], cr: Sequence[int], blob: bytes, start: int, wraps: int
 ) -> dict[str, Any]:
     hdr, _, _ = adp.parse(blob)
     # One wrap more than is checked: the scan reaches the play's end, which
     # may lie past the last checked seam.
-    left, right = adp.playback(blob, wraps + 1)
+    left, right = (array("h", ch) for ch in adp.playback(blob, wraps + 1))
     loop = hdr.loop_end - hdr.loop_start
     out: dict[str, Any] = {"start": start, "seams": []}
     taus = {}
     # An effect in the channel that is still silent makes find_play take the song's
     # first sound in one channel for its first in both (S2_17: 40 ms too early).
-    sounds = [
-        next((i for i, v in enumerate(c) if abs(v) > STOP_LEVEL), 0)
-        for c in (left, right)
-    ]
-    span = 400 + abs(sounds[0] - sounds[1]) / SLOT_STEP
-    for name, ref, cap in (("left", left, cl), ("right", right, cr)):
-        n0 = start + int(2 * RATE)
+    sounds = [first_sound(left), first_sound(right)]
+    apart = abs(sounds[0] - sounds[1])
+    span = 400 + (apart / SLOT_STEP if apart <= LATE else 0)
+    for name, ref, cap, first in (
+        ("left", left, cl, sounds[0]),
+        ("right", right, cr, sounds[1]),
+    ):
+        n0 = start + max(int(2 * RATE), math.ceil(first / SLOT_STEP))
         tau, _, _ = best_tau(ref, cap, start, n0, FIT, span, 1.0)
         tau, g, r = best_tau(ref, cap, tau, n0, FIT, 1.0, 0.02)
         taus[name] = (tau, g)
@@ -290,6 +372,60 @@ def check_play(
     )
     out["seamless"] = out["locked"] and all(r["seamless"] for r in out["seams"])
     # The SFX scan covers the whole play: from its start to where it stops.
+    if not hdr.looping:
+        tau0 = max(t for t, _ in taus.values())
+        end = math.ceil(tau0 + len(left) / SLOT_STEP)
+        quiet = end + round(TAIL * RATE)
+        ends = {
+            name: (
+                last_sound(ref, *taus[name], start, end),
+                next(
+                    (
+                        i
+                        for i in range(min(quiet, len(cap)) - 1, start, -1)
+                        if abs(cap[i]) > STOP_LEVEL
+                    ),
+                    start,
+                ),
+            )
+            for name, ref, cap in (("left", left, cl), ("right", right, cr))
+        }
+        for name, ref, cap in (("left", left, cl), ("right", right, cr)):
+            # Past the launching press's effect to the end. In 1/64 steps, as the slot
+            # plays: S3_21's treble leaves -40 dB against exact interpolation.
+            n0, last = start + int(2 * RATE), min(end, len(cap))
+            at = max(n0, start + math.ceil(first_sound(ref) / SLOT_STEP))
+            p0 = round(-taus[name][0] * SLOT_UNITS)
+            p0 = min(
+                range(p0 - 80, p0 + 81),
+                key=lambda p: slot_residual(ref, cap, p, at, min(at + FIT // 5, last)),
+            )
+            out[f"{name}_resid_db"] = 10 * math.log10(
+                slot_residual(ref, cap, p0, n0, last)
+            )
+            begin = start + round(EFFECT_MAX * RATE)  # the press's effect is over
+            slips, judged = slot_slips(ref, cap, p0, taus[name][1], begin, last)
+            # how many, of how many, and the time left after the last one
+            out[f"{name}_blocks"] = [
+                len(judged),
+                (last - begin) // WIN,
+                round((end - max(judged, default=begin) - WIN) / RATE, 2),
+            ]
+            out.setdefault("slips", []).extend(slips)
+        out["play_end"] = end
+        out["last_sound"] = ends  # of the host decode, of the capture
+        out["scan_complete"] = quiet <= min(len(cl), len(cr))
+        out["stops_early"] = any(b < a - END_OFF for a, b in ends.values())
+        out["sounds_on"] = any(b > a + END_OFF for a, b in ends.values())
+        out["seamless"] = (
+            out["locked"]
+            and out["scan_complete"]
+            and not (out["stops_early"] or out["sounds_on"] or out["slips"])
+            and max(out["left_resid_db"], out["right_resid_db"]) < MATCH_DB
+        )
+        # two blocks more: the last whole block in the scan holds the song's end
+        out.update(scan_events(cl, cr, left, right, taus, start, end + 2 * WIN))
+        return out
     last = seams[-1][2] if seams else hdr.loop_end
     tau0 = min(t for t, _ in taus.values())
     end = play_end(cl, cr, round(tau0 + last / SLOT_STEP) + WIN)
@@ -376,6 +512,10 @@ def check(
     at = int(search_from * RATE)  # past the BIOS start-up sound
     ref_l, ref_r = adp.playback(blob, 0)
     cap_both, ref_both = both(cl, cr), both(ref_l, ref_r)
+    if first_sound(ref_l) - first_sound(ref_r) > LATE:
+        # S3_21's left channel is silent for 8 s: with the launching press's effect in
+        # it, both channels sound at once long before the song's own do.
+        cap_both, ref_both = cr, array("h", ref_r)
     for w in wraps:
         start = (
             locate_play(cl, ref_l, int(near * RATE))
@@ -398,6 +538,9 @@ TAIL = 7.0  # seconds: songs_gate.sh lets a song play 8 s past its last wrap
 MATCH_DB = -40  # a play whose residual is above this does not match
 
 
+END_OFF = 441  # output samples (10 ms) by which a one-shot's last sound may differ
+
+
 def plays_match(plays: Sequence[dict[str, Any]], keyed: int) -> bool:
     """The channels are together and match the host decode to each play's end,
     which is not early, and the only differences heard are the effects keyed:
@@ -405,6 +548,7 @@ def plays_match(plays: Sequence[dict[str, Any]], keyed: int) -> bool:
     events = [e for p in plays for e in p["events"]]
     return (
         all(p["locked"] and p["scan_complete"] and not p["stops_early"] for p in plays)
+        and not any(p.get("sounds_on") or p.get("slips") for p in plays)
         and all(max(p["left_resid_db"], p["right_resid_db"]) < MATCH_DB for p in plays)
         and len(events) == keyed
         and all(

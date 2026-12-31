@@ -7,6 +7,17 @@
 - The first form of that check was wrong: Yaul's start writes to `.data` before any code of ours, so it now runs in `.ctor`.
 - Next: two reviewers. For `M4.3`: *SoR3* must stop its sound driver before it leaves, since the launcher is staged over its core pack.
 
+## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)
+
+- [Record](research/m4.2b-speed.md). One longest search with a cold list costs 232.70 cycles (limit 258), a line of Low WRAM 49.00 more than one of High WRAM (limit 50). The first run decided. Of a frame that is 3.5 to 4.0% on average and at most 17.6% (Modelled from the budget's counts); no share is over its limit, so the lift need not stop for speed.
+- `saturn/spanbench/` holds the bench, `tools/saturn/spanbench.py` makes its list and the table. It is ready for the next console kit. A first image was not run: link-time optimization had moved Yaul's purge into the cached loop (D-170).
+- The pass holds for this search only, over one aligned list of 12 B entries. Two reviewers timed *SoR2*'s `sat_spak_lookup_range` in the same bench: 404 cycles, 381 to 390 inline, a clear miss. The `M4.2` card now forbids it for the lifted code.
+- Open: a console, and cold code ([known unknowns](docs/known_unknowns.md)).
+
+## 2026-12-31 — M4.1g-songs: `main` with the packs and the disc merged in (Saturn emulator)
+
+- [Record](research/m4.1g-sor3-songs.md), section 2. Review round 3 was clean. The player, its driver and the streams did not change with the merge; `sat_pak.c` did, but only in how it lists directories. `S3_12` and `S3_1C` run again on it pass on both cart settings.
+
 ## 2026-12-31 — M4.1f-disc: the full disc without the filler, on today's `main` (Host, Emulator)
 
 - [Record](research/m4.1f-disc.md), section 5. The full disc is 366,700,544 B (349.7 MiB). Every file of its manifest is in the ISO at its size and CRC-32. In Mednafen, without a cartridge, the switch check passes, and the Sound Room plays the 44 samples with three *SoR3* cartridges and with Japan's alone.
@@ -31,6 +42,12 @@
 - Colin: "SOR1 can finish fully with no issues. The audio, whether streamed or synth, works fine." `M3.3-hardware` and the roll-up `M3.3` are Done ([record](research/m3.3-hardware-signoff.md), which also lists what he did not report).
 - Later the same day: "SoR2 Stage 1 music plays fine now too." So a console takes the drive pause before each read. The cause of the earlier silence stays unknown.
 - Colin lifted *SoR3*'s pause. Next: `M4.1e-budget`, the planted mistakes and review round 28.
+
+## 2026-12-30 — M4.1g-songs: review round 2 worked in, `main` merged, all songs again (Saturn emulator)
+
+- [Record](research/m4.1g-sor3-songs.md). `audio_gate.py --wraps 0` without `--keyed` said PASS for a song cut short or a recording that ends too soon. It now judges the end by itself. The 68 runs were always judged on it.
+- `main`'s Streamed player is newer (`M3.3-stream`, D-167) than the one in those runs, so all 34 songs were run again on the merged code (`b2e66955`): 68 of 68 pass, and the player never had to try a play again.
+- The loudest 100 ms beside the effects, up to 49.2 of 50 RMS, is the end of an effect, not the song; without effects the loudest is 23.9.
 
 ## 2026-12-28 — B3 compiler and SDK screen
 
@@ -78,6 +95,14 @@
 - Review round 8: the clip's timer changes 1.3 s after its start, not 1.1 s; "about 23 s" stands. How the time of the full buffer was measured is put right, and that part of the record is shorter. No code changed.
 - Review rounds 9 and 10: clean, gate met. In round 10 a reviewer planted a block that stops by itself at its first full buffer in `S2_00` (Emulator, 4 MiB, reviewer's own copy): the old code's music ends after about 21 s and then repeats every 128 ms, as in the clip; the final code plays again 33 VBlanks after the last sector, with no gap, also when the block stops at every full buffer. It shows what such a fault sounds like, not that it is what happened. *SoR1* whole with 4 MiB is unchanged (42 and 1).
 - Next: a kit with it, and Colin's look at the pause menu if the music goes off again.
+
+## 2026-12-27 — M4.1g-songs: *SoR3*'s songs in Mednafen (Saturn emulator)
+
+- [Record](research/m4.1g-sor3-songs.md). All 34 songs play as the host decodes them, on `none` and `extram4`: 68 of 68 runs pass. The first run of all failed `S3_21`, through two faults of the gate, now mended (its left channel comes in after 8 s; its treble is over the limit against an exact interpolation, which the slot does not do).
+- `songs_gate.sh` takes `GAME=3`. Songs that do not loop are compared to their end, and 7 s of silence must follow. *SoR1*'s and *SoR2*'s rules are as they were.
+- `S3_12` failed because its rejoin fell just after a drum and three notes begin, where the rule on steps cannot tell the music from a click. The loop now begins 4 frames later, and `S3_19`'s, which failed at 2 of 50 sampling positions on the host, 2 frames later. The music is the same, the rule unchanged. Nobody has listened.
+- Two streams have new hashes; `local/m41-audio/streams` must follow at the merge.
+- Review round 1 corrected: the gate timed a song that does not loop once, 2 s in, so that a sample lost later in a low-pitched song passed. It now holds the time in every 100 ms, in each channel, and the nine songs were run again: 18 of 18 runs pass, with no 100 ms off the time. The table's residual was the one at the start of a looping song; the worst beside a seam now has its own column (`S3_13` -44.2 dB is the worst of all).
 
 ## 2026-12-27 — M4.1e-budget: does *SoR3* fit, and how? (Host)
 

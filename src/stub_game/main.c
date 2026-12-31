@@ -40,6 +40,8 @@
 #endif
 #if SAT_PACK_GAME == 1
 #define SAT_AUDIO_SFX_PAK "SOR1/SFX.PAK"
+#elif SAT_PACK_GAME == 3
+#define SAT_AUDIO_SFX_PAK "SOR3/SFX.PAK"
 #else
 #define SAT_AUDIO_SFX_PAK "SOR2/SFX.PAK"
 #endif
@@ -82,7 +84,7 @@ self_check(void)
     __asm__("" : "+r"(image)); /* a fixed address, not an object GCC can size */
     d->self_bytes = me->byte_size;
     d->self_crc = sat_crc32(image, me->byte_size);
-    (&d->self_sor1)[SOR_GAME_ID - 1]++;
+    ++*(SOR_GAME_ID == 1 ? &d->self_sor1 : SOR_GAME_ID == 2 ? &d->self_sor2 : &d->self_sor3);
     d->self_bad += d->self_crc != me->crc32;
 }
 

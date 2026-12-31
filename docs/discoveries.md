@@ -2299,6 +2299,10 @@ In `AUDIO` this is the 45th song (`.` and `..` take 68 B, a song 44): 68 + 45 ×
 **Repaired in `M4.1f-disc`** (2026-12-27; Host, and Saturn emulator on discs with 45 and 77 songs). `list_sector_read` in `sat_pak.c`, which hands Yaul each sector, makes such a record's length one byte less. The walk then takes it and still goes on to the next sector. Sectors without such a record are handed over as they are, and the pinned Yaul is not changed. The filler file that `SOR3_PACKS=1` put on the disc until then is gone. Records: [m4.1f-disc.md](../research/m4.1f-disc.md); how it was found, [m4.1e-sor3-packs.md](../research/m4.1e-sor3-packs.md), section 6.
 The same code passes over a folder whose name is one letter, as if it were `.` or `..` (read in the code, not run). No disc of ours has one.
 
+## D-165 — Mednafen's SCSP slot interpolates in steps of 1/64 of a sample (M4.1g-songs, 2026-12-27)
+
+**Confirmed (Saturn emulator, Mednafen 1.32.1, one recording of `S3_21`).** Played at 1,486 / 2,048 stream samples per output sample, the recording leaves -58 dB against the host's decoding when the position between two samples is cut to 6 bits, and -34, -41 and -43 dB with 5 bits, 7 bits and exactly. So a test that interpolates exactly finds up to about -40 dB of difference in a song with much treble, with nothing wrong. `audio_gate.py` uses the steps for songs that do not loop. A real Saturn was not measured. Record: [m4.1g-sor3-songs.md](../research/m4.1g-sor3-songs.md), section 2.
+
 ## D-166 — Nothing on the screen survives a program switch: Yaul clears both VDPs' memory at every start (M1.3-polish, 2026-12-27)
 
 **Confirmed (code of the pinned Yaul; Emulator).** `__vdp_init` runs before `user_init`. It sets `TVMD` to 0 and clears VDP2 VRAM and CRAM, VDP1 VRAM and both frame buffers. So a picture that the launcher leaves is lost, though the hardware would keep it.
@@ -2326,3 +2330,9 @@ Both GCC 14 header configurations produced the same -O2 pack probe image.
 
 **Confirmed (Saturn emulator, `none` and `extram4`; a stub with a pad, not *SoR3*'s code).** Nothing in Low WRAM below the music's ring (`0x002CF000`) is needed once the launcher has begun a switch, so an image can be staged from `0x00200000`. The started program's CRC-32 of its own image in High WRAM equals the file's at every start. *SoR3* alone uses this; the other programs keep 400 KiB at `0x00250000`.
 Yaul's start writes to `.data` before `user_init`: a program that checks its own image must do so in `.ctor`, which `crt0` calls first. **Not covered:** a console. Record: [m4.2a-image.md](../research/m4.2a-image.md).
+
+## D-170 — Link-time optimization copies Yaul's "uncached" functions into cached code (M4.2b-speed, 2026-12-31)
+
+**Confirmed (Host: disassembly of two builds with the pinned Yaul).** `cpu_cache_area_purge` is marked `__uncached_function` and lies at `0x2602A0B6` in the bench's image, so that it runs past the cache. Called directly, it was copied into the caller at `0x06004A0C` instead, and ran from the cache there: the mark is a section, and a copy in the caller does not keep it.
+A call through a `volatile` pointer keeps it uncached (`k_purge` in `saturn/spanbench/main.c`). Code that relies on such a function running uncached must look at the disassembly. Whether the finished games have such copies was not looked at.
+**Confirmed (Saturn emulator, full cache emulation).** The function does clear the lines it is given: 114 searches in a purged list cost 34.7 cycles more each than in a warm one, 6.6 for each line read. Record: [m4.2b-speed.md](../research/m4.2b-speed.md).

@@ -381,3 +381,13 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1f-disc` | 10 | `7994090e` (branch, `main` merged in) | 0 | 1: the record names the wrong commit for five of section 4's discs | No | Mended. Both rebuilt the full disc and Japan's to the recorded hashes |
 | `M4.1f-disc` | 11 | `c07eeb3d` (branch) | 0 | 0 | Yes (5 in all, 1 in a row) | B: the switch-check disc rebuilt to its hash, 16 of 16 |
 | `M4.1f-disc` | 12 | `c07eeb3d` (branch) | 0 | 0 | Yes (6 in all, 2 in a row) | **Done.** B: the Sound Room with three cartridges also on `extram4`, 44 samples, 0 errors |
+| `M4.1g-songs` | 2 | `a8fbf842` (branch) | 1: `audio_gate.py --wraps 0` without `--keyed` passes a song cut 50 ms early or a recording that ends 1 s after it | None; both note that the runs are of the player before `M3.3-stream` | No | With the author |
+| `M4.1g-songs` | 3 | `b211d370` (branch) | 0 | 0 | Yes (1 in all) | Remarks on two texts, mended with the merge of `main` |
+| `M4.1g-songs` | 4 | `a0d8c72c` (branch, `main` merged in) | 0 | 0 | Yes (2 in all, 2 in a row) | |
+| `M4.1g-songs` | 5 | `a0d8c72c` (branch) | 0 | 0 | Yes (3 in all, 3 in a row) | **Done.** B: a *SoR1* and a *SoR2* song through the changed gate, 4 of 4 pass |
+| `M4.2b-speed` | 1 | `8c12ee36` (branch) | 1: the record did not say that the pass depends on a faster search than *SoR2*'s, which misses in the same bench (404 cycles) | 2: "a console 10% slower would still pass" holds only while `L` is at most 51; the budget lost its label Hypothesis for the counts | No | Mended, texts only; both reproduced the image and the table, B also the run |
+| `M4.2b-speed` | 2 | `135f2faa` (branch) | 2: the ledger said that A too had run the image; the record said that nothing was changed after the first run, but a comment was | 0 | No | Mended, texts only. B repeated the comparison with *SoR2*'s search independently |
+| `M4.2b-speed` | 3 | `3a992b54` (branch) | 0 | 2: two older texts still call the price open; a sentence on B's own runs could be read wrongly | No | Mended, texts only. A ran the committed image: the same screen, byte for byte |
+| `M4.2b-speed` | 4 | `ac356a93` (branch) | 0 | 0 | Yes (1 in all) | B's two wordings taken over |
+| `M4.2b-speed` | 5 | `cda4e9da` (branch) | 0 | 0 | Yes (2 in all, 2 in a row) | A: four other links, `S` 232 to 233, `L` 49 |
+| `M4.2b-speed` | 6 | `cda4e9da` (branch) | 0 | 0 | Yes (3 in all, 3 in a row) | **Done.** A: five links made to collide in the cache, `S` 231 to 255, `L` 49: all pass |
