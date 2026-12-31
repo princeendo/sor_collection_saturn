@@ -15,6 +15,7 @@ from tools.decomp.sor3_m42 import (
     cell,
     closest,
     closure,
+    left_out,
     link,
     neighbours,
 )
@@ -79,6 +80,15 @@ def test_a_state_in_another_routines_table_is_a_routine() -> None:
     assert pairs == [(0x104, 0x200)]
     assert inner_entries(routines) == {0x104}
     assert inner_entries(routines, dispatch_targets(routines, pairs)) == set()
+
+
+def test_a_table_is_read_to_the_code_after_it() -> None:
+    """At $10: code, no code, nothing, code; then code that would read as an address."""
+    words = (0, 0, 0, 0, 0x100, 0x200, 0, 0x104, 0x108)
+    rom = b"".join(w.to_bytes(4, "big") for w in words)
+    code = {0x20, 0x100, 0x104, 0x108}
+    assert left_out(rom, code, 0x10, ["000100"]) == ["000104"]
+    assert left_out(rom, code, 0x10, ["000100", "000104"]) == []
 
 
 def _program(code: str, *starts: int) -> Any:

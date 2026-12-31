@@ -7,6 +7,7 @@
 - Little can be reused: 85 routines (2,193 instructions) are at least half alike to one of *SoR2*'s lifted ones.
 - `verify_coverage.py` takes `@routine JP $......`. Where Japan's code differs from the USA's (200 rows), a function needs both tags.
 - Review round 1 (2 reviewers, 14 issues, all confirmed): the object passes now come after all handlers, eight states of kind `$B8` were missing, the size gate's count now knows the stages' entries, and routines split in one edition only are joined.
+- Review round 2 (four small issues, all confirmed): the USA's handler of kind `$68` (`$0081CA`) was missing among the needs of the object passes; `skips` now also marks ten routines whose code shows it. No count of the queue moved.
 - Next: two reviewers; then `M4.2d-harness`.
 
 ## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)

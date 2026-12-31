@@ -9,7 +9,7 @@
 # 4. tools/decomp/sor3_m42.py: the triage and the queue.
 #
 # Usage: tools/decomp/sor3_m42.sh OUT_DIR
-#   JOBS  routes that run at once, default 6: then about 10 minutes
+#   JOBS  routes that run at once, default 6: then 4 to 10 minutes
 # Writes OUT_DIR/{never-ran-triage,lift-queue}.tsv; copy them to research/m4.2-*.tsv.
 set -eu
 

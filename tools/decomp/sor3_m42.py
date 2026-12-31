@@ -31,7 +31,7 @@ import argparse
 import json
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -99,11 +99,12 @@ EXTRA = {
     "eu": USA_STAGES.split(),
 }
 # The table of the kinds' handlers, and the jumps that find it by $02211A / $022E92, a
-# place inside code: callgraph.py names only the two others.
+# place inside code: callgraph.py names only the two others. Last, the handlers that it
+# does not take as the table's: kind $68, after $66's address of data.
 KINDS = {
-    "us": (0x022136, (0x01162E, 0x022038, 0x022074)),
-    "jp": (0x022EAE, (0x011850, 0x022DA4, 0x022DE0)),
-    "eu": (0x022136, (0x01162E, 0x022038, 0x022074)),
+    "us": (0x022136, (0x01162E, 0x022038, 0x022074), (0x0081CA,)),
+    "jp": (0x022EAE, (0x011850, 0x022DA4, 0x022DE0), ()),
+    "eu": (0x022136, (0x01162E, 0x022038, 0x022074), (0x0081CA,)),
 }
 FRAME_WAIT = {"us": 0x0011B8, "jp": 0x002202, "eu": 0x0011B8}
 NEVER = (99, "-", 0, "")
@@ -251,6 +252,21 @@ def taken(graph: Graph) -> list[tuple[int, int]]:
     return out
 
 
+def left_out(
+    rom: bytes, code: Container[int], base: int, entries: Iterable[str]
+) -> list[str]:
+    """The table's longwords, up to the code after it, that lead to code and are none of
+    its ``entries``."""
+    out = []
+    for at in range(base, len(rom), 4):
+        if at in code:
+            break
+        to = int.from_bytes(rom[at : at + 4], "big")
+        if to in code:
+            out.append(f"{to:06X}")
+    return sorted({*out} - {*entries})
+
+
 def edition(name: str, run_dir: Path) -> Edition:
     path = run_dir / name / f"sor3_manifest_{name}.json"
     manifest = json.loads(path.read_text())
@@ -259,9 +275,12 @@ def edition(name: str, run_dir: Path) -> Edition:
     graph.build([int(r["start"], 16) for r in routines if r["how"] == "extra"])
     if json.loads(json.dumps(graph.manifest())) != manifest:
         raise SystemExit(f"{path} is not what callgraph.py makes now")
-    base, sites = KINDS[name]
+    base, sites, more = KINDS[name]
     kinds = next(t for t in manifest["tables"] if int(t["base"], 16) == base)
     kinds["sites"] += [f"{s:06X}" for s in sites]
+    kinds["entries"] += [f"{e:06X}" for e in more]
+    if out := left_out(graph.data, graph.code, base, kinds["entries"]):
+        raise SystemExit(f"{name}: handlers of kinds left out: {out}")
     ed = Edition(name, graph, manifest)
     ed.read(run_dir / name)
     ed.named = taken(graph)
@@ -520,11 +539,15 @@ def queue(
             if int(r["start"], 16) == FRAME_WAIT[ed.name]
         )
         waits = ed.waits | {owner[s] for c in call if (s := int(c, 16)) in owner}
+        # ADDQ #4 or #8,A7 right before an RTS, where no route may have come.
+        drops = (b"\x58\x4f\x4e\x75", b"\x50\x4f\x4e\x75")
+        data = ed.graph.data
+        skips = ed.skips | {e for pc, e in owner.items() if data[pc : pc + 4] in drops}
         for e in ed.lift:
             if (a := key(e)) in within:
                 if e not in ed.joined:
                     runs[a] = min(runs[a], ed.first.get(e, NEVER))
-                sets = {"waits": waits, "skips": ed.skips}
+                sets = {"waits": waits, "skips": skips}
                 notes[a] |= {note for note, found in sets.items() if e in found}
         for at in ed.pushed & owner.keys():
             inside = "" if at == owner[at] else f"={address(at + JAPAN * (ed is jp))}"
