@@ -5,7 +5,9 @@
 
 #include <yaul.h>
 
+#include "sat_cd.h"
 #include "sat_diag.h"
+#include "sat_loading.h"
 #include "sat_pak.h"
 #include "sat_video.h"
 
@@ -21,13 +23,42 @@ enum { ICON_LEFT = 9, ICON_RIGHT = 10, ICON_SOUND = 12, ICON_GALLERY = 13, ICON_
 static sat_spak_t s_pak;
 static bool s_pak_ok; /* false: the boxes keep the covers they have */
 
+static void (*s_also)(void);
+
+void
+ui_shelf_during_load(void (*also)(void))
+{
+    s_also = also;
+}
+
+/* sat_pak_read, with s_also's time inside the drive's. */
+static bool
+read_pak(const sat_pak_loc_t *loc)
+{
+    void (*const also)(void) = s_also;
+    s_also = NULL;
+    if (also != NULL) {
+        const uint32_t sectors = sat_pak_sector_round(loc->size) / 2048u;
+        const bool playing = sat_cd_play(loc->fad, sectors);
+        also();
+        uint32_t done = 0u;
+        for (int got = 0; playing && got >= 0 && done < sectors; done += got > 0) {
+            got = sat_cd_take((uint8_t *)PAK_ADDR + 2048u * done, SAT_CD_SILENCE, SAT_CD_SILENCE);
+        }
+        if (done == sectors) {
+            return true;
+        }
+    }
+    return sat_pak_read(loc->fad, loc->size, (void *)PAK_ADDR);
+}
+
 static const char *
 load_pak(void)
 {
     sat_pak_loc_t loc;
     s_pak_ok = false;
     if (!sat_pak_find("GALLERY/COVERS.PAK", &loc) || sat_pak_sector_round(loc.size) > PAK_LIMIT ||
-        !sat_pak_read(loc.fad, loc.size, (void *)PAK_ADDR)) {
+        !read_pak(&loc)) {
         return "GALLERY/COVERS.PAK unreadable";
     }
     cpu_cache_purge();
@@ -329,6 +360,14 @@ boxes_frame(const shelf_t *s)
 #define V2_TEXT_CELL VDP2_VRAM_ADDR(3, 0)
 #define V2_BACK      VDP2_VRAM_ADDR(3, 0x10000)
 #define CELL_NO(addr) (((addr) & 0x7FFFFUL) / 32u)
+/* The loading screen's cover: 16 x 22 cells of 32,768 colours, an empty one after them,
+ * and their map. The bar's cells follow the font (sat_loading.h). */
+#define V2_COVER_CELL VDP2_VRAM_ADDR(0, 0x8000)
+#define V2_COVER_MAP  VDP2_VRAM_ADDR(1, 0x8000)
+#define COVER_COLS (BOX_W / 8u)
+#define COVER_ROWS (BOX_H / 8u)
+_Static_assert(SAT_LOADING_BAR_CHARS == V2_TEXT_CELL + 32u * 2u * 96u, "the bar's cells follow the font");
+_Static_assert(SAT_LOADING_BAR_PAL == PAL_BAR, "the bar is in the menu bar's colours");
 
 enum { PAL_NEAR, PAL_FAR, PAL_NEAR_WET, PAL_FAR_WET, PALS = PAL_BAR + 1 }; /* then ui_shelf.h's text colours */
 #define RGB(r, g, b) ((uint16_t)(0x8000u | (b) << 10 | (g) << 5 | (r)))
@@ -502,7 +541,7 @@ text_frame(const shelf_t *s, const sat_save_t *save, const char *note, const cha
     if (s->message != NULL || note != NULL) {
         ui_centre(26u, PAL_RED, s->message != NULL ? s->message : note);
     } else if (s->screen < SHELF_CARD) {
-        ui_centre(26u, PAL_GREY, "LEFT RIGHT: CHOOSE   A: OPEN");
+        ui_centre(26u, PAL_GREY, "LEFT RIGHT: CHOOSE  A: OPEN  Y: MUSIC");
     }
     ui_text_show();
     return true;
@@ -606,14 +645,23 @@ draw_font(const uint8_t *font)
         }
         put_cell(V2_TEXT_CELL + 32u * g, px);
     }
+    for (unsigned full = 0; full <= 8u; full++) { /* the loading bar's, `full` pixels of it */
+        uint8_t px[8][8];
+        for (unsigned y = 0; y < 8u; y++) {
+            for (unsigned x = 0; x < 8u; x++) {
+                px[y][x] = y == 0u || y == 7u ? 0u : x < full ? 1u : 2u;
+            }
+        }
+        put_cell(SAT_LOADING_BAR_CHARS + 32u * full, px);
+    }
 }
 
 static void
-cell_layer(vdp2_scrn_t screen, vdp2_vram_t map, vdp2_vram_t cells, uint8_t priority)
+cell_layer(vdp2_scrn_t screen, vdp2_scrn_ccc_t colours, vdp2_vram_t map, vdp2_vram_t cells, uint8_t priority)
 {
     const vdp2_scrn_cell_format_t f = {
         .scroll_screen = screen,
-        .cc_count = VDP2_SCRN_CCC_PALETTE_16,
+        .cc_count = colours,
         .character_size = 1,
         .pnd_size = 2,
         .auxiliary_mode = 0,
@@ -652,9 +700,9 @@ setup_video(const uint8_t *font, const uint8_t *icons)
 #undef BANK
 #undef NA
 #undef RW
-    vdp2_vram_control_set(&ctl);
+    vdp2_vram_control_set(&ctl); /* which clears a bit of the colour RAM's mode */
+    vdp2_cram_mode_set(1); /* Yaul's own: a game's start sets it again under the loading screen (sat_loading_take checks) */
     vdp2_vram_cycp_set(&cycp);
-    vdp2_cram_mode_set(0);
     for (unsigned p = 0; p < PALS; p++) {
         for (unsigned i = 0; i < 4u; i++) {
             MEMORY_WRITE(16, VDP2_CRAM_MODE_0_OFFSET(0, p, i + 1u), k_colours[p][i]);
@@ -665,8 +713,8 @@ setup_video(const uint8_t *font, const uint8_t *icons)
     for (unsigned i = 0; i < 64u * 64u; i++) {
         MEMORY_WRITE(32, V2_TEXT_MAP + 4u * i, CELL_NO(V2_TEXT_CELL));
     }
-    cell_layer(VDP2_SCRN_NBG0, V2_CITY_MAP, V2_CITY_CELL, 1u);
-    cell_layer(VDP2_SCRN_NBG1, V2_TEXT_MAP, V2_TEXT_CELL, 6u);
+    cell_layer(VDP2_SCRN_NBG0, VDP2_SCRN_CCC_PALETTE_16, V2_CITY_MAP, V2_CITY_CELL, 1u);
+    cell_layer(VDP2_SCRN_NBG1, VDP2_SCRN_CCC_PALETTE_16, V2_TEXT_MAP, V2_TEXT_CELL, 6u);
     vdp2_sprite_priority_set(0, 3);
     vdp2_scrn_display_set(VDP2_SCRN_NBG0_DISP | VDP2_SCRN_NBG1_DISP);
 
@@ -705,6 +753,7 @@ const char *
 ui_shelf_reload(void)
 {
     const char *const problem = load_pak();
+    sat_video_wait_vblank(); /* the read ends anywhere in a frame, and a late plot would run into the next */
     ui_frame_start();
     return problem;
 }
@@ -781,4 +830,83 @@ void
 ui_shelf_redraw(void)
 {
     memset(&s_told, 0xFF, sizeof(s_told)); /* no shelf looks like this */
+}
+
+/* --- the loading screen: the cover (NBG0), the text and the bar (NBG1), the city (NBG3) --- */
+
+static vdp2_registers_t s_shelf_regs;
+
+static void
+draw_cover(const uint8_t *cover)
+{
+    const uint32_t empty = V2_COVER_CELL + 128u * COVER_COLS * COVER_ROWS;
+    for (unsigned i = 0; i < 64u * 64u; i++) {
+        MEMORY_WRITE(32, V2_COVER_MAP + 4u * i, CELL_NO(empty));
+    }
+    for (unsigned r = 0; r < COVER_ROWS; r++) {
+        for (unsigned c = 0; c < COVER_COLS; c++) {
+            const uint32_t cell = V2_COVER_CELL + 128u * (COVER_COLS * r + c);
+            for (unsigned y = 0; y < 8u; y++) {
+                copy_longs(cell + 16u * y, cover + 2u * (BOX_W * (8u * r + y) + 8u * c), 16u);
+            }
+            MEMORY_WRITE(32, V2_COVER_MAP + 4u * (64u * (r + 1u) + (COLS - COVER_COLS) / 2u + c), CELL_NO(cell));
+        }
+    }
+}
+
+void
+ui_loading_show(uint8_t edition, uint32_t bytes)
+{
+    const uint8_t *const cover = s_pak_ok ? entry((uint32_t)edition << 4 | FACE_FRONT, FRONT_BYTES) : NULL;
+    if (cover == NULL) {
+        return; /* the shelf stays, then black */
+    }
+    draw_cover(cover);
+    s_shelf_regs = *vdp2_regs_get();
+    /* 32,768 colours take four reads of the cells a cell; the name reads come first, the
+     * others where the manual's table 3.4 allows them after a name read at T0 or T1. The game
+     * reads the note (bank A1) while the picture is shown: the CPU has slots too. */
+#define NA VDP2_VRAM_CYCP_NO_ACCESS
+#define COVER VDP2_VRAM_CYCP_CHPNDR_NBG0
+#define RW VDP2_VRAM_CYCP_CPU_RW
+    const vdp2_vram_cycp_t cycp = { .pt = {
+        { .t0 = VDP2_VRAM_CYCP_PNDR_NBG3, .t1 = NA, .t2 = NA, .t3 = RW, .t4 = COVER, .t5 = COVER, .t6 = COVER, .t7 = COVER },
+        { .t0 = VDP2_VRAM_CYCP_PNDR_NBG0, .t1 = VDP2_VRAM_CYCP_PNDR_NBG1, .t2 = NA, .t3 = RW, .t4 = NA, .t5 = NA, .t6 = NA, .t7 = NA },
+        { .t0 = NA, .t1 = RW, .t2 = RW, .t3 = RW, .t4 = VDP2_VRAM_CYCP_CHPNDR_NBG3, .t5 = NA, .t6 = NA, .t7 = NA },
+        { .t0 = NA, .t1 = RW, .t2 = RW, .t3 = RW, .t4 = NA, .t5 = VDP2_VRAM_CYCP_CHPNDR_NBG1, .t6 = NA, .t7 = NA },
+    } };
+#undef RW
+#undef COVER
+#undef NA
+    vdp2_vram_cycp_set(&cycp);
+    cell_layer(VDP2_SCRN_NBG0, VDP2_SCRN_CCC_RGB_32768, V2_COVER_MAP, V2_COVER_CELL, 5u);
+    cell_layer(VDP2_SCRN_NBG3, VDP2_SCRN_CCC_PALETTE_16, V2_CITY_MAP, V2_CITY_CELL, 1u);
+    vdp2_scrn_scroll_x_set(VDP2_SCRN_NBG3, (fix16_t)((s_cam / 16 & 511) << 16));
+    vdp2_scrn_display_set(VDP2_SCRN_NBG0_DISP | VDP2_SCRN_NBG1_DISP | VDP2_SCRN_NBG3_DISP);
+
+    ui_text_clear();
+    ui_centre(24u, PAL_YELLOW, shelf_title(shelf_game_of(edition), edition));
+    ui_put(SAT_LOADING_ROW, 8u, PAL_WHITE, false, "LOADING");
+    for (unsigned c = 0; c < SAT_LOADING_BAR_CELLS; c++) {
+        s_text[SAT_LOADING_ROW][SAT_LOADING_BAR_COL + c] = (uint32_t)PAL_BAR << 16 | CELL_NO(SAT_LOADING_BAR_CHARS);
+    }
+    ui_text_show();
+    sat_video_wait_vblank(); /* the cover's copy ends anywhere in a frame, and a late plot would leave the boxes a frame longer */
+    ui_list_begin(); /* no boxes */
+    memset(&s_cmds[s_ncmds], 0, sizeof(s_cmds[0]));
+    vdp1_cmdt_end_set(&s_cmds[s_ncmds++]);
+    sat_video_commit(s_cmds, (uint16_t)s_ncmds);
+    sat_loading_begin(bytes);
+}
+
+void
+ui_loading_hide(void)
+{
+    if (!sat_loading_up()) {
+        return;
+    }
+    sat_loading_cancel();
+    *vdp2_regs_get() = s_shelf_regs;
+    memset(s_shown, 0xFF, sizeof(s_shown)); /* the bar moved behind this copy */
+    ui_shelf_redraw();
 }

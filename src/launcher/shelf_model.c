@@ -322,6 +322,10 @@ shelf_step(shelf_t *s, sat_save_t *save, uint16_t pressed)
     }
     const bool enter = (pressed & (SAT_BTN_A | SAT_BTN_C | SAT_BTN_START)) != 0u;
     s->message = NULL;
+    if ((pressed & SAT_BTN_Y) != 0u && s->screen <= SHELF_TABS) {
+        save->menu_music_off ^= 1u;
+        return SHELF_NONE;
+    }
     switch (s->screen) {
     case SHELF_CARD:
         return card_step(s, save, pressed);

@@ -10,8 +10,12 @@
 #include <string.h>
 
 #include "sat_audio.h"
+#include "sat_loading_bar.h"
 #include "sat_pak.h"
 #include "sor1_game.h"
+
+void sat_loading_take(uint32_t bytes); /* sat_loading.h, which has Yaul */
+void sat_loading_read(uint32_t bytes);
 
 static const char *const k_name[SOR1_PACKS] = { "SOR1/CORE.PAK", "SOR1/PLAYERS.PAK", "SOR1/ART.PAK", "SOR1/SFX.PAK" };
 static sor1_sat_load_t s_load;
@@ -48,8 +52,14 @@ bool sor1_sat_load(uint8_t *const at[SOR1_PACK_SFX], const uint32_t room[SOR1_PA
         s_load.name = "SOR1"; /* no listing, so not one pack's fault */
         return false;
     }
+    uint32_t all = 0u;
+    for (unsigned p = 0; p < SOR1_PACKS; p++) {
+        if (sat_pak_find(k_name[p], &loc)) all += p == SOR1_PACK_SFX ? SAT_BAR_BANK(loc.size) : loc.size;
+    }
+    sat_loading_take(all);
     for (unsigned p = 0; p < SOR1_PACK_SFX; p++) {
         if (!found(p, room[p], &loc)) return false;
+        sat_loading_read(loc.size);
         if (!sat_pak_read(loc.fad, loc.size, at[p])) return fault(p, SOR1_PACK_UNREAD, loc.size, room[p]);
         sor1_sat_load_sync();
         if ((p == SOR1_PACK_CORE ? sor1_open_core : sor1_open_pack)(at[p], loc.size) != SAT_SPAK_OK) {
@@ -61,6 +71,7 @@ bool sor1_sat_load(uint8_t *const at[SOR1_PACK_SFX], const uint32_t room[SOR1_PA
     enum { SFX_ROOM = 2048 + SAT_AUDIO_SFX_BANK_END - SAT_AUDIO_SFX_BANK };
     sat_audio_mode_report_t mode;
     if (!found(SOR1_PACK_SFX, SFX_ROOM, &loc)) return false;
+    sat_loading_read(SAT_BAR_BANK(loc.size));
     const bool table = sat_audio_init(k_name[SOR1_PACK_SFX]);
     if (table) (void)sat_audio_set_mode(SAT_AUDIO_STREAMED, &mode);
     if (!table || mode.bank_bytes == 0u || mode.bank_crc != mode.pak_crc) {

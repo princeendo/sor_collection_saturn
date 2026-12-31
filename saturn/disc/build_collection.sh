@@ -21,6 +21,9 @@
 #                        -DSAT_BOOT_TRACE: boot stage colours for a console
 #                        diagnosis; -DSAT_CD_DIRTY_TEST: a misrouted CD filter
 #                        before the reset (both sat_hw.h / sat_hw.c, EXP-0101)
+#                        -DSAT_CD_LOG=n, -DSAT_CD_TEST: a list of the CD's
+#                        plays, and plays of the music that are refused, fall
+#                        silent or end short (sat_cd.c, EXP-0103)
 #   LINK_LAYOUT=yaul     link with the pinned yaul.x instead of sor.x: the
 #                        game BINs then carry .bss and fail the 400 KiB cap
 #   AUDIO_DIR=DIR        put DIR/AUDIO/*.ADP and DIR/SOR2/SFX.PAK on the disc
@@ -52,7 +55,8 @@
 #                        there; verify_sor3_packs.py reads them back, and AUDIO_DIR
 #                        must have given an .ADP for every SoR3 music request. A
 #                        failure stops the build. The launcher's Sound Room plays
-#                        SFX.PAK and the songs; SOR3.BIN is a stub and reads nothing
+#                        SFX.PAK and the songs; SOR3.BIN is a stub and reads nothing.
+#                        *_ALL.PAK are for its late reads
 #   SOR_INPUTS=DIR       the inputs folder instead of local/inputs/ (in the
 #                        repository; a test uses one cartridge's links)
 #   PAD_PROFILE=n        verification: a scripted run's port profile (0 QoL,
