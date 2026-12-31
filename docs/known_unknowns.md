@@ -21,7 +21,7 @@ history and their original verification scope; they are not all active jobs.
 | Does Yaul's `cdfs_filelist_read` follow a directory extent longer than one sector (more than about 40 records)? The `sat_pak` contract needs 192 files a directory. | `M2.3-load`: host `cdfs` shim test and a 130-file `AUDIO/` disc image. |
 | Which player art blocks does character select's animation use in all? The routes read 38,464 B in 30 blocks, but Blaze showed 16 blocks against 3 for Skate. A complete set would let `MENU.PAK` carry select art and drop the 489,472 B select-entry read. | Optional `M2.3-load` follow-up (static enumeration); until then select holds all four `P_*.PAK`. |
 | How large are the final trilogy streams, metadata/`MANIFEST.BIN` (`8,192 B` cap) and disc, including the 26th *SoR2* track `S2_00` and gallery? | `M1.1`, `M1.3-sound`, and `REL-001-build` measure and enforce fit; historical `111.6 MiB` describes the 25-stream `M2.1b` *SoR2* set, not the 26-track or trilogy set. |
-| Do the native timeline, bottom-row clear, audio decoder/streaming and BUP behavior hold on Colin's hardware? | M2.3-hardware, M3.3-hardware, M4.3-hardware and REL-001-hardware; emulator results do not close them. |
+| Do the native timeline, bottom-row clear, audio decoder/streaming and BUP behavior hold on Colin's hardware? | M2.3-hardware, M3.3-hardware, M4.3-hardware and REL-001-hardware; emulator results do not close them. *SoR1* played to its end with both sound modes on 2026-12-30 (`M3.3-hardware`); its saves are not reported. |
 
 ## Prior investigations and scoped results
 

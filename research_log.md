@@ -1,5 +1,10 @@
 # Research Log
 
+## 2026-12-30 — M3.3-hardware: Colin accepts *SoR1* on the console (Hardware)
+
+- Colin: "SOR1 can finish fully with no issues. The audio, whether streamed or synth, works fine." `M3.3-hardware` and the roll-up `M3.3` are Done ([record](research/m3.3-hardware-signoff.md), which also lists what he did not report).
+- Still open on the console: *SoR2*'s Stage 1 music on `SOR1-M33E`. *SoR3* stays paused.
+
 ## 2026-12-28 — B3 compiler and SDK screen
 
 [EXP-0104](research/experiments/EXP-0104/README.md) tested 23 units and 15 SH-2 probes. Keep Yaul -O2. GCC 14 produced identical probe images with either header set. No memory credit or SoR3 changes.
