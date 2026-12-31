@@ -6,11 +6,11 @@
  * @mutant y > 0x200 => y >= 0x200
  * @mutant ^ sor3_r8(object + 0x0Fu) => 
  * @mutant (flags & 8u) == 0u => true
- * @try A0+0.w=1..2 A0+1E.b=10..11
- * @try A0+5B.b=4 A0+0F.b=0..1 A0+7C.w=E100 FFE100.w=0..2 FFE102.l=20048100 FFE106.b=1 FFE107.l=F0058201 FFE10B.b=2
- * @try A0+2.w=2C0..340/20 A0+1E.b=10..18/8 A0+5B.b=0..1
- * @try A0+2.w=FF00..FF08/8 A0+1E.b=10
- * @try A0+6.w=100..200/20 A0+1E.b=10
+ * @try A0+12.l!=0 A0+0.w=1..2 A0+1E.b=10..11
+ * @try A0+12.l!=0 A0+5B.b=4 A0+0F.b=0..1 A0+7C.w=E100 FFE100.w=0..2 FFE102.l=20048100 FFE106.b=1 FFE107.l=F0058201 FFE10B.b=2
+ * @try A0+12.l!=0 A0+2.w=240..2C0/40 A0+1E.b=10..18/8 A0+5B.b=0..1
+ * @try A0+12.l!=0 A0+2.w=FF00..FF08/8 A0+1E.b=10
+ * @try A0+12.l!=0 A0+6.w=100..200/20 A0+1E.b=10
  */
 #include "sor3_b002.h"
 #include "sor3_spec.h"

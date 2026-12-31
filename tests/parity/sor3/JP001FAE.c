@@ -1,4 +1,5 @@
 /*
+ * @returns A0
  * @mutant (held & 0x80u) => (held & 0x40u)
  * @mutant at + 2u => at + 1u
  * @mutant first == second => first != second
@@ -9,6 +10,5 @@
 #include "sor3_spec.h"
 
 SOR3_SPEC(JP001FAE) {
-    sor3_jp_pad_read(in->a[0], in->a[1], in->a[2]);
-    return true;
+    return sor3_jp_pad_read(in->a[0], in->a[1], in->a[2]) == ref->end.a[0];
 }

@@ -1,29 +1,32 @@
-"""Check lifted rows of SoR3's queue against the original, in all three editions (M4.2d).
+"""Check lifted rows of SoR3's queue against the original in all editions (M4.2d).
 
     ./invenv.sh python -m tools.decomp.sor3_parity --batch 1
 
-checks every row of the queue's batch 1; ``--rows 01C8F6 JP001FAE`` some rows only. For a
-row, ``tests/parity/sor3/ROW.c`` holds the adapter (``tests/parity/sor3_spec.h``) and, in its
-first comment, one directive a line; docs/m4.2-lifting-guide.md says when to use which:
+checks every row of the queue's batch 1; ``--rows 01C8F6 JP001FAE`` some rows only. For
+a row, ``tests/parity/sor3/ROW.c`` holds the adapter (``tests/parity/sor3_spec.h``) and,
+in its first comment, one directive a line; docs/m4.2-lifting-guide.md says when to use
+which:
 
     @returns D0.w A1 Z        what callers read after the return
     @unread D3 why            a caller seems to read it and does not use it
     @try [from ROW] VALUES    more replays with chosen values, from this row's captures
                               or from another's (for a row that no route ran)
-    @unreached PLACES why     what no replay can run: 01C90C, 01C900-01C910, 01C8FE>01C906
+    @unreached PLACES why     what no replay can run: 01C90C, 01C900-01C910,
+                              01C8FE>01C906
     @mutant OLD => NEW        a change of the row's C that some replay must reject
     @dead FFF800 FFF9FF why   work RAM that nothing reads
     @waits N                  frame waits to run through (8)
     @leaves A6                it ends with JMP (A6)
     @interrupt                an interrupt handler
     @unreplayable why         captures that the interpreter cannot replay
-    @faults 015D88 why        after this instruction the original can run off into no code;
-                              the C must stop there (SOR3_STOP_FAULT), and a replay show it
+    @faults 015D88 why        after this instruction the original can run off into
+                              no code; the C must stop there (SOR3_STOP_FAULT), and
+                              a replay must show it
     @without jp why           an edition that has no state to replay
 
 A row passes if in each of its editions every replay agrees, if the replays ran every
-instruction of its own and took every target of its computed jumps that the manifest or a
-route knows (``sor3_rows.py``), and if a replay rejects each mutant.
+instruction of its own and took every target of its computed jumps that the manifest or
+a route knows (``sor3_rows.py``), and if a replay rejects each mutant.
 
 Everything it makes lies in local/sor3-lift/: ``packs`` and ``rows.json`` once for all,
 ``caps/bNNN`` (the captures of a batch: delete them when it is done) and ``build``.
@@ -60,10 +63,9 @@ KEPT = 4  # random captures of an entry on a route, beside its first calls
 LIMIT = 300  # seconds for one run
 JOBS = max(1, (os.cpu_count() or 4) - 2)
 INCLUDES = (GAME, REPO / "src" / "common", REPO / "tests" / "parity", MDRT)
-CFLAGS = (
-    "-std=c11 -g -O1 -Wall -Wextra -Werror -DSOR3_CHECKED -DSOR3_LATE_READS "
-    "-DSOR3_PACKS_MAX=400u -DSOR3_SPANS_MAX=20000u -DSOR_GAME_ID=3"
-).split()
+CFLAGS = ["-std=c11", "-g", "-O1", "-Wall", "-Wextra", "-Werror"]
+CFLAGS += ["-DSOR3_CHECKED", "-DSOR3_LATE_READS", "-DSOR_GAME_ID=3"]
+CFLAGS += ["-DSOR3_PACKS_MAX=400u", "-DSOR3_SPANS_MAX=20000u"]
 SANITIZE = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"]
 PLACE = r"(?:JP|EU)?[0-9A-F]{6}"
 
@@ -167,8 +169,8 @@ def mutate(source: str, row: str, old: str, new: str) -> str:
 
 
 def cartridge_literals(source: str, data: Iterable[int]) -> list[str]:
-    """Numbers in C that are an address of cartridge data which the file's rows name, but
-    for the lines that give such an address its name."""
+    """Numbers in C that are an address of cartridge data which the file's rows name,
+    but for the lines that give such an address its name."""
     named = {x for x in data if x & (x + 1) and x & (x - 1)}  # no masks
     out = []
     code = re.sub(r"/\*.*?\*/", lambda m: "\n" * m[0].count("\n"), source, flags=re.S)
@@ -186,7 +188,9 @@ def inside(source: str, row: str) -> list[str]:
     return [f"{jp.strip()}{at}" for jp, at in found]
 
 
-def with_inner(row: Mapping[str, Any], inner: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+def with_inner(
+    row: Mapping[str, Any], inner: Iterable[Mapping[str, Any]]
+) -> dict[str, Any]:
     """The facts of a row and of the rows inside it, as one."""
     out = {**row, "insns": {}, "jumps": {}}
     parts = [row, *inner]
@@ -273,8 +277,19 @@ def play(route: str, command: Sequence[str | Path], pictures: Path) -> None:
     end = re.search(r"^# end: (\d+) frames", text, re.M)
     assert options and end
     *flags, region = options[1].split()
-    done = run([*command, "--no-ppm", "--script", script, *flags, region,
-                INPUTS / ROMS[route[:2]], pictures], cwd=REPO)  # fmt: skip
+    done = run(
+        [
+            *command,
+            "--no-ppm",
+            "--script",
+            script,
+            *flags,
+            region,
+            INPUTS / ROMS[route[:2]],
+            pictures,
+        ],
+        cwd=REPO,
+    )
     shutil.rmtree(pictures, ignore_errors=True)
     if done.returncode or not re.search(rf"{end[1]} frames.*faulted=0", done.stdout):
         raise SystemExit(f"{route}: {done.stdout[-600:]}{done.stderr[-600:]}")
@@ -285,8 +300,14 @@ def first_calls(home: Path, facts: Mapping[str, Any]) -> Path:
     instructions first ran."""
     out = home / "first"
     tool, key = capture_tool(home)
-    maps = {ed: "".join(f"{int(pc):X} {r['at'][ed]:X}\n" for r in facts.values()
-                        for pc in r["insns"].get(ed, {})) for ed in ROMS}  # fmt: skip
+    maps = {
+        ed: "".join(
+            f"{int(pc):X} {r['at'][ed]:X}\n"
+            for r in facts.values()
+            for pc in r["insns"].get(ed, {})
+        )
+        for ed in ROMS
+    }
     key = digest((), key, *maps.values())
     if (out / "key").exists() and (out / "key").read_text() == key:
         return out
@@ -295,8 +316,16 @@ def first_calls(home: Path, facts: Mapping[str, Any]) -> Path:
     for ed, text in maps.items():
         (out / f"{ed}.map").write_text(text)
     with ThreadPoolExecutor(JOBS) as pool:
-        list(pool.map(lambda r: play(r, [tool, "first", out / f"{r[:2]}.map", out / r],
-                                     out / f"{r}.pictures"), ROUTES))  # fmt: skip
+        list(
+            pool.map(
+                lambda r: play(
+                    r,
+                    [tool, "first", out / f"{r[:2]}.map", out / r],
+                    out / f"{r}.pictures",
+                ),
+                ROUTES,
+            )
+        )
     (out / "key").write_text(key)
     return out
 
@@ -368,18 +397,26 @@ class Batch:
         self.facts = facts
         self.caps = capture(home, name, entries, facts)
         common = [REPO / "src/common" / f for f in ("sat_spak.c", "sat_crc32.c")]
-        sources = [*sorted(GAME.glob("*.c")), *common, REPO / "tests/parity/sor3_parity.c"]
+        sources = [
+            *sorted(GAME.glob("*.c")),
+            *common,
+            REPO / "tests/parity/sor3_parity.c",
+        ]
         sources += [MDRT / "m68k.c"]
         with ThreadPoolExecutor(JOBS) as pool:
             made = pool.map(self.build.object, sources)
             self.objects = dict(zip(sources, made, strict=True))
-            made = pool.map(lambda r: self.build.object(
-                SPECS / f"{r.name}.c", None, "-Wno-unused-parameter"), rows)  # fmt: skip
+            made = pool.map(
+                lambda r: self.build.object(
+                    SPECS / f"{r.name}.c", None, "-Wno-unused-parameter"
+                ),
+                rows,
+            )
             self.specs = list(made)
         self.program = self.build.program([*self.objects.values(), *self.specs])
 
     def files(self, ed: str, at: int) -> list[Path]:
-        """The captures of an entry. The USA's serve Europe too: work RAM is the same."""
+        """The captures of an entry. The USA's serve Europe too (same RAM)."""
         routes = [r for r in ROUTES if r.startswith(ed)]
         found = [self.caps / r / f"{at:06X}.caps" for r in routes]
         found = [f for f in found if f.exists()]
@@ -401,8 +438,17 @@ class Batch:
             options += ["--try", ",".join(map(str, files)) or "-", values]
         options += ["--late"] if self.late else []
         one_ = pack_sor3.EDITIONS[ed]
-        command = [program, row.name, f"{at:X}", INPUTS / ROMS[ed], self.packs / one_.file,
-                   self.packs / one_.whole, ran, *self.files(ed, at), *options]  # fmt: skip
+        command: list[str | Path] = [
+            program,
+            row.name,
+            f"{at:X}",
+            INPUTS / ROMS[ed],
+            self.packs / one_.file,
+            self.packs / one_.whole,
+            ran,
+            *self.files(ed, at),
+            *options,
+        ]
 
         def limit() -> None:
             resource.setrlimit(resource.RLIMIT_CPU, (LIMIT, LIMIT))
@@ -424,11 +470,17 @@ class Batch:
             out.append(f"{ed} {text.strip()}")
         left, idle = missing(row.facts, ran, row.spec.unreached)
         if left and good:
-            shown = ", ".join(left[:12]) + (f" and {len(left) - 12} more" * (len(left) > 12))
-            out.append(f"  {len(left)} of {len(want(row.facts, list(ran)))} "
-                       f"instructions and jumps not run: {shown}")  # fmt: skip
+            shown = ", ".join(left[:12]) + (
+                f" and {len(left) - 12} more" * (len(left) > 12)
+            )
+            out.append(
+                f"  {len(left)} of {len(want(row.facts, list(ran)))} "
+                f"instructions and jumps not run: {shown}"
+            )
         if idle and good:
-            out.append(f"  @unreached, but it ran or is not the row's: {', '.join(idle)}")
+            out.append(
+                f"  @unreached, but it ran or is not the row's: {', '.join(idle)}"
+            )
         return good and not left and not idle, "\n".join(out)
 
     def reject(self, row: Row, mutant: tuple[str, str]) -> bool:
@@ -450,8 +502,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--file", help="only the batch's rows that go into this file")
     ap.add_argument("--rows", nargs="+", default=[])
     ap.add_argument("--no-mutants", action="store_true")
-    ap.add_argument("--late", action="store_true",
-                    help="with no pack open: all data through the late reads")  # fmt: skip
+    ap.add_argument(
+        "--late", action="store_true", help="no pack open: all data by the late reads"
+    )
     args = ap.parse_args(argv)
     queue = queue_rows()
     names = [
@@ -464,7 +517,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         raise SystemExit(f"rows of the queue: {names}")
     facts = json.loads((HOME / "rows.json").read_text())
     rows, bad = [], 0
-    owner = {}  # a row that is code inside another: which
+    owner: dict[str, str] = {}  # a row that is code inside another: which
     for n in names:
         source = GAME / queue[n]["file"]
         if (SPECS / f"{n}.c").exists() and source.exists():
@@ -487,9 +540,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         except SystemExit as e:
             raise SystemExit(f"{n}: {e}") from e
     for source in {r.source for r in rows}:
-        data = [x for f in facts.values() if f["file"] == source.name for x in f["data"]]
+        data = [
+            x for f in facts.values() if f["file"] == source.name for x in f["data"]
+        ]
         if found := cartridge_literals(source.read_text(), data):
-            print(f"{source.name}: addresses of the cartridge without a name: {found}")
+            print(f"{source.name}: cartridge addresses without a name: {found}")
             bad += 1
     name = f"b{args.batch:03}" if args.batch is not None else "rows"
     start = time.monotonic()
@@ -506,8 +561,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not args.no_mutants and not args.late:
             start = time.monotonic()
             todo = [(r, m) for r in rows for m in r.spec.mutants]
-            for (row, m), no in zip(todo, pool.map(lambda t: batch.reject(*t), todo),
-                                    strict=True):  # fmt: skip
+            for (row, m), no in zip(
+                todo, pool.map(lambda t: batch.reject(*t), todo), strict=True
+            ):
                 if not no:
                     bad += 1
                     print(f"FAIL {row.name}: no replay rejects {m[0]} => {m[1]}")

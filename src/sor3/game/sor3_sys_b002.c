@@ -20,13 +20,15 @@ enum {
 };
 
 /* @routine $000C52
- * Rows of cells to a plane. `rows` and `columns` are less one. */
-void sor3_cells_rows(uint32_t src, uint32_t command, uint16_t rows, uint16_t columns) {
+ * Rows of cells to a plane. `rows` and `columns` are less one. Returns the command for the
+ * row after. */
+uint32_t sor3_cells_rows(uint32_t src, uint32_t command, uint16_t rows, uint16_t columns) {
     const uint32_t n = columns + 1u;
     for (uint32_t row = 0u; row <= rows; row++, src += 2u * n, command += NEXT_ROW) {
         sor3_dev_write(SOR3_VDP_CTRL, command, 4u);
         sor3_dev_cells(sor3_data(src, 2u * n), n);
     }
+    return command;
 }
 
 /* @routine $000C72
@@ -40,8 +42,8 @@ void sor3_cells_fill(uint16_t cell, uint32_t command, uint16_t rows, uint16_t co
 
 /* @routine JP $001FAE
  * Japan's reading of a pad: the buttons held and the new ones of the first eight, then the
- * same for the four that a pad of six has more. */
-void sor3_jp_pad_read(uint32_t pad, uint32_t port, uint32_t demo) {
+ * same for the four that a pad of six has more. Returns the next pad's place. */
+uint32_t sor3_jp_pad_read(uint32_t pad, uint32_t port, uint32_t demo) {
     sor3_dev_write(port + 6u, 0x40u, 1u);
     sor3_dev_write(port, 0x40u, 1u);
     const uint32_t first = sor3_dev_read(port, 1u) & 0x3Fu;
@@ -82,6 +84,7 @@ void sor3_jp_pad_read(uint32_t pad, uint32_t port, uint32_t demo) {
         if (first == second) sor3_w8(pad, 0x10u); /* no pad */
     }
     if (sor3_r8(DEMO) != 0u) sor3_w16(pad, 0u);
+    return pad + 2u;
 }
 
 /* @routine $000EE4
@@ -116,8 +119,9 @@ void sor3_vdp_fill32(uint32_t value) {
 }
 
 /* @routine $0010F6
- * 32 bytes to work RAM. */
-void sor3_copy32(uint32_t src, uint32_t dst) { memcpy(&g_wram[dst & 0xFFFFu], sor3_data(src, 32u), 32u); }
+ * 32 bytes to work RAM. The two overlap where a caller moves a list
+ * down by 4 bytes. */
+void sor3_copy32(uint32_t src, uint32_t dst) { memmove(&g_wram[dst & 0xFFFFu], sor3_data(src, 32u), 32u); }
 
 /* @routine $001120
  * 80 bytes to the VDP. */

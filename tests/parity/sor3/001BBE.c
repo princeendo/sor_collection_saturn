@@ -1,8 +1,12 @@
 /*
- * @mutant + 8u) & 0xF8u => + 8u) & 0x78u
+ * @try D2.w=140..240 D3.w=100
+ * @try D2.w=0..100 D3.w=100
+ * @try D2.w=100 D3.w=20..200
+ * @mutant + 8u) & 0xF8u => + 8u) & 0xF0u
  * @mutant ^ 0x0800u => 
  * @mutant px >= 0x1C0u => px > 0x1C0u
- * @try FFF606.w=4F..50 A3.l=FFFFF478..FFFFF480/8
+ * @try FFF606.w=4F A3.l=FFFFF478
+ * @try FFF606.w=50 A3.l=FFFFF480
  */
 #include "sor3_b002.h"
 #include "sor3_spec.h"

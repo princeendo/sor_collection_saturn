@@ -25,13 +25,27 @@ def build(tmp_path: Path, late: bool, packs: str | None = None) -> Path:
     code.write_text(packs or (GAME / "sor3_packs.c").read_text())
     exe = tmp_path / f"data-{late}-{packs is None}"
     subprocess.run(
-        [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O1", f"-I{GAME}",
-         f"-I{ROOT / 'src/common'}", *(["-DSOR3_LATE_READS"] if late else []),
-         str(ROOT / "tests/c/test_sor3_data.c"), str(code), str(GAME / "sor3_data.c"),
-         str(GAME / "sor3_late.c"), str(ROOT / "src/common/sat_spak.c"),
-         str(ROOT / "src/common/sat_crc32.c"), "-o", str(exe)],
+        [
+            compiler,
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O1",
+            f"-I{GAME}",
+            f"-I{ROOT / 'src/common'}",
+            *(["-DSOR3_LATE_READS"] if late else []),
+            str(ROOT / "tests/c/test_sor3_data.c"),
+            str(code),
+            str(GAME / "sor3_data.c"),
+            str(GAME / "sor3_late.c"),
+            str(ROOT / "src/common/sat_spak.c"),
+            str(ROOT / "src/common/sat_crc32.c"),
+            "-o",
+            str(exe),
+        ],
         check=True,
-    )  # fmt: skip
+    )
     return exe
 
 
@@ -55,8 +69,10 @@ def test_the_open_packs_make_one_list(tmp_path: Path) -> None:
         ("jp", 0x1470, ("Axel", "Blaze"), None),
     ):
         parts = pack_sor3.contents(layout, name)
-        kinds = {k.lower(): int(v, 16) for k, v in
-                 layout["editions"][name]["players"].items()}  # fmt: skip
+        kinds = {
+            k.lower(): int(v, 16)
+            for k, v in layout["editions"][name]["players"].items()
+        }
         ids = [0, pack_sor3.SONGS, *(0x100 | kinds[p.lower()] for p in players)]
         ids += [place | p for p in (0, 2) if place | p in parts]
         files, spans = [], []
@@ -76,8 +92,13 @@ def test_the_open_packs_make_one_list(tmp_path: Path) -> None:
         text = "".join(f"{x} {n}\n" for x, n in asked)
 
         def answers(exe: Path, text: str, files: list[str] = files) -> list[str]:
-            return subprocess.run([str(exe), "list", *files], input=text, text=True,
-                                  capture_output=True, check=True).stdout.split()  # fmt: skip
+            return subprocess.run(
+                [str(exe), "list", *files],
+                input=text,
+                text=True,
+                capture_output=True,
+                check=True,
+            ).stdout.split()
 
         assert answers(good, text) == ["same" if t else "stop" for t in there]
         assert all(there[: 2 * len(every)])

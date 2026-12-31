@@ -60,7 +60,7 @@ def test_the_steps_are_those_of_sat_spak_lookup_range(tmp_path: Path) -> None:
         [
             compiler,
             *("-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", f"-I{tmp_path}"),
-            *(f"-I{ROOT / 'src/common'}", f"-I{ROOT / "src/sor3/game"}"),
+            *(f"-I{ROOT / 'src/common'}", f"-I{ROOT / 'src/sor3/game'}"),
             str(ROOT / "tests/c/test_spanbench_search.c"),
             str(ROOT / "src/common/sat_crc32.c"),
             *("-o", str(exe)),

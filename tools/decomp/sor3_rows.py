@@ -25,6 +25,8 @@ from typing import Any
 
 from tools.decomp.editions import Alignment, Program
 from tools.decomp.sor3_m42 import (
+    PAST_END,
+    READ_JUMPS,
     REPO,
     ROMS,
     SOUND_BASE,
@@ -32,19 +34,23 @@ from tools.decomp.sor3_m42 import (
     edition,
     joined,
     reduced,
+    words_to,
 )
 
 QUEUE = REPO / "research" / "m4.2-lift-queue.tsv"
 
 
 def queue_rows(path: Path = QUEUE) -> dict[str, dict[str, str]]:
-    """The queue by name of row: ``0011B8``, or ``JP001FAE`` for Japan's own."""
+    """The queue by name of row: ``0011B8``, or ``JP001FAE`` for Japan's own. A second
+    entry that is one routine with the row (column ``joined``) has a name too."""
     head, *lines = path.read_text().splitlines()
     names = head.split("\t")
     out = {}
     for line in lines:
         row = dict(zip(names, line.split("\t"), strict=True))
-        out[row["entry"].replace(" ", "").replace("$", "")] = row
+        for entry in (row["entry"], row["joined"]):
+            if entry != "-":
+                out[entry.replace(" ", "").replace("$", "")] = row
     return out
 
 
@@ -63,7 +69,9 @@ def leads(ed: Edition) -> dict[int, set[int]]:
             insn = ed.graph.decode(int(site, 16))
             if insn is not None and insn.kind in ("jump", "call"):
                 out[int(site, 16)] |= {int(e, 16) for e in t["entries"]}
-    for to, site in ed.jumps:
+    for site in PAST_END[ed.name]:
+        out[site] &= words_to(ed.graph.data, ed.graph.code, site + 2)
+    for to, site in [*ed.jumps, *READ_JUMPS[ed.name]]:
         out[site].add(to)
     return out
 
@@ -89,11 +97,28 @@ def table(us: Edition, jp: Edition, eu: Edition) -> dict[str, dict[str, Any]]:
     to = {"us": leads(us), "jp": leads(jp), "eu": leads(eu)}
     out: dict[str, dict[str, Any]] = {}
     for name, row in queue_rows().items():
-        at = {"jp": int(name[2:], 16)} if name.startswith("JP") else {
-            ed: partner[ed][int(name, 16)]
-            for ed in ROMS
-            if int(name, 16) in partner[ed]
-        }  # fmt: skip
+        if row["entry"].replace(" ", "").replace("$", "") != name:
+            # A second entry: its instructions are the row's.
+            eds = ("jp",) if name.startswith("JP") else ("us", "eu")
+            at = {ed: int(name.removeprefix("JP"), 16) for ed in eds}
+            none: dict[str, Any] = {ed: {} for ed in eds}
+            out[name] = {
+                "at": at,
+                "file": row["file"],
+                "insns": none,
+                "jumps": {ed: [] for ed in eds},
+                "data": [],
+            }
+            continue
+        at = (
+            {"jp": int(name[2:], 16)}
+            if name.startswith("JP")
+            else {
+                ed: partner[ed][int(name, 16)]
+                for ed in ROMS
+                if int(name, 16) in partner[ed]
+            }
+        )
         here: dict[str, Any] = {"at": at, "file": row["file"], "insns": {}, "jumps": {}}
         for ed, start in at.items():
             p, called = programs[ed], names[ed]

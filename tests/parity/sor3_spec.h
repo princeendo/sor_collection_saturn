@@ -37,11 +37,11 @@ static inline bool sor3_flag(const replay_result_t *ref, char flag) {
     return (ref->end.sr >> bit & 1u) != 0u;
 }
 
-#define SOR3_SPEC(row)                                                              \
-    static bool sor3_spec(const replay_state_t *in, const replay_result_t *ref);    \
-    __attribute__((constructor)) static void sor3_spec_add(void) {                  \
-        sor3_spec_register(#row, sor3_spec);                                        \
-    }                                                                               \
-    static bool sor3_spec(const replay_state_t *in, const replay_result_t *ref)
+#define SOR3_SPEC(row)                                                                \
+    static bool sor3_spec_##row(const replay_state_t *in, const replay_result_t *ref); \
+    __attribute__((constructor)) static void sor3_spec_add_##row(void) {               \
+        sor3_spec_register(#row, sor3_spec_##row);                                     \
+    }                                                                                  \
+    static bool sor3_spec_##row(const replay_state_t *in, const replay_result_t *ref)
 
 #endif /* SOR3_SPEC_H */

@@ -1,4 +1,5 @@
 /*
+ * @returns D0.w
  * @try FFFF00.l=? x4
  * @try FFFF00.l=0
  * @mutant 41u => 43u

@@ -1,4 +1,5 @@
 /*
+ * @try FFFB13.b!=0 D0.b=? x8
  * @mutant at + 2u => at + 1u
  * @mutant & 0x80u => & 0x40u
  */

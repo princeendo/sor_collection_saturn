@@ -161,13 +161,14 @@ static void reference(const replay_state_t *in) {
                 g_ref_waits++;
             }
         }
-        if (pc + 1u >= g_rom_size) {
+        const bool sound = pc == SOUND_TICK || pc == SOUND_REQUEST || pc == SOUND_START;
+        if (!sound && pc + 1u >= g_rom_size) {
             g_ref_off = last;
             break;
         }
         last = pc;
         uint16_t op;
-        if (pc == SOUND_TICK || pc == SOUND_REQUEST || pc == SOUND_START) {
+        if (sound) {
             const bool request = pc == SOUND_REQUEST;
             if (g_ref.write_count == REPLAY_MAX_WRITES || !replay_in_wram(cpu.a[7])) break;
             g_ref.writes[g_ref.write_count++] = (replay_write_t){pc, request ? cpu.d[0] : 0u, 4u, 0u};
@@ -573,14 +574,15 @@ static uint32_t random32(void) {
 
 /* One value of a --try: TARGET.SIZE=VALUE, all hexadecimal. TARGET is D3, A0, FFF705 or
  * A0+4E (work RAM where A0 points); SIZE b, w or l. VALUE is a number, LO..HI or LO..HI/STEP
- * (each value in turn, with each of the others), or ? (random). */
+ * (each value in turn, with each of the others), or ? (random). TARGET.SIZE!=VALUE leaves out the
+ * states in which it has that value (before the others are set). */
 typedef struct {
     int reg;         /* 0-15, -1 none: work RAM at `at`, plus register `base` if not -1 */
     int base;
     uint32_t at;
     unsigned size;
     uint32_t lo, hi, step;
-    bool random;
+    bool random, unless;
 } set_t;
 
 static set_t set_parse(const char *s, size_t n) {
@@ -588,9 +590,11 @@ static set_t set_parse(const char *s, size_t n) {
     if (n >= sizeof text) goto bad;
     memcpy(text, s, n);
     text[n] = '\0';
-    char *const eq = strchr(text, '=');
-    if (eq == NULL || eq - text < 3 || eq[-2] != '.') goto bad;
+    char *eq = strchr(text, '=');
     set_t v = {.reg = -1, .base = -1, .step = 1u};
+    v.unless = eq != NULL && eq != text && eq[-1] == '!';
+    if (v.unless) memmove(eq - 1, eq, strlen(eq) + 1u), eq--;
+    if (eq == NULL || eq - text < 3 || eq[-2] != '.') goto bad;
     v.size = eq[-1] == 'b' ? 1u : eq[-1] == 'w' ? 2u : eq[-1] == 'l' ? 4u : 0u;
     if (v.size == 0u) goto bad;
     eq[-2] = '\0';
@@ -636,6 +640,14 @@ static void set_apply(const set_t *v, uint32_t value, replay_state_t *s) {
     for (unsigned i = 0; i < v->size; i++) s->wram[(at + i) & 0xFFFFu] = (uint8_t)(value >> 8u * (v->size - 1u - i));
 }
 
+static bool has_value(const set_t *v, const replay_state_t *s) {
+    if (v->reg >= 0) return ((reg_get(s, (unsigned)v->reg) ^ v->lo) & (0xFFFFFFFFu >> (32u - 8u * v->size))) == 0u;
+    const uint32_t at = v->at + (v->base < 0 ? 0u : reg_get(s, (unsigned)v->base));
+    uint32_t is = 0u;
+    for (unsigned i = 0; i < v->size; i++) is = is << 8 | s->wram[(at + i) & 0xFFFFu];
+    return is == v->lo;
+}
+
 typedef struct {
     replay_state_t *at;
     size_t count;
@@ -665,9 +677,17 @@ static void try_out(const captures_t *from, const char *text) {
         else if (n != 0u && count < 32u) sets[count++] = set_parse(s, n);
         s += n + (s[n] == ' ');
     }
-    const size_t most = from->count < TRY_CAPTURES ? from->count : TRY_CAPTURES;
+    const replay_state_t **const fit = malloc((from->count + 1u) * sizeof *fit);
+    if (fit == NULL) abort();
+    size_t fits = 0u;
+    for (size_t c = 0; c < from->count; c++) {
+        bool out = false;
+        for (size_t i = 0; i < count; i++) out = out || (sets[i].unless && has_value(&sets[i], &from->at[c]));
+        if (!out) fit[fits++] = &from->at[c];
+    }
+    const size_t most = fits < TRY_CAPTURES ? fits : TRY_CAPTURES;
     for (size_t c = 0; c < most; c++) {
-        const replay_state_t *const base = &from->at[c * from->count / most];
+        const replay_state_t *const base = fit[c * fits / most];
         for (unsigned long r = 0; r < repeat; r++) {
             uint32_t value[32];
             for (size_t i = 0; i < count; i++) value[i] = sets[i].lo;
@@ -675,7 +695,7 @@ static void try_out(const captures_t *from, const char *text) {
                 static replay_state_t s;
                 s = *base;
                 s.pc = g_entry;
-                for (size_t i = 0; i < count; i++) set_apply(&sets[i], sets[i].random ? random32() : value[i], &s);
+                for (size_t i = 0; i < count; i++) if (!sets[i].unless) set_apply(&sets[i], sets[i].random ? random32() : value[i], &s);
                 if (check(&s, c, "try", false) && !g_ref_waited && g_ref.supported) spoil_returns(&s);
                 size_t i = 0u;
                 while (i < count && (sets[i].random || sets[i].hi - value[i] < sets[i].step)) value[i] = sets[i].lo, i++;
@@ -684,6 +704,7 @@ static void try_out(const captures_t *from, const char *text) {
             }
         }
     }
+    free(fit);
     if (g_passed == passed) {
         printf("  no replay of the try passed: %s\n", text);
         g_missing_returns++;
