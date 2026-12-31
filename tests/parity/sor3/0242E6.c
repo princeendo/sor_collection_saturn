@@ -1,5 +1,8 @@
 /*
  * @try A0+F.b=0..1
+ * @try A0+32.b=0..FF/5 A0+F.b=0..1
+ * @mutant (int8_t)b[1] => b[1]
+ * @mutant (int8_t)b[3] => b[3]
  * @mutant 8u * box => 4u * box
  * @mutant (left + => (far +
  */

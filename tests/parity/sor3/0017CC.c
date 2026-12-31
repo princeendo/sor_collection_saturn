@@ -1,7 +1,6 @@
 /*
  * @dead FFF490 FFF493 the running stream: its address here, there the place in the packed bytes
  * @dead FFF4D0 FFF4E7 what the original keeps of the packed bytes
- * @dead FFF800 FFF9FF the code table, which only the unpackers read
  * @try FFF4E8.w=0
  * @mutant left * TILE, now => now * TILE, now
  * @mutant left < 5u ? left : 5u => left < 4u ? left : 4u
@@ -14,8 +13,9 @@
 
 SOR3_SPEC(0017CC) {
     if (sor3_r16(0xFFF4E8) != 0u) sor3_w32(0xFFF490, sor3_spec_stream_before(sor3_r32(0xFFF490)));
+    const uint32_t stream = sor3_r32(0xFFF490);
     sor3_queue_send();
+    if (sor3_r16(0xFFF4E8) != 0u || (in->wram[0xF4E8] | in->wram[0xF4E9]) == 0u) return sor3_r32(0xFFF490) == stream;
     /* After a stream's last tile its place holds the next one's address. */
-    if (sor3_r16(0xFFF4E8) != 0u || (in->wram[0xF4E8] | in->wram[0xF4E9]) == 0u) return true;
     return sor3_r32(0xFFF490) == sor3_be32(&ref->end.wram[0xF490]);
 }

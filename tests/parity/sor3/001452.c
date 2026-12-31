@@ -1,5 +1,5 @@
 /*
- * @dead FFF800 FFF9FF the code table, which only the unpackers read
+ * @dead FFF800 FFF9FF the code table of the last packed stream; the C has none (known_unknowns)
  * @unreached 0014DC>00152A $001464 writes to work RAM with it
  * @unreached 0014DC>001534 $001464 writes to work RAM with it
  * @mutant n = size - at < PIECE ? size - at : PIECE => n = 32u

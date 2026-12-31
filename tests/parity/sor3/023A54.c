@@ -1,6 +1,6 @@
 /*
  * @try A0+C.w=0..60/2
- * @mutant kind == 0x18u || => 
+ * @mutant kind == 0x18u || =>
  * @mutant kind > 0x4Eu => kind > 0x4Cu
  * @mutant SOR3_ED(k_voice) | => 0x00FF0200u |
  */

@@ -1,5 +1,5 @@
 /*
- * @dead FFF800 FFF9FF the code table, which only the unpackers read
+ * @dead FFF800 FFF9FF the code table of the last packed stream; the C has none (known_unknowns)
  * @mutant (dst + at) => (dst)
  */
 #include "sor3_b001.h"

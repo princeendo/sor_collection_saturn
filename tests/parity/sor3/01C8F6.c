@@ -7,6 +7,13 @@
  * @try from 01BCD2 A0+CE.w=2 A0+F.b=0..1 A0+D6.w=140..180/20 A0+40.w=0..400/20 FFF710.w=100 A0+D8.l=FFDF00 A0+48.l=? A0+44.l=?
  * @try from 01BCD2 A0+CE.w=2 A0+F.b=0 A0+40.w=E8..E9 FFF710.w=100 A0+D8.l=FFDF00
  * @try from 01BCD2 A0+CE.w=2 A0+F.b=1 A0+40.w=258..259 FFF710.w=100 A0+D8.l=FFDF00
+ * @try from 01BCD2 A0+CE.w=0 A0+D0.w=20 A0+40.w=0..F000/1000 FFF710.w=7E00..8100/80
+ * @try from 01BCD2 A0+CE.w=0 A0+D0.w=20 A0+40.w=0..F000/1000 FFF710.w=0
+ * @try from 01BCD2 A0+CE.w=2 A0+F.b=0..1 A0+40.w=0..FFFF/1111 FFF710.w=0..FF00/FF00 A0+D8.l=FFDF00
+ * @mutant (int16_t)(uint16_t)(camera - 0x28u) => (int)(camera - 0x28u)
+ * @mutant (int16_t)(uint16_t)(camera + 0x160u) => (int)(camera + 0x160u)
+ * @mutant (uint16_t)(camera + 0x158u) => camera + 0x158u
+ * @mutant (uint16_t)(camera - 0x18u) => camera - 0x18u
  * @mutant case 0u: carry_wait(object); => case 0u: carry_edge(object);
  * @mutant camera - 0x28u => camera - 0x27u
  * @mutant camera + 0x160u => camera + 0x15Fu

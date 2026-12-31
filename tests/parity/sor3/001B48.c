@@ -1,9 +1,12 @@
 /*
  * @returns A3
  * @try D2.w=0..100 D3.w=100
- * @try D2.w=100 D3.w=100..200
+ * @try D2.w=100..200 D3.w=100
+ * @try D2.w=100 D3.w=0..200
  * @mutant px < 0x60 => px < 0x61
  * @mutant py > 0x170 => py > 0x16F
+ * @mutant py < 0x60 => py <= 0x60
+ * @mutant px > 0x1C0 => px >= 0x1C0
  * @mutant count != 0u && => count > 1u &&
  * @try FFF606.w=4F A3.l=FFFFF478
  * @try FFF606.w=50 A3.l=FFFFF480

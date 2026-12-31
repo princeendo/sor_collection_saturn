@@ -1,6 +1,7 @@
 /*
  * @try A0+70.w=EE00 FFEE00.w=0..E
- * @mutant if (!follows(part)) return; => 
+ * @try A0+70.w=EE00 FFEE00.w=7FFF..8000
+ * @mutant if (!follows(part)) return; =>
  * @mutant + 0x80u => + 8u
  */
 #include "sor3_b014.h"
