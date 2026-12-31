@@ -46,6 +46,7 @@ from tools.decomp.sor2_m22b import (
     table_pairs,
 )
 from tools.decomp.sor2_m22c import order_queue, tail_edges
+from tools.decomp.stack_walk import Walk
 from tools.decomp.verify_coverage import scan_tags
 
 REPO = Path(__file__).resolve().parents[2]
@@ -107,6 +108,19 @@ KINDS = {
     "eu": (0x022136, (0x01162E, 0x022038, 0x022074), (0x0081CA,)),
 }
 FRAME_WAIT = {"us": 0x0011B8, "jp": 0x002202, "eu": 0x0011B8}
+# Jumps through a table of words that callgraph.py reads past its end into code.
+PAST_END = {
+    "us": (0x01D008, 0x025C36),
+    "jp": (0x02689E, 0x02B1E6, 0x02E944),
+    "eu": (0x01D008, 0x025C36),
+}
+# (target, site) of the JMP (A6) that no route took: what the code before loads into A6.
+READ_JUMPS = {
+    "us": [(to, at) for to in (0x01A2D4, 0x01A2F0) for at in (0x01A412, 0x01A436)]
+    + [(0x01CBD2, 0x01CC28)],
+    "jp": [(to, at) for to in (0x01B10A, 0x01B126) for at in (0x01B248, 0x01B26C)],
+}
+READ_JUMPS["eu"] = READ_JUMPS["us"]
 NEVER = (99, "-", 0, "")
 MIN_ALIKE = 0.5  # of the instructions, for a routine of SoR2 to be named
 MIN_JOINED = 0.8  # of a routine's instructions, to make it one with its neighbour
@@ -132,9 +146,10 @@ class Edition:
     play: Counter[int] = field(default_factory=Counter)  # frames of play it ran in
     frames: int = 0  # frames of play of its routes
     jumps: set[tuple[int, int]] = field(default_factory=set)
-    pushed: set[int] = field(default_factory=set)  # may lie inside a routine
+    pushed: set[tuple[int, int]] = field(default_factory=set)  # (target, RTS)
     skips: set[int] = field(default_factory=set)
-    waits: set[int] = field(default_factory=set)
+    waits: set[int] = field(default_factory=set)  # entries called
+    back: set[int] = field(default_factory=set)  # after a call that waited
     # entry -> {entry it leads to: how}
     edges: dict[int, dict[int, str]] = field(default_factory=dict)
     named: list[tuple[int, int]] = field(default_factory=list)
@@ -142,6 +157,7 @@ class Edition:
     inner: set[int] = field(default_factory=set)
     # entry -> the one before it that it is one routine with, in another edition
     joined: dict[int, int] = field(default_factory=dict)
+    walk: Walk = field(init=False)
 
     @property
     def lift(self) -> set[int]:
@@ -161,11 +177,13 @@ class Edition:
                 elif kind == "J":
                     self.jumps.add((at, int(f[1], 16)))
                 elif kind == "R" and not after_call(self.graph.data, at):
-                    self.pushed.add(at)
+                    self.pushed.add((at, int(f[1], 16)))
                 elif kind == "S":
                     self.skips.add(at)
                 elif kind == "Y":
                     self.waits.add(at)
+                elif kind == "W":
+                    self.back.add(at)
                 elif kind == "P":
                     self.frames += int(f[0])
 
@@ -267,6 +285,59 @@ def left_out(
     return sorted({*out} - {*entries})
 
 
+def words_to(rom: bytes, code: Container[int], base: int) -> set[int]:
+    """Where the words from ``base`` up to the code after them lead, each a distance
+    from itself."""
+    out = set()
+    for at in range(base, len(rom), 2):
+        if at in code:
+            break
+        out.add(at + int.from_bytes(rom[at : at + 2], "big", signed=True))
+    return out
+
+
+def walked(ed: Edition, vectors: Iterable[int]) -> Walk:
+    """How each entry to lift leaves. Every odd way out that a run showed must be among
+    those that the walk finds."""
+    graph = ed.graph
+    targets: dict[int, set[int]] = defaultdict(set)
+    for t in ed.manifest["tables"]:
+        for site in t["sites"]:
+            targets[int(site, 16)] |= {int(e, 16) for e in t["entries"]}
+    for site in PAST_END[ed.name]:
+        targets[site] &= words_to(graph.data, graph.code, site + 2)
+    for to, site in [*ed.jumps, *READ_JUMPS[ed.name]]:
+        targets[site].add(to)
+    sound = {e for e in graph.routines if e >= SOUND_BASE}
+    walk = Walk(graph.data, graph.decode, targets, {*vectors} | sound)
+    walk.leaves.update({e: {0} for e in sound})
+    walk.run(ed.lift)
+    skips = {e for e, over in walk.leaves.items() if over - {0}}
+    if lost := (ed.skips - skips) | (ed.pushed - walk.pushed):
+        raise SystemExit(f"{ed.name}: ways out that the walk does not know: {lost}")
+    return walk
+
+
+def ways(ed: Edition) -> str:
+    """What the walk found, for the record's table."""
+    walk = ed.walk
+    called = set().union(*walk.calls.values())
+    both = {e for e in ed.lift & called if walk.entered[e]}
+    full = {e for e in both if any(words for _, (words, _) in walk.entered[e])}
+    skips = {e for e in ed.lift if walk.leaves[e] - {0}}
+
+    def names(found: Iterable[int]) -> str:
+        return " ".join(f"${e:06X}" for e in sorted(found))
+
+    return (
+        f"skips {len(skips)}, no run showed {names(skips - ed.skips)}; "
+        f"pushed addresses popped {len(walk.pushed)}, to "
+        f"{names({to for to, _ in walk.pushed})}; called and entered by a jump "
+        f"{len(both)}, with something on the stack {names(full)}, skips too "
+        f"{names(full & skips) or 'none'}; RTS to no address {names(walk.unknown)}"
+    )
+
+
 def edition(name: str, run_dir: Path) -> Edition:
     path = run_dir / name / f"sor3_manifest_{name}.json"
     manifest = json.loads(path.read_text())
@@ -284,13 +355,12 @@ def edition(name: str, run_dir: Path) -> Edition:
     ed = Edition(name, graph, manifest)
     ed.read(run_dir / name)
     ed.named = taken(graph)
-    pea = (b"\x48\x79", b"\x48\x7a")
-    ed.pushed |= {to for to, site in ed.named if graph.data[site : site + 2] in pea}
     ed.edges = link(ed.manifest, ed.jumps, ed.named)
     vectors = [int(r["start"], 16) for r in routines if r["how"] == "vector"]
     ed.reached = set(closure(ed.edges, vectors))
     jumped = [*ed.jumps, *table_pairs(manifest)]
     ed.inner = inner_entries(routines, dispatch_targets(routines, jumped))
+    ed.walk = walked(ed, vectors)
     own = owners(routines)
     held = {(int(e, 16), s) for e in kinds["entries"] for s in sites}
     if cut := {p for p in ed.jumps - held if p[1] in sites}:
@@ -460,12 +530,16 @@ def paired(
     for r in both.rows():
         y: int | None = r.get("b")
         row: dict[str, Any] = {"jp": y, "class": r["class"], "eu": "-", "jp_new": 0}
+        row["values"] = 0
         if "a" in r:
             x: int = r["a"]
             own = both.a.own[x]
             row["eu"] = differs[x]
             like = dict(both.matches(x, y)) if y is not None else {}
             new = set(both.b.own[y]) - set(like.values()) if y is not None else set()
+            if y is not None:
+                other = both.differences(x, y)
+                row["values"] = len({pc for pc, _, what in other if what == "constant"})
             row["jp_new"] = len(new)
             row["unrun"] = sum(
                 pc not in us.first
@@ -533,25 +607,27 @@ def queue(
             for e, tos in some.items():
                 all_[e] |= tos
         owner = programs[ed.name].owner
-        call = next(
-            r["callers"]
-            for r in ed.manifest["routines"]
-            if int(r["start"], 16) == FRAME_WAIT[ed.name]
-        )
-        waits = ed.waits | {owner[s] for c in call if (s := int(c, 16)) in owner}
-        # ADDQ #4 or #8,A7 right before an RTS, where no route may have come.
-        drops = (b"\x58\x4f\x4e\x75", b"\x50\x4f\x4e\x75")
-        data = ed.graph.data
-        skips = ed.skips | {e for pc, e in owner.items() if data[pc : pc + 4] in drops}
+        shown = ed.waits | {
+            owner[pc]
+            for back in ed.back
+            for pc in (back - 2, back - 4, back - 6)
+            if pc in owner and ed.graph.code[pc] == back - pc
+        }
+        read = ed.walk.reach(FRAME_WAIT[ed.name])
         for e in ed.lift:
             if (a := key(e)) in within:
                 if e not in ed.joined:
                     runs[a] = min(runs[a], ed.first.get(e, NEVER))
-                sets = {"waits": waits, "skips": skips}
-                notes[a] |= {note for note, found in sets.items() if e in found}
-        for at in ed.pushed & owner.keys():
+                notes[a] |= {"waits"} if e in shown else set()
+                notes[a] |= {"waits=read"} if e in read else set()
+                over = max(ed.walk.leaves[e], default=0)
+                notes[a] |= {"skips=2" if over > 4 else "skips"} if over else set()
+        for at in {to for to, _ in ed.walk.pushed} & owner.keys():
             inside = "" if at == owner[at] else f"={address(at + JAPAN * (ed is jp))}"
             notes[key(owner[at])].add(f"pushed{inside}")
+    for found in notes.values():
+        if "waits" in found:
+            found.discard("waits=read")
     low, high = UNPACKERS
     unpackers = {e for e in within if low <= e < high} | {*UNPACK_LISTS}
     ring = sorted(unpackers | {*UNPACK_NEEDS})
@@ -621,6 +697,7 @@ def queue(
         "insns": sum(r["insns"] for r in out if r["entry"] < JAPAN),
         "japan's own rows": sum(r["insns"] for r in out if r["entry"] >= JAPAN),
         "japan's in partners": sum(r["jp_new"] for r in out),
+        "other numbers": sum(r["values"] for r in out),
         "ran on no route": sum(r["unrun"] for r in out),
         "waves": max(r["wave"] for r in out),
         "batches": max(r["batch"] for r in out),
@@ -634,6 +711,7 @@ COLUMNS = (
     "eu",
     "insns",
     "jp_new",
+    "values",
     "unrun",
     "wave",
     "batch",
@@ -684,6 +762,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     for ed in (us, jp):
         found = triage(ed)
         print(ed.name, "never ran:", dict(Counter(r[1] for r in found)))
+        print(ed.name, "ways out:", ways(ed))
         tag = "JP " if ed is jp else ""
         lines += ["\t".join((f"{tag}${e:06X}", *rest)) for e, *rest in found]
     (args.run_dir / "never-ran-triage.tsv").write_text("\n".join(lines) + "\n")
