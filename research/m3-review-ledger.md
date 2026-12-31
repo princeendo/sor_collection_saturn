@@ -385,3 +385,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.2b-speed` | 2 | `135f2faa` (branch) | 2: the ledger said that A too had run the image; the record said that nothing was changed after the first run, but a comment was | 0 | No | Mended, texts only. B repeated the comparison with *SoR2*'s search independently |
 | `M4.2b-speed` | 3 | `3a992b54` (branch) | 0 | 2: two older texts still call the price open; a sentence on B's own runs could be read wrongly | No | Mended, texts only. A ran the committed image: the same screen, byte for byte |
 | `M4.2b-speed` | 4 | `ac356a93` (branch) | 0 | 0 | Yes (1 in all) | B's two wordings taken over |
+| `M4.2b-speed` | 5 | `cda4e9da` (branch) | 0 | 0 | Yes (2 in all, 2 in a row) | A: four other links, `S` 232 to 233, `L` 49 |
+| `M4.2b-speed` | 6 | `cda4e9da` (branch) | 0 | 0 | Yes (3 in all, 3 in a row) | **Done.** A: five links made to collide in the cache, `S` 231 to 255, `L` 49: all pass |
