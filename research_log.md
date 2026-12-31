@@ -1,5 +1,24 @@
 # Research Log
 
+## 2026-12-31 — Sanitizer startup and complete host suite (Host)
+
+macOS 26.5.2 arm64, Python 3.12.7, pytest 9.2.0. Apple Clang 17's
+`-fsanitize=address,undefined` empty main stalled before entry. macOS sample
+showed ASan examining dyld mappings, allocating through Block_copy and
+re-entering initialization while holding its lock. Homebrew LLVM 23.1.8
+selected in the virtual environment passed both doctor probes within the
+unchanged timeout. Deliberate signed overflow and heap overrun each produced
+the expected diagnostic. [Setup and rollback](docs/project_checks.md#macos-sanitizer-startup-timeout).
+
+First complete run: 1,111 passed, one failure, one skip. LLVM diagnosed two
+definitions of g_wram in the SoR2 options fixture and linked memory module.
+Removed the fixture definition and verified both compilers with the original
+assertions. Restored ymfm source, license and README from shared-local
+(24 SHA-256 checks passed). The synthetic SoR3 sound test then passed.
+Plex health passed after the read. Final `./invenv.sh pytest -ra --durations=10`
+with a fresh cache passed all 1,113 tests in 553.41 seconds. No skips.
+Optional SH-2 GCC and xorriso were absent from PATH. Host results only.
+
 ## 2026-12-31 — Storage baseline (Host)
 
 On macOS arm64, matched EXP-0104 metrics and five probe hashes, verified nine

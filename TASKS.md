@@ -1,5 +1,8 @@
 # Research and Development Tasks
 
+**2026-12-31 host validation.** Resolved the [macOS sanitizer startup timeout](docs/project_checks.md#macos-sanitizer-startup-timeout)
+in the project environment. All 1,113 tests passed with LLVM 23.1.8 and ymfm.
+
 **2026-12-31 storage review complete.** [Operating rules](AGENTS.md#storage-review-is-part-of-done)
 now apply at every closeout. EXP-0104 probes archived and scratch removed.
 Keep the active SoR3 packs, reference runs and hardware kits intact.

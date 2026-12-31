@@ -4,7 +4,6 @@
 
 #include <assert.h>
 
-uint8_t g_wram[SOR_GAME_WRAM_SIZE];
 void sor2_options_draw(void) {}
 void sor2_wait_frames(uint16_t n) { (void)n; }
 void sor2_sound_request(uint16_t id) { (void)id; }
