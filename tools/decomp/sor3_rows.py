@@ -3,9 +3,12 @@
 For each row the instructions of its own in every edition, which of the editions'
 instructions are the same one, and where its computed jumps can lead. The replays of a
 row must run each of these instructions and take each of these jumps in one edition at
-least; an instruction whose numbers differ (a constant, or an address of data or work
-RAM) in each edition with other numbers. So a constant or an address of one edition that
-the C forgot shows as a replay that fails, not as nothing.
+least, and go both ways at each conditional branch. An instruction that is not alike
+in all editions they must run in each edition where it is another one: with another
+constant, another address of data or work RAM, a jump, call or branch to other code, or
+other code right before or after it (where one edition has instructions that another one
+leaves out). So what the C forgot of one edition shows as a replay that fails or that is
+missing, not as nothing.
 
 Needs what ``sor3_m42.sh`` leaves (the manifests and traces, 4 to 10 minutes) and writes
 one file beside them that all authors share:
@@ -24,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.decomp.editions import Alignment, Program
+from tools.decomp.m68k_decode import KIND_BRANCH
 from tools.decomp.sor3_m42 import (
     PAST_END,
     READ_JUMPS,
@@ -54,11 +58,59 @@ def queue_rows(path: Path = QUEUE) -> dict[str, dict[str, str]]:
     return out
 
 
-def numbers(p: Program, pc: int) -> tuple[Any, ...]:
-    """What of an instruction the C must have right for this edition: all but where
-    code lies."""
-    t = p.tokens[pc]
-    return t.constants, tuple(r for r in t.refs if r[0] != "code")
+MARKS = ("other number", "goes elsewhere", "other code beside it")
+
+
+def alike(
+    p: Program, called: Mapping[int, str], own: Sequence[int], i: int
+) -> tuple[str, str, str]:
+    """What of the i-th instruction of a routine the C must have right for this edition,
+    as MARKS: its numbers, where it goes and what stands before and after it. Code goes
+    by its name in the USA's, not by its address."""
+    t = p.tokens[own[i]]
+    beside = [called[pc] for pc in (*own[max(0, i - 1) : i], *own[i + 1 : i + 2])]
+    return (
+        repr((t.constants, [r for r in t.refs if r[0] != "code"])),
+        repr([called.get(x, x) for kind, x in t.refs if kind == "code"]),
+        repr(beside),
+    )
+
+
+# edition -> pc -> the instruction's name and what alike() says of it
+Cells = dict[str, dict[str, tuple[str, tuple[str, str, str]]]]
+
+
+def told_apart(cells: Cells) -> tuple[dict[str, Any], dict[str, Any]]:
+    """An instruction's name in each edition, with a number behind it if it is not alike
+    in all of them; and by which of MARKS."""
+    same: dict[str, set[tuple[str, str, str]]] = defaultdict(set)
+    for here in cells.values():
+        for name, how in here.values():
+            same[name].add(how)
+    names: dict[str, Any] = {}
+    marks: dict[str, Any] = {}
+    for ed, here in cells.items():
+        names[ed] = {
+            pc: name
+            + (f" {sorted(same[name]).index(how)}" if len(same[name]) > 1 else "")
+            for pc, (name, how) in here.items()
+        }
+        marks[ed] = {
+            pc: ", ".join(
+                m for k, m in enumerate(MARKS) if len({t[k] for t in same[name]}) > 1
+            )
+            for pc, (name, _) in here.items()
+            if len(same[name]) > 1
+        }
+    return names, marks
+
+
+def branches(p: Program, pc: int) -> list[int]:
+    """Where a conditional branch can go: both ways."""
+    insn = p.graph.decode(pc)
+    if insn is None or insn.kind != KIND_BRANCH or insn.target is None:
+        return []
+    return sorted({insn.target, pc + insn.length})
 
 
 def leads(ed: Edition) -> dict[int, set[int]]:
@@ -107,6 +159,8 @@ def table(us: Edition, jp: Edition, eu: Edition) -> dict[str, dict[str, Any]]:
                 "file": row["file"],
                 "insns": none,
                 "jumps": {ed: [] for ed in eds},
+                "ways": {ed: [] for ed in eds},
+                "marks": none,
                 "data": [],
             }
             continue
@@ -119,28 +173,26 @@ def table(us: Edition, jp: Edition, eu: Edition) -> dict[str, dict[str, Any]]:
                 if int(name, 16) in partner[ed]
             }
         )
-        here: dict[str, Any] = {"at": at, "file": row["file"], "insns": {}, "jumps": {}}
+        here: dict[str, Any] = {"at": at, "file": row["file"], "jumps": {}, "ways": {}}
+        cells: Cells = {}
         for ed, start in at.items():
             p, called = programs[ed], names[ed]
-            here["insns"][ed] = {
-                f"{pc}": [called[pc], repr(numbers(p, pc))] for pc in p.own[start]
+            cells[ed] = {
+                f"{pc}": (called[pc], alike(p, called, p.own[start], i))
+                for i, pc in enumerate(p.own[start])
             }
-            here["jumps"][ed] = [
-                [pc, t, called[pc], called.get(t, f"{ed.upper()}{t:06X}")]
-                for pc in p.own[start]
-                for t in sorted(to[ed].get(pc, ()))
-                if t < SOUND_BASE
-            ]
-        # Numbers that are the same everywhere need not be told apart.
-        same: dict[str, set[str]] = defaultdict(set)
-        for cells in here["insns"].values():
-            for called_, text in cells.values():
-                same[called_].add(text)
-        for ed, cells in here["insns"].items():
-            here["insns"][ed] = {
-                pc: c + (f" {sorted(same[c]).index(t)}" if len(same[c]) > 1 else "")
-                for pc, (c, t) in cells.items()
+            ends = {
+                "jumps": {pc: sorted(to[ed].get(pc, ())) for pc in p.own[start]},
+                "ways": {pc: branches(p, pc) for pc in p.own[start]},
             }
+            for key, by in ends.items():
+                here[key][ed] = [
+                    [pc, t, called[pc], called.get(t, f"{ed.upper()}{t:06X}")]
+                    for pc, targets in by.items()
+                    for t in targets
+                    if t < SOUND_BASE
+                ]
+        here["insns"], here["marks"] = told_apart(cells)
         here["data"] = sorted(
             {
                 x
@@ -156,12 +208,16 @@ def table(us: Edition, jp: Edition, eu: Edition) -> dict[str, dict[str, Any]]:
 
 def want(row: Mapping[str, Any], editions: Sequence[str]) -> dict[str, list[str]]:
     """What the replays must run: name -> the places that stand for it, ``ed:pc`` for an
-    instruction and ``ed:site>target`` for a jump. One place of each is enough."""
+    instruction, ``ed:site>target`` for a jump or a way of a branch. One place of each
+    is enough."""
     out: dict[str, list[str]] = defaultdict(list)
     for ed in editions:
         for pc, name in row["insns"].get(ed, {}).items():
             out[name].append(f"{ed}:{int(pc):06X}")
-        for site, to, name, end in row["jumps"].get(ed, ()):
+        for site, to, name, end in (
+            *row["jumps"].get(ed, ()),
+            *row["ways"].get(ed, ()),
+        ):
             out[f"{name}>{end}"].append(f"{ed}:{site:06X}>{to:06X}")
     return dict(out)
 

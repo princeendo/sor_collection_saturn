@@ -5,13 +5,16 @@ from __future__ import annotations
 import shutil
 import struct
 import subprocess
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from tools.decomp import sor3_parity as run
+from tools.decomp.editions import Token
 from tools.decomp.sor3_brief import brief
 from tools.decomp.sor3_m42 import REPO
-from tools.decomp.sor3_rows import want
+from tools.decomp.sor3_rows import alike, told_apart, want
 from tools.pack import spak
 
 ROW = 0x1000
@@ -193,7 +196,10 @@ def facts() -> dict[str, object]:
         for n, ed in enumerate(VALUE)
     }
     jumps = [[JUMP, to, f"{JUMP:06X}", f"{to:06X}"] for to in CASES.values()]
-    return {"insns": insns, "jumps": dict.fromkeys(VALUE, jumps)}
+    none: dict[str, Any] = {ed: {} for ed in VALUE}
+    marks = {ed: {f"{CASES[0]}": "other number"} for ed in VALUE}
+    jumps_ = dict.fromkeys(VALUE, jumps)
+    return {"insns": insns, "jumps": jumps_, "ways": none, "marks": marks}
 
 
 def test_a_jump_and_an_edition_value(tried) -> None:  # type: ignore[no-untyped-def]
@@ -295,6 +301,9 @@ def test_both_ways_of_a_branch(tried) -> None:  # type: ignore[no-untyped-def]
     ways = {"001242>001244", "001242>001246"}
     assert tried(0x1240, [0])[2] & ways == {"001242>001246"}
     assert tried(0x1240, [0, 3])[2] >= ways
+    way = [0x1242, 0x1244, "001242", "001244"]
+    row = {"insns": {"us": {}}, "jumps": {}, "ways": {"us": [way]}}
+    assert run.missing(row, {"us": tried(0x1240, [0])[2]}, [])[0] == ["001242>001244"]
 
 
 def test_a_result_held_over_a_wait(tried) -> None:  # type: ignore[no-untyped-def]
@@ -341,7 +350,15 @@ def test_directives() -> None:
     assert spec.returns == ["D0.w", "Z"]
     assert spec.tries == [("01BCD2", "D0.w=0..4/2 x4")]
     assert spec.mutants == [("a", "b"), ("c", "")]
-    assert spec.options == ["--faults", "015D88"]
+    assert spec.faults == "015D88"
+    # Japan's instruction lies elsewhere; Europe's code leaves it out.
+    code = {"us": {"89480": "015D88 1"}, "jp": {"93146": "015D88 0"}, "eu": {}}
+    row = {"insns": code}
+    assert run.fault_at(row, "us", "015D88") == ["--faults", "15D88"]
+    assert run.fault_at(row, "jp", "015D88") == ["--faults", "16BDA"]
+    assert run.fault_at(row, "eu", "015D88") == []
+    with pytest.raises(SystemExit):
+        run.fault_at(row, "us", "015D8A")
     for wrong in (
         "@retuns D0",
         "@unreached 001000",
@@ -380,10 +397,43 @@ def test_what_a_row_must_run() -> None:
     assert not run.waived("001004>00101E", ["001004>001016"])
 
 
+def test_what_one_edition_leaves_out_or_sends_elsewhere() -> None:
+    """Japan's code without the USA's second instruction and with another target."""
+
+    def program(*code: tuple[int, int | None]) -> Any:
+        tokens = {
+            pc: Token((0,), (0, b""), (("code", to),) if to else ()) for pc, to in code
+        }
+        return SimpleNamespace(tokens=tokens)
+
+    us = program((0x10, None), (0x12, None), (0x14, None), (0x16, 0x40), (0x18, None))
+    jp = program((0x20, None), (0x22, None), (0x24, 0x60), (0x26, None))
+    names = {
+        "us": {pc: f"{pc:06X}" for pc in (*us.tokens, 0x40)},
+        "jp": {0x20: "000010", 0x22: "000014", 0x24: "000016", 0x26: "000018"},
+    }
+    names["jp"][0x60] = "JP000060"
+    cells = {
+        ed: {
+            f"{pc}": (names[ed][pc], alike(p, names[ed], list(p.tokens), i))
+            for i, pc in enumerate(p.tokens)
+        }
+        for ed, p in (("us", us), ("jp", jp))
+    }
+    insns, marks = told_apart(cells)
+    row = {"insns": insns, "jumps": {}, "ways": {}}
+    ran = {"us": {f"{pc:06X}" for pc in us.tokens}, "jp": set()}
+    left, _ = run.missing(row, ran, [])
+    assert [n.split(" ")[0] for n in left] == ["000010", "000014", "000016"]
+    beside, goes = "other code beside it", "goes elsewhere"
+    assert marks["jp"] == {"32": beside, "34": beside, "36": goes}
+
+
 def test_brief_shows_each_editions_number() -> None:
     row = {**facts(), "at": dict.fromkeys(VALUE, ROW)}
     lines = list(brief(row, {ed: cartridge(ed) for ed in VALUE}))
     values = [x for x in lines if "00100E" in x and "jumps" not in x]
     assert [x.split()[0] for x in values] == ["us", "jp", "eu"]
+    assert all(x.endswith("<- other number") for x in values)
     assert all(f"v = ${n:X}" in x for x, n in zip(values, VALUE.values(), strict=True))
     assert sum("001016" in x and "jumps" not in x for x in lines) == 1

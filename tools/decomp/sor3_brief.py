@@ -43,6 +43,12 @@ def short(line: str) -> str:
 
 def brief(row: Mapping[str, Any], roms: Mapping[str, bytes]) -> Iterator[str]:
     first = next(iter(row["at"]))
+
+    def mark(ed: str, pc: int) -> str:
+        """How the instruction is not the same in all editions."""
+        said = row["marks"][ed].get(f"{pc}")
+        return f"   <- {said}" if said else ""
+
     lines: dict[str, dict[str, list[tuple[int, str]]]] = {}
     for ed, cells in row["insns"].items():
         for pc, name in cells.items():
@@ -54,11 +60,12 @@ def brief(row: Mapping[str, Any], roms: Mapping[str, bytes]) -> Iterator[str]:
             called = name.split(" ")[0]
             if ed != first and first in lines[called]:
                 continue  # shown below the first edition's
-            yield f"{ed} " + short(next(listing(roms[ed], pc, pc)))
+            yield f"{ed} " + short(next(listing(roms[ed], pc, pc))) + mark(ed, pc)
             for other, theirs in lines[called].items():
                 for at, variant in theirs:
                     if other != ed and variant != name:
-                        yield f"   {other} " + short(next(listing(roms[other], at, at)))
+                        line = short(next(listing(roms[other], at, at)))
+                        yield f"   {other} {line}{mark(other, at)}"
         targets = [f"{s:06X}>{t:06X}" for s, t, *_ in row["jumps"][ed]]
         if targets:
             yield f"{ed} jumps: " + " ".join(targets)

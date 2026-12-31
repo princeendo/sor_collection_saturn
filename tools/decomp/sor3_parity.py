@@ -19,14 +19,16 @@ which:
     @leaves A6                it ends with JMP (A6)
     @interrupt                an interrupt handler
     @unreplayable why         captures that the interpreter cannot replay
-    @faults 015D88 why        after this instruction the original can run off into
-                              no code; the C must stop there (SOR3_STOP_FAULT), and
-                              a replay must show it
+    @faults 015D88 why        after this instruction (the USA's address, which the
+                              other editions' is found by) the original can run off
+                              into no code; the C must stop there (SOR3_STOP_FAULT),
+                              and a replay must show it
     @without jp why           an edition that has no state to replay
 
 A row passes if in each of its editions every replay agrees, if the replays ran every
-instruction of its own and took every target of its computed jumps that the manifest or
-a route knows (``sor3_rows.py``), and if a replay rejects each mutant.
+instruction of its own, went both ways at every conditional branch and took every target
+of its computed jumps that the manifest or a route knows (``sor3_rows.py``), and if a
+replay rejects each mutant.
 
 Everything it makes lies in local/sor3-lift/: ``packs`` and ``rows.json`` once for all,
 ``caps/bNNN`` (the captures of a batch: delete them when it is done) and ``build``.
@@ -79,6 +81,7 @@ class Spec:
     mutants: list[tuple[str, str]] = field(default_factory=list)
     dead: list[tuple[str, str]] = field(default_factory=list)
     without: list[str] = field(default_factory=list)
+    faults: str = ""
     options: list[str] = field(default_factory=list)
 
 
@@ -108,8 +111,8 @@ def read_spec(text: str) -> Spec:
             out.dead.append((words[0], words[1]))
         elif name == "@without" and len(words) > 1 and words[0] in ROMS:
             out.without.append(words[0])
-        elif name == "@faults" and len(words) > 1:
-            out.options += ["--faults", words[0]]
+        elif name == "@faults" and len(words) > 1 and re.fullmatch(PLACE, words[0]):
+            out.faults = words[0]
         elif name in ("@waits", "@leaves"):
             out.options += [f"--{name[1:]}", words[0]] if words else []
         elif name == "@interrupt" or (name == "@unreplayable" and words):
@@ -144,6 +147,22 @@ def missing(
     unreached = list(unreached)
     idle = [w for w in unreached if not any(waived(b, [w]) for b in bare.values())]
     return sorted(n for n, b in bare.items() if not waived(b, unreached)), idle
+
+
+def fault_at(row: Mapping[str, Any], ed: str, place: str) -> list[str]:
+    """The option for a fault at PLACE: where that instruction lies in this edition.
+    None if the edition leaves it out."""
+    if not any(
+        n.split(" ")[0] == place for c in row["insns"].values() for n in c.values()
+    ):
+        raise SystemExit(f"@faults {place}: no instruction of the row")
+    here = row["insns"][ed].items()
+    return [
+        x
+        for pc, n in here
+        if n.split(" ")[0] == place
+        for x in ("--faults", f"{int(pc):X}")
+    ]
 
 
 def body(source: str, row: str) -> tuple[int, int]:
@@ -192,13 +211,14 @@ def with_inner(
     row: Mapping[str, Any], inner: Iterable[Mapping[str, Any]]
 ) -> dict[str, Any]:
     """The facts of a row and of the rows inside it, as one."""
-    out = {**row, "insns": {}, "jumps": {}}
+    out = {**row, "insns": {}, "jumps": {}, "ways": {}}
     parts = [row, *inner]
     for ed in row["at"]:
         out["insns"][ed] = {
             pc: name for p in parts for pc, name in p["insns"].get(ed, {}).items()
         }
-        out["jumps"][ed] = [j for p in parts for j in p["jumps"].get(ed, ())]
+        for key in ("jumps", "ways"):
+            out[key][ed] = [j for p in parts for j in p[key].get(ed, ())]
     return out
 
 
@@ -442,7 +462,7 @@ class Batch:
         at = row.at[ed]
         s = row.spec
         ran = self.home / "build" / f"ran-{os.getpid()}-{row.name}-{ed}-{program.name}"
-        options = list(s.options)
+        options = [*s.options, *(fault_at(row.facts, ed, s.faults) if s.faults else ())]
         for one, regs in (("--returns", s.returns), ("--unread", s.unread)):
             options += [one, ",".join(regs)] if regs else []
         for low, high in s.dead:
