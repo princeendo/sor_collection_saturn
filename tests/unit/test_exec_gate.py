@@ -8,6 +8,7 @@ import re
 import signal
 import struct
 import time
+import wave
 import zlib
 from collections import defaultdict
 from dataclasses import replace
@@ -116,7 +117,7 @@ def test_manifest_entry_size_matches_c_header() -> None:
 
 def test_diag_fields_cover_the_struct() -> None:
     fields = exec_gate.diag_fields()
-    assert fields[0] == "magic" and fields[-1] == "room_effects"
+    assert fields[0] == "magic" and fields[-1] == "loading_kept"
     # Low WRAM 0x002FE000 up to the switch stub's stack (top 0x002FEE00):
     # keep 1 KiB for it.
     assert 4 * len(fields) <= 0xE00 - 0x400
@@ -654,6 +655,73 @@ def test_the_sound_room_flows_fail_on_each_broken_rule() -> None:
         assert failed(exec_gate.check_room_games, games | change) == 1, change
 
 
+def test_the_menu_flow_fails_on_each_broken_rule() -> None:
+    """M1.3-polish: the shelf's song, its switch, and the loading screen."""
+    good = SHELF_DIAG | {
+        **{"menu_starts": 5, "menu_plays": 5, "menu_ends": 3, "menu_toggles": 3},
+        **{"room_opens": 1, "room_leaves": 1, "room_starts": 1},
+        **{"boots_sor1": 2, "boots_sor2": 1, "boots_launcher": 4, "switches": 6},
+        **{"loading_shown": 3, "loading_kept": 3},
+    }
+
+    def failed(d: dict[str, int], off: int = 1, cart: str = "none") -> int:
+        record = bytearray(1280)
+        record[exec_gate.MENU_MUSIC_OFF] = off
+        bkr = _bup_image([("SOR_COLL_01", "SOR JAM", bytes(record))])
+        return sum(not ok for _, ok, _ in exec_gate.check_menu(d, cart, bkr))
+
+    assert failed(good) == 0
+    assert failed(good, off=0) == failed(good, cart="extram4") == 1
+    for change in (
+        {"verdict": 0},
+        {"shelf_ticks_max": 1501},
+        {"shelf_late": 1},
+        {"menu_starts": 6},
+        {"menu_plays": 4},
+        {"menu_ends": 2},
+        {"menu_busy": 1},
+        {"menu_cd_errors": 1},
+        {"menu_starves": 1},
+        {"menu_toggles": 2},
+        {"room_leaves": 0},
+        {"boots_sor2": 0},
+        {"shelf_failures": 1},
+        {"loading_kept": 2},
+    ):
+        assert failed(good | change) == 1, change
+    empty = exec_gate.check_menu(good, "none", _bup_image([]))
+    assert sum(not ok for _, ok, _ in empty) == 1
+
+
+@pytest.mark.parametrize(
+    ("spans", "ok"),
+    [
+        (((1, 7), (15, 35), (45, 60)), True),
+        (((1, 7), (15, 60)), False),  # the last samples in a loop, then the song
+        (((1, 7), (15, 35)), False),  # it never comes back
+        (((1, 7), (15, 35), (45, 50)), False),  # and stops again
+        (((1, 7), (15, 35), (37, 60)), False),  # no real silence: nothing was tried
+        (((1, 7), (15, 35), (45, 46), (50, 60)), False),
+        (((1, 7), (15, 18), (45, 60)), False),  # hardly any song before the fault
+    ],
+)
+def test_the_dead_disc_flow_wants_silence_and_the_song_back(
+    spans: tuple[tuple[int, int], ...], ok: bool, tmp_path: Path
+) -> None:
+    rate = 1000
+    data = b"".join(
+        struct.pack("<2h", *[3000 * any(a <= n / rate < b for a, b in spans)] * 2)
+        for n in range(60 * rate)
+    )
+    with wave.open(str(tmp_path / "x.wav"), "wb") as f:
+        f.setparams((2, 2, rate, 0, "NONE", ""))
+        f.writeframes(data)
+    checks = exec_gate.check_menu_dead(SHELF_DIAG, tmp_path / "x.wav")
+    assert [passed for _, passed, _ in checks][-2:] == [True, ok]
+    late = exec_gate.check_menu_dead(SHELF_DIAG | {"shelf_late": 1}, tmp_path / "x.wav")
+    assert not late[-2][1]
+
+
 def _defaults(edition: int, hz: int) -> tuple[bytearray, bytearray]:
     """Low WRAM and SOR_COLL_01 with nothing but the edition and timing chosen."""
     wram = bytearray(exec_gate.HANDOFF_OFFSET + 96)
@@ -668,6 +736,7 @@ def _defaults(edition: int, hz: int) -> tuple[bytearray, bytearray]:
 
 
 FAULT_DIAG = SHELF_DIAG | {"shelf_failures": 1, "crc_fails": 1, "crc_injected": 1}
+FAULT_DIAG |= {"menu_starts": 3, "menu_plays": 3, "menu_ends": 2}
 
 
 @pytest.mark.parametrize(
@@ -693,6 +762,10 @@ def test_the_other_shelf_flows_want_their_own_choice(
     assert failed(edition, hz) == []
     for e, h in wrong:
         assert failed(e, h) == ["the script's choices reached boot_handoff_t"]
+    song = "the song came back after the failed launch and after the game"
+    for key in ("menu_starts", "menu_plays", "menu_ends", "menu_busy"):
+        other = diag | {key: diag[key] + 1}
+        assert failed(edition, hz, other) == ([song] if flow == "shelf-fault" else [])
     # The failed launch: neither missing nor another one, in any of the counters.
     for key in ("shelf_failures", "crc_fails", "crc_injected"):
         other = diag | {key: diag[key] ^ 1}

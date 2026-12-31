@@ -26,7 +26,8 @@ samples. Pure Python; it reads only windows around the seams.
 A song that does not loop (M4.1g-songs, *SoR3*) has no seams: ``--wraps 0``
 compares it from its start to its end, where the last sound in each channel
 must be the host decode's, with silence for TAIL seconds after it. The time is
-held in every 100 ms, in each channel (``slot_slips``).
+held in every 100 ms, in each channel (``slot_slips``). Add ``--keyed 0`` to
+refuse any other sound too; without it a click is only listed as an event.
 
     python -m tools.saturn.audio_gate CAPTURE.wav STREAM.ADP --wraps 3 1 [--effects]
     python -m tools.saturn.audio_gate soak STATE.mca CAPTURE.wav [--seconds 400]
@@ -415,7 +416,12 @@ def check_play(
         out["scan_complete"] = quiet <= min(len(cl), len(cr))
         out["stops_early"] = any(b < a - END_OFF for a, b in ends.values())
         out["sounds_on"] = any(b > a + END_OFF for a, b in ends.values())
-        out["seamless"] = out["locked"] and not (out["sounds_on"] or out["slips"])
+        out["seamless"] = (
+            out["locked"]
+            and out["scan_complete"]
+            and not (out["stops_early"] or out["sounds_on"] or out["slips"])
+            and max(out["left_resid_db"], out["right_resid_db"]) < MATCH_DB
+        )
         # two blocks more: the last whole block in the scan holds the song's end
         out.update(scan_events(cl, cr, left, right, taus, start, end + 2 * WIN))
         return out

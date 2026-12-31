@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import wave
 from array import array
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -114,3 +115,19 @@ def test_a_lost_sample_in_a_low_song(channels: str, seconds: float) -> None:
             _drop(cap, START + round(seconds * RATE))
     play = audio_gate.check_play(caps["left"], caps["right"], blob, START, 0)
     assert audio_gate.plays_match([play], 0) is (not channels), play
+
+
+@pytest.mark.parametrize("fault", ["", "cut", "short"])
+def test_the_command_judges_the_end(fault: str, tmp_path: Path) -> None:
+    cap = _capture()
+    if fault == "cut":
+        _cut(cap)
+    elif fault == "short":
+        del cap[END + RATE :]
+    stream, wav = tmp_path / "s.adp", tmp_path / "c.wav"
+    stream.write_bytes(BLOB)
+    with wave.open(str(wav), "wb") as w:
+        w.setparams((2, 2, RATE, 0, "NONE", ""))
+        w.writeframes(array("h", (v for v in cap for _ in "LR")).tobytes())
+    args = [str(wav), str(stream), "--wraps", "0", "--search-from", "0"]
+    assert audio_gate.main(args) == (1 if fault else 0)

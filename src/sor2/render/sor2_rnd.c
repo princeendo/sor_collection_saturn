@@ -903,9 +903,9 @@ enum {
     OV_ROW = 14,
 };
 #ifdef SOR1_RENDER
-static const char k_ov_chars[] = " >ACDEFHILMNOPQRSTUY12"; /* with SYNTH */
+static const char k_ov_chars[] = " >ACDEFHILMNOPQRSTUY1203456789B"; /* with SYNTH */
 #else
-static const char k_ov_chars[] = " >ACDEFHILMNOPQRSTU12";
+static const char k_ov_chars[] = " >ACDEFHILMNOPQRSTU1203456789B"; /* the last nine for sat_audio_fault_line */
 #endif
 static const char k_ov_font[][36] = {
     "...................................",
@@ -932,6 +932,15 @@ static const char k_ov_font[][36] = {
 #endif
     "..#...##....#....#....#....#...###.",
     ".###.#...#....#...#...#...#...#####",
+    ".###.#...##..###.#.###..##...#.###.",
+    "#####...#...#.....#.....##...#.###.",
+    "...#...##..#.#.#..#.#####...#....#.",
+    "######....####.....#....##...#.###.",
+    "..##..#...#....####.#...##...#.###.",
+    "#####....#...#...#...#....#....#...",
+    ".###.#...##...#.###.#...##...#.###.",
+    ".###.#...##...#.####....#...#..##..",
+    "####.#...##...#####.#...##...#####.",
 };
 _Static_assert(sizeof k_ov_font / sizeof k_ov_font[0] == sizeof k_ov_chars - 1u, "a glyph for each character");
 

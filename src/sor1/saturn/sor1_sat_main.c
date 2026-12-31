@@ -40,6 +40,7 @@
 #include "sat_exec.h"
 #include "sat_heap.h"
 #include "sat_hw.h"
+#include "sat_loading.h"
 #include "sat_pad.h"
 #include "sat_pak.h"
 #include "sat_video.h"
@@ -479,8 +480,6 @@ int main(void) {
     (void)sat_bup_init(&bup);    /* before video and text init (sat_bup.h) */
     (void)sat_bup_load(&s_save); /* defaults when there is none */
     sat_video_init();
-    sat_video_text_init();
-    sat_video_backdrop(0x8000u);
     if (!boot_handoff_valid(h) || h->target != EXEC_TARGET_SOR1 || d->magic != SAT_DIAG_MAGIC ||
         h->extram_mb != s_hw.extram_mb) {
         sor2_sat_stop(SOR2_SAT_BOOT, 0u, 0u);
@@ -495,12 +494,13 @@ int main(void) {
     /* 50 ticks a second (Q-002 (d)), as on a European console: its version byte, and one frame in six without a tick */
     const bool pal = h->video_hz == 1u && h->edition_id == ED_SOR1_USA;
     sor2_sat_io_set_version(h->edition_id == ED_SOR1_JP ? SOR2_SAT_VERSION_JP : pal ? SOR2_SAT_VERSION | 0x40u : SOR2_SAT_VERSION);
+    load_packs();
+    sat_loading_end();
     sat_video_vdp1_at_commit(); /* sprites with the planes, at V(n+1) */
     sor2_rnd_init();
     sor2_rnd_set_original(h->sprite_mode == 1u);
     sor2_vdp_port_init(sor2_rnd_sink());
     sor2_vdp_port_set_runs(true);
-    load_packs(); /* after the renderer's start, so that a pack's fault and one in play stop the same way */
     d->audio_boot_tries = sor1_sat_load_stats()->sound_tries;
 #ifdef SOR1_SYNTH
     const bool synth = true;

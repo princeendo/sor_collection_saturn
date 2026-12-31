@@ -21,6 +21,9 @@
 #                        -DSAT_BOOT_TRACE: boot stage colours for a console
 #                        diagnosis; -DSAT_CD_DIRTY_TEST: a misrouted CD filter
 #                        before the reset (both sat_hw.h / sat_hw.c, EXP-0101)
+#                        -DSAT_CD_LOG=n, -DSAT_CD_TEST: a list of the CD's
+#                        plays, and plays of the music that are refused, fall
+#                        silent or end short (sat_cd.c, EXP-0103)
 #   LINK_LAYOUT=yaul     link with the pinned yaul.x instead of sor.x: the
 #                        game BINs then carry .bss and fail the 400 KiB cap
 #   AUDIO_DIR=DIR        put DIR/AUDIO/*.ADP and DIR/SOR2/SFX.PAK on the disc
@@ -82,6 +85,9 @@
 #                        it at its first boot (needs SOR2_PACKS=1)
 #   PACK_GAME=1          the stub that streams AUDIO_TRACK and runs PAK_CHECK is
 #                        SOR1.BIN, not SOR2.BIN (M3.1c; default 2); needs SOR1_SLICE=0
+#   PACK_GAME=3          that stub is SOR3.BIN: it streams AUDIO_TRACK, and has no
+#                        PAK_CHECK (M4.1g); needs SOR3_PACKS=1, or AUDIO_DIR with
+#                        SOR3/SFX.PAK
 #   AUDIO_TRACK=NAME     the .ADP SOR2.BIN streams (default S2_00.ADP)
 #   AUDIO_BENCH=n        each game first decodes n samples flat out and
 #                        records the 68EC000's time (M0.3 decode cost)

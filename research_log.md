@@ -1,12 +1,62 @@
 # Research Log
 
+## 2026-12-30 — M3.3-hardware: Colin accepts *SoR1* on the console (Hardware)
+
+- Colin: "SOR1 can finish fully with no issues. The audio, whether streamed or synth, works fine." `M3.3-hardware` and the roll-up `M3.3` are Done ([record](research/m3.3-hardware-signoff.md), which also lists what he did not report).
+- Later the same day: "SoR2 Stage 1 music plays fine now too." So a console takes the drive pause before each read. The cause of the earlier silence stays unknown.
+- Colin lifted *SoR3*'s pause. Next: `M4.1e-budget`, the planted mistakes and review round 28.
+
+## 2026-12-30 — M4.1g-songs: review round 2 worked in, `main` merged (Host)
+
+- [Record](research/m4.1g-sor3-songs.md). `audio_gate.py --wraps 0` without `--keyed` said PASS for a song cut short or a recording that ends too soon. It now judges the end by itself. The 68 runs were always judged on it.
+- `main`'s Streamed player is newer (`M3.3-stream`, D-167) than the one in those runs, so all 34 songs run again on the merged code.
+
+## 2026-12-28 — B3 compiler and SDK screen
+
+[EXP-0104](research/experiments/EXP-0104/README.md) tested 23 units and 15 SH-2 probes. Keep Yaul -O2. GCC 14 produced identical probe images with either header set. No memory credit or SoR3 changes.
+
+## 2026-12-28 — SoR3 stock Saturn plan (planning only)
+
+[Execution checklist](docs/superpowers/plans/2026-12-28-sor3-stock-saturn.md) reconciles the independent US host study with the newer three-edition work on `m41-budget`. Start with design D and its single image. Check the stage 3 callers, two-phase 2.2 load and 4.6 to 4.7 transition separately. The US study used different player slots and table placement. Its margins cannot validate D. No implementation resumed or milestone closed.
+
+## 2026-12-28 — Kit `SOR1-M33E`: the music fix, the menu song and the loading screen on one disc (Host, Emulator)
+
+- Built from `d9383d96` and staged in `build/hardware-m33e-sor1/` ([sign-off](research/m3.3-hardware-signoff.md)); it boots to the shelf on both cart settings, and a copy is on the homelab. Its first checks: do the games start (every read now begins with a pause of the drive), *SoR2*'s Stage 1 music, the menu song, the loading screen.
+- Whole games on that code end on the cartridge's picture. *SoR2* drops 10 sprite lists when started from the shelf (8 and 9 before the menu work), with 48 and 47 late frames; *SoR1* is unchanged ([figures](research/m1.3-polish.md)).
+- Next: Colin's run. All other work waits for him.
+
+## 2026-12-27 — M1.3-polish: a song on the shelf and a loading screen (Host, Emulator)
+
+- [Record](research/m1.3-polish.md). *SoR2*'s Player Select plays on the shelf and the launch card, fades before a game or the Sound Room and comes back after. `Y` turns it off; the save keeps it in a byte that was reserved.
+- The game's cover with a bar replaces "loading packs". Yaul clears both VDPs' memory at every program start (D-166), so the games now start through a version that leaves VDP2's alone.
+- A launch takes 13 to 26 frames more, of which 16 are the fade: without a cartridge 9 to 10 beyond it for both games. Accepted.
+- With `M3.3-stream` merged in, a drive that falls silent leaves the shelf silent, and the song comes back once the drive delivers again (not after an opened lid: Inference, in the record's Limits); a launch meanwhile starts the game (faults planted in the emulator).
+- *SoR2* did not link after the merge (576 B over); the loading screen now shares the VDP2 registers that `sat_video.c` keeps. The gates ran on that code.
+- Review: six rounds (3, 5 and 6 clean, gate met). Rounds 2 to 4 changed texts and two tests only. In round 6 a damaged song body, a cover pack that fails when read again, and the dying disc and the Japanese editions with 4 MiB did no harm in the emulator.
+- Next: a look at both on the console.
+
+## 2026-12-27 — M3.3-stream: the streamed music comes back after a read that brings nothing (Hardware report, then Host and Emulator)
+
+- Colin's clip: *SoR2*, first level, HARD, 4 MiB cartridge, no music. The ring's last 128 ms repeat, so nothing filled it any more (Inference: `Streamed`). Which read failed, or whether the 68000 stopped, is not known.
+- The old code never started a song's play again. Now it is tried again at the sector where it was, 0.5 s after the block says that the drive is paused with nothing in the buffer, or after 5 s without a sector; an empty FIFO is silent; the pause menus show a line after a fault ([EXP-0103](research/experiments/EXP-0103/README.md), D-167).
+- With faults planted in the emulator (refused, silent, silent in several plays in a row, short; both games, both cart settings) the music goes on where it was, and no frame is late for it. In whole games without a fault every late frame and dropped list is where it was before: *SoR2* 48 and 8 without a cartridge, 49 and 9 with 4 MiB; *SoR1* 42 and 1.
+- Review round 1: the first version called a play dead after 1.5 s, which would have thrown away slow seeks; now 5 s as before, or 0.5 s of "paused" with an empty buffer. The old play is paused before a new one, one refused sector no longer costs a play, and a pause, a fade or a pack that comes during a start is kept.
+- Review round 2: the same hazard was left in the packs' and whole reads' second plays. Now `sat_cd_play` itself pauses the drive, in one place for all. On that code: *SoR2* whole, 4 MiB, 47 late frames (two of the 49 gone, none new) and the same 9 lists; *SoR1* whole, no cartridge, the same 42 and 1.
+- Review round 3: that pause's refusal was thrown away; now it fails the play (step 0 on the error screens). All other ignored results of `sat_cd.c` were looked at: one more could give wrong sectors, a refused filter reset before a play without the range, and is mended. On the final code *SoR2* whole, 4 MiB, has 48 late frames (the 49 without one, none new) and the same 9 lists; *SoR1* whole, no cartridge, is unchanged (42 and 1).
+- Review round 4: no change of the code. Written down as open: every CD read now needs the block to take a pause, which no console run has shown; if it does not, no game starts and the error screen shows step 0.
+- Review round 5: how an error screen tells a block that refuses only the pause (`cd first 0`, `faults 4`) from one that refuses more is in [known_unknowns](docs/known_unknowns.md). No code changed.
+- Review round 7: the clip laid against pictures of the cartridge's game. It is in the level's first part, about 23 s after the song's play, so the play at the loop (144 s) is excluded unless a life was lost. A block that does not go on after its first full buffer would end the music at about 22 s: the best lead for the next kit, an Inference. The final code should mend that case if the block then says "paused" (Inference). Two figures corrected (the loop is at 149.6 s, not 150.7; 88 shows at 22.6 s, not 24). No code changed.
+- Review round 8: the clip's timer changes 1.3 s after its start, not 1.1 s; "about 23 s" stands. How the time of the full buffer was measured is put right, and that part of the record is shorter. No code changed.
+- Review rounds 9 and 10: clean, gate met. In round 10 a reviewer planted a block that stops by itself at its first full buffer in `S2_00` (Emulator, 4 MiB, reviewer's own copy): the old code's music ends after about 21 s and then repeats every 128 ms, as in the clip; the final code plays again 33 VBlanks after the last sector, with no gap, also when the block stops at every full buffer. It shows what such a fault sounds like, not that it is what happened. *SoR1* whole with 4 MiB is unchanged (42 and 1).
+- Next: a kit with it, and Colin's look at the pause menu if the music goes off again.
+
 ## 2026-12-27 — M4.1g-songs: *SoR3*'s songs in Mednafen (Saturn emulator)
 
 - [Record](research/m4.1g-sor3-songs.md). All 34 songs play as the host decodes them, on `none` and `extram4`: 68 of 68 runs pass. The first run of all failed `S3_21`, through two faults of the gate, now mended (its left channel comes in after 8 s; its treble is over the limit against an exact interpolation, which the slot does not do).
 - `songs_gate.sh` takes `GAME=3`. Songs that do not loop are compared to their end, and 7 s of silence must follow. *SoR1*'s and *SoR2*'s rules are as they were.
 - `S3_12` failed because its rejoin fell just after a drum and three notes begin, where the rule on steps cannot tell the music from a click. The loop now begins 4 frames later, and `S3_19`'s, which failed at 2 of 50 sampling positions on the host, 2 frames later. The music is the same, the rule unchanged. Nobody has listened.
 - Two streams have new hashes; `local/m41-audio/streams` and the packs' record must follow.
-- Review round 1 corrected: the gate timed a song that does not loop once, 2 s in, so that a sample lost later in a low-pitched song passed. It now holds the time in every 100 ms, in each channel, and the nine songs were run again: 18 of 18 runs pass, with no 100 ms off the time. Review round 2 is still to come. The table's residual was the one at the start of a looping song; the worst beside a seam now has its own column (`S3_13` -44.2 dB is the worst of all).
+- Review round 1 corrected: the gate timed a song that does not loop once, 2 s in, so that a sample lost later in a low-pitched song passed. It now holds the time in every 100 ms, in each channel, and the nine songs were run again: 18 of 18 runs pass, with no 100 ms off the time. The table's residual was the one at the start of a looping song; the worst beside a seam now has its own column (`S3_13` -44.2 dB is the worst of all).
 
 ## 2026-12-27 — M4.1e-packs: *SoR3*'s packs (Host)
 

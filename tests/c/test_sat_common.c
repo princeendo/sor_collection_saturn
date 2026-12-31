@@ -244,6 +244,8 @@ test_save(void)
           out.pad_profile[1][0] == SAT_PAD_PROFILE_QOL && out.btn_map[2][1][7] == SAT_MAP_BACK &&
           out.scores[ED_SOR3_EU][9].score == 1234u && out.highest_stage[ED_SOR2_JP][1] == 5u &&
           out.highest_stage[ED_SOR2_EU][0] == 0u && out.sessions == 9u && out.sor2_rows[1][0] == 0u);
+    /* The menu song's byte was reserved, 0, in every older record: it plays (M1.3-polish). */
+    CHECK(offsetof(sat_save_t, menu_music_off) == offsetof(sat_save_v1_t, reserved0) && out.menu_music_off == 0u);
     rec.v1.sessions = 10u; /* v1 with a bad CRC */
     CHECK(sat_save_from_record(&out, &rec) == -2 && out.sessions == 0u);
 }

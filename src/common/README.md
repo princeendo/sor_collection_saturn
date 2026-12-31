@@ -12,6 +12,7 @@ evidence in the [M0.2 record](../../research/m0.2-libsor-saturn.md).
 | `sat_pad.c/.h` | two ports, QoL / Classic / custom profiles, L + R + Start, scripted-pad hook (`tools/saturn/pad_script.py`) |
 | `sat_bup.c/.h` | `SOR_COLL_01` through the BIOS Backup RAM library; never writes another file |
 | `sat_video.c/.h` | 320×224 mode set, VBlank-in commit queue, mask, text |
+| `sat_loading.c/.h`, `sat_loading_bar.h`, `sat_vdp_boot.c` | The loading screen's life over the program switch: the note in VDP2 VRAM, the bar, and Yaul's `__vdp_init` without its clearing (D-166) |
 | `sat_cd.c/.h` | Every read of the disc: the CD block's commands, each waited for and sent again when refused (EXP-0102) |
 | `sat_pak.c/.h`, `sat_spak.c` | CD root/subdirectory loader (`DIR_ENTRIES = 48` single-dir cache in `M0.2`; raised to `>= 128` + dual caching in `M2.3-load`); SPAK pack reader and address lookup (`M2.1b`) |
 | `sat_audio.c/.h`, `sat_audio_layout.h`, `scsp_drv68k.inc` | Dual-Mode SCSP audio runtime (`M0.3`): 32 kHz 4-bit ADPCM gapless `loop_head` streaming on 68EC000 + PCM/PSG SFX slots + full `0x5351` reset across `Streamed` / `Synthesized` Sound RAM layouts |
