@@ -447,6 +447,11 @@ def test_the_check_finds_lost_and_foreign_files_and_packs(
     broken[-1] ^= 1
     crc = check(files | {"US.PAK": bytes(broken)}, mine, layout)
     assert crc == ["US.PAK: SPAK data CRC mismatch"]
+    for at in (28 - 4, 32 + 3, 32 + 16 + 11):  # the index's CRC, an id, an offset
+        broken = bytearray(files["US.PAK"])
+        broken[at] ^= 1
+        index = check(files | {"US.PAK": bytes(broken)}, mine, layout)
+        assert index == ["US.PAK: bad SPAK header"]
     whole = spak.parse(files["US.PAK"])
     entries = [spak.Entry(i, n, whole.data[at : at + n]) for i, n, at, _ in whole.index]
     fewer = [e for e in entries if e.address != 0x1003]
@@ -454,6 +459,21 @@ def test_the_check_finds_lost_and_foreign_files_and_packs(
     problems = check(files, mine, layout)
     assert "US.PAK: pack 1003 missing" in problems
     assert "US.PAK: 0.0 streams in play: 0 B, 32 in the budget" in problems
+
+
+def test_the_check_finds_a_damaged_index_inside_the_file(
+    roms: dict[str, bytes],
+) -> None:
+    """The file's own checksums are right, the pack's is not."""
+    layout, mine = made_up(roms), {"us": roms["us"]}
+    files = pack_sor3.build(mine, layout)
+    whole = spak.parse(files["US.PAK"])
+    out = [spak.Entry(i, n, whole.data[at : at + n]) for i, n, at, _ in whole.index]
+    core = bytearray(out[0].data)
+    core[32 + 3] ^= 1
+    out[0] = spak.Entry(CORE, len(core), bytes(core))
+    files["US.PAK"] = spak.build(spak.KIND_SOR3, 0, out, 2048, 2048)
+    assert check(files, mine, layout) == ["US.PAK: bad SPAK header"]
 
 
 ROM, INDEX, LAST = 0, 0x200000, 0x201000  # the parts of the file for late reads
