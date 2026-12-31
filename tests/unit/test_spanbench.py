@@ -36,7 +36,7 @@ def test_the_steps_are_those_of_sat_spak_lookup_range(tmp_path: Path) -> None:
         pytest.skip("C compiler not available")
     for path, halvings in (
         ("src/common/sat_spak.c", 2),  # lower_bound and lookup_range
-        ("saturn/spanbench/search.c", 1),
+        ("src/sor3/game/sor3_data.c", 1),
     ):
         text = (ROOT / path).read_text()
         assert text.count(HALVE) == halvings
@@ -60,7 +60,7 @@ def test_the_steps_are_those_of_sat_spak_lookup_range(tmp_path: Path) -> None:
         [
             compiler,
             *("-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", f"-I{tmp_path}"),
-            *(f"-I{ROOT / 'src/common'}", f"-I{ROOT / 'saturn/spanbench'}"),
+            *(f"-I{ROOT / 'src/common'}", f"-I{ROOT / "src/sor3/game"}"),
             str(ROOT / "tests/c/test_spanbench_search.c"),
             str(ROOT / "src/common/sat_crc32.c"),
             *("-o", str(exe)),

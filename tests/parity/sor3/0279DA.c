@@ -1,0 +1,12 @@
+/*
+ * @try A0+48.l=0..80000/10000 A0+FF.b=0..80/40 A0+F.b=0..1
+ * @mutant : 0u - speed => : speed
+ * @mutant << 12 => << 11
+ */
+#include "sor3_b014.h"
+#include "sor3_spec.h"
+
+SOR3_SPEC(0279DA) {
+    sor3_speed_up(in->a[0]);
+    return true;
+}
