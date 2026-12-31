@@ -1,5 +1,7 @@
 /*
  * @try FFF574.b=0..80/80
+ * @try FFF574.b=0 FFFA40.l=? FFFAC0.l=? A0+A.w=?
+ * @mutant 0, 0x20u); => 0, 0x21u);
  * @returns C
  * @mutant 0x20) & 0xFFFF], 0 => 0x40) & 0xFFFF], 0
  * @mutant 0xFFF50C, 0u => 0xFFF50D, 0u

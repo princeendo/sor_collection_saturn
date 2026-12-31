@@ -1,5 +1,7 @@
 /*
  * @try A0+F.b=0..1
+ * @try A0+C.w=4000..4010/10 A0+32.b=1..3
+ * @mutant (uint32_t)(int16_t)(uint16_t)(2u => (uint32_t)(uint16_t)(2u
  * @try A0+32.b=0..FF/5 A0+F.b=0..1
  * @mutant (int8_t)b[1] => b[1]
  * @mutant (int8_t)b[3] => b[3]

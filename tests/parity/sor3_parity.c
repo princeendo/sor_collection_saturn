@@ -337,7 +337,6 @@ void sor_yield_frame(void) {
     if (g_waits < g_ref_waits) {
         const uint8_t *const ref = g_frames[g_waits].wram;
         uint32_t first = 0u;
-        g_wram[WAIT_FLAG] = ref[WAIT_FLAG];
         const uint32_t differ = differing(ref, g_frames[g_waits].low & 0xFFFFu, g_stack & 0xFFFFu, &first);
         if (differ != 0u) {
             halt("%u bytes of work RAM differ at frame wait %u, first $FF%04X: %02X, the original %02X", (unsigned)differ,
@@ -632,7 +631,6 @@ static bool check(const replay_state_t *in, unsigned long number, const char *wh
     bool says;
     const int how = candidate(in, &g_ref, &says);
     const uint32_t low = g_ref.stack_low & 0xFFFFu, high = in->a[7] & 0xFFFFu;
-    if (how == WAITED) g_wram[WAIT_FLAG] = g_ref.end.wram[WAIT_FLAG];
     uint32_t first = 0u;
     const uint32_t differ = differing(g_ref.end.wram, low, high, &first);
     char why[320] = "";

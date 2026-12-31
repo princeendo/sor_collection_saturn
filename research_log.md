@@ -2,11 +2,13 @@
 
 ## 2026-12-31 — M4.2d-harness: how a lifted *SoR3* function is checked (Host)
 
-- [Record](research/m4.2d-harness.md), [guide for authors](docs/m4.2-lifting-guide.md). Batch 1 and one file each of batches 2, 11, 14 and 22 pass in all editions: 69 rows, 1,169 instructions, 210,629 replays, 124 mutants rejected.
-- A row passes only if its replays ran every instruction of its own, every known target of its jumps, and every number that differs in the edition that has it (D-172). Registers that callers read are found by spoiling them.
+- [Record](research/m4.2d-harness.md), [guide for authors](docs/m4.2-lifting-guide.md). Batch 1 and one file each of batches 2, 11, 14 and 22 pass in all editions: 69 rows, 1,169 instructions, 390,955 replays, 148 mutants rejected.
+- A row passes only if its replays ran every instruction of its own, both ways of its branches, every known target of its jumps, and what differs in the edition that has it (D-172). Registers that callers read are found by spoiling them.
 - The timed search moved to `src/sor3/game/sor3_data.c`; the bench built with it is the same ISO byte for byte, so `S` = 233 stands.
 - Open: nothing ran on a Saturn or as a whole game; for a fault of the original's own the C stops, until Colin decides otherwise.
-- Next: two reviewers; then the lift in waves.
+- Review round 1 (17 issues; 16 confirmed whole, of the tenth all but one case): no wrong C, but wrong C of several kinds would have passed. Now compared or demanded: work RAM and the order at each frame wait, both ways of each branch, what Japan leaves out or sends elsewhere, writes of a value that was there, each part of a result, results held over a wait. Tries for signs and borders in eight specs. The size with proper roots is 9.04 B an instruction.
+- Found with it: the game reads what Nemesis leaves at `$FFF800` ([known unknowns](docs/known_unknowns.md)); the C does not write it yet.
+- Next: round 2; then the lift in waves.
 
 ## 2026-12-31 — M4.2c-queue: what has to be lifted from *SoR3* (Host)
 

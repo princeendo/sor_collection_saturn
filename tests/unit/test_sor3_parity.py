@@ -289,6 +289,9 @@ def test_each_wait_is_compared(tried) -> None:  # type: ignore[no-untyped-def]
         f"sor_yield_frame();\n{write}    sor3_w16(0xFFF700, 0u);",
     )
     assert "device access 0 of 2" in tried(0x1200, [7], source=late)[1]
+    flag = "2u);\n    sor3_w8(0xFFF501, 0xFFu);"
+    text = tried(0x1200, [7], source=SOURCE.replace(flag, "2u);"))[1]
+    assert "differ at frame wait 1, first $FFF501: 00, the original FF" in text
     # Bytes of the cartridge held over a wait.
     assert tried(0x1220, [0])[0]
     get = "    const uint8_t *const p = sor3_data(0x1008u, 2u);\n"

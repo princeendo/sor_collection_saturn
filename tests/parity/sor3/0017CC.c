@@ -2,6 +2,9 @@
  * @dead FFF490 FFF493 the running stream: its address here, there the place in the packed bytes
  * @dead FFF4D0 FFF4E7 what the original keeps of the packed bytes
  * @try FFF4E8.w=0
+ * @try FFF4C0.l=? FFF4C4.l=? FFF4C8.l=?
+ * @try FFF494.w=? x4
+ * @mutant at < STREAM + 48u => at <= STREAM + 48u
  * @mutant left * TILE, now => now * TILE, now
  * @mutant left < 5u ? left : 5u => left < 4u ? left : 4u
  * @mutant 6u - now => 5u - now

@@ -1,9 +1,11 @@
 /*
  * @returns A0
+ * @try FFFB13.b=1 A0+0.l=? A2+0.l=1000..1040/2 x8
  * @mutant (held & 0x80u) => (held & 0x40u)
  * @mutant at + 2u => at + 1u
  * @mutant first == second => first != second
  * @mutant << 2 => << 1
+ * @mutant (fresh & 0x80u) => (fresh & 0x81u)
  * @mutant (held | 0x20u) & 0xEFu => held
  */
 #include "sor3_b002.h"
