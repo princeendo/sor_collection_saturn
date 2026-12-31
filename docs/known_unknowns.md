@@ -562,8 +562,8 @@ The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fiel
 
 ## *SoR2* halts when its demo begins (found in M4.2a-image, 2026-12-31)
 
-Confirmed (Saturn emulator, `none`, USA, Streamed): with nothing pressed after the launch, `SOR2.BIN` stops at frame 5,195, where the title gives way to the demo (mode `$08`), with `no pack $084CD0`. Four of four runs, in the program as it ships and with an input script, before and after M4.2a.
-`sor2_layout.json` has `084CD0+2` in the core pack. Not known: which read asks, whether it asks for more than those 2 B, the other editions and audio mode, a console. To settle: replay `research/m2.2a-routes/attract-idle.txt` on the Saturn build and log the length that `sor2_fault` is given.
+Confirmed (Saturn emulator, `none`, USA, Streamed): with nothing pressed after the launch, `SOR2.BIN` stops at frame 5,195, where the title gives way to the demo (mode `$08`), with `no pack holds $084CD0 (1056)` on the halt screen: a read of 1,056 B. Four of four runs, in the program as it ships and with an input script, before and after M4.2a.
+`sor2_layout.json` has `084CD0+2` in the core pack. Not known: which routine asks, the other editions and audio mode, a console. In work as `M2.3-demo-halt`.
 
 ## *SoR3*'s larger image on a console (M4.2a-image, 2026-12-31)
 

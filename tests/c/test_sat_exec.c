@@ -190,11 +190,11 @@ int main(void) {
     assert(sat_diag()->last_from == EXEC_TARGET_SOR3 && sat_diag()->retry_screens == 2u);
 
     /* The launcher's own limit: started at 400 KiB, refused one byte over with no read. */
+    g_leave = 1u; /* a refusal ends the run instead of asking again */
     setup(EXEC_TARGET_LAUNCHER, OLD_MAX);
     if (setjmp(g_jump) == 0) sat_exec_return_to_launcher();
     started(EXEC_TARGET_LAUNCHER, OLD_STAGE, OLD_MAX);
     setup(EXEC_TARGET_LAUNCHER, OLD_MAX + 1u);
-    g_leave = 1u;
     if (setjmp(g_jump) == 0) sat_exec_return_to_launcher();
     assert(sat_diag()->retry_screens == 1u && g_reads == 0u && g_jumps == 0u && g_teardowns == 0u);
     rest_kept(0u, 0u);

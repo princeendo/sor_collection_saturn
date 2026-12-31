@@ -80,7 +80,9 @@ def test_every_place_holds_the_same_limits() -> None:
     assert make.count("__exec_max=") == 1
     before_script = make.split("-T,footprint.x")[0]  # DEFINED sees no later symbol
     sor3 = before_script.split("ifeq ($(TARGET),sor3)")[1].split("\nelse\n")
-    assert len(sor3) == 2 and "SH_LDFLAGS += -Wl,--defsym=__exec_max=847872" in sor3[0]
+    assert (
+        len(sor3) == 2 and "\nSH_LDFLAGS += -Wl,--defsym=__exec_max=847872" in sor3[0]
+    )
     build = text("saturn/disc/build_collection.sh")
     assert "max=409600\n" in build
     assert '[ "$target" != sor3 ] || max=847872\n' in build

@@ -391,3 +391,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.2b-speed` | 4 | `ac356a93` (branch) | 0 | 0 | Yes (1 in all) | B's two wordings taken over |
 | `M4.2b-speed` | 5 | `cda4e9da` (branch) | 0 | 0 | Yes (2 in all, 2 in a row) | A: four other links, `S` 232 to 233, `L` 49 |
 | `M4.2b-speed` | 6 | `cda4e9da` (branch) | 0 | 0 | Yes (3 in all, 3 in a row) | **Done.** A: five links made to collide in the cache, `S` 231 to 255, `L` 49: all pass |
+| `M4.2a-image` | 1 | `43525094` (branch) | 4: three tests that pass with a wrong limit or without *SoR3*'s own check; a comment | 2: older texts with the old limit; "differ in the switch code only" too wide, so *SoR2* was timed again | No | |
+| `M4.2a-image` | 2 | `50e2fce7` (branch, `main` merged in) | 1: the halt screen of *SoR2*'s demo shows the length that a text calls unknown | 1: a count that holds for one input script only | No | Found by the author: *SoR2* halts when its demo begins (`M2.3-demo-halt`) |
