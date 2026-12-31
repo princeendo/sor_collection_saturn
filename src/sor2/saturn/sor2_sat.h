@@ -128,7 +128,7 @@ bool sor2_save_track_stage(uint8_t highest[8]);
  * (SAT_ACT bits) and leaves the game's: zero while the menu is up, a
  * Start to resume. `lines`: the rows to draw (0 when closed). */
 enum { SOR2_PAUSE_PLAY, SOR2_PAUSE_HOLD, SOR2_PAUSE_RESUME, SOR2_PAUSE_RETURN, SOR2_PAUSE_AUDIO /* SoR1's */ };
-enum { SOR2_PAUSE_ROWS = 5 }; /* the most */
+enum { SOR2_PAUSE_ROWS = 6 }; /* the most */
 typedef struct {
     bool up, open;
     uint8_t row;

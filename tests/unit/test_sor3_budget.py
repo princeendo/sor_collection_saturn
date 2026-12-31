@@ -5,13 +5,17 @@ from __future__ import annotations
 import re
 from array import array
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 from threading import Event
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from tools.pack import sor3_budget
+from tools.decomp.callgraph import Graph, Routine
+from tools.decomp.m68k_decode import decode
+from tools.pack import sor3_budget, sor3_code
 from tools.pack.sor3_budget import (
     BANKS,
     CORE,
@@ -56,10 +60,13 @@ from tools.pack.sor3_budget import (
     record,
     routes,
     sectors,
+    sorts,
     sound,
     span_list,
     spans_of,
     unheard,
+    unheld,
+    unlike,
     uses,
     whole,
     without,
@@ -188,7 +195,7 @@ def test_the_regions_meet_and_high_wram_adds_up() -> None:
     assert REGIONS["section"] - REGIONS["core"] == CORE == 48 * SECTOR
     assert REGIONS["section"] + ROOM == REGIONS["end"] == REGIONS["songs"] == 0x002CF000
     assert program(8.0, 1000, 500) - program(8.0, 0, 0) == -8500
-    assert program(8.0, 0, 0) == HIGH - 325_488 - 77_914
+    assert program(8.0, 0, 0) == HIGH - 323_936 - 107_280 - 9_370
 
 
 def test_a_pack_larger_than_its_region_is_named() -> None:
@@ -423,6 +430,9 @@ def test_an_unknown_step_stops_the_tool_before_anything_runs(
     assert not (tmp_path / "new").exists()
 
 
+NONE = sor3_code.Made({}, {}, set())
+
+
 def put(rom: bytearray, at: int, *words: int) -> None:
     for i, w in enumerate(words):
         rom[at + 2 * i : at + 2 * i + 2] = w.to_bytes(2, "big")
@@ -446,9 +456,11 @@ def test_the_lists_of_a_section_name_its_kinds_and_are_walked_whole() -> None:
     put(rom, 0x22B320, 1, 0x6C, 0, 0, 0, 0, 0xFFFF)
     put(rom, 0x100, 0x80, *range(0x100, 0x500, 0x80))  # name tiles: a table of offsets
     put(rom, 0x100 + 2 * 0x17, 0x900)
-    out = listed(bytes(rom), At(0, 0, 0x1000, 0x100), 1, 1)
-    # Beside them what a weapon becomes for Zan, and the cursor at "CONTINUE".
-    assert out.kinds == {0x20, 0x5E, 0x52, 0x54, 0x6C, 0x84, 0x66}
+    # In code: $5E makes $84, and that makes $9E; section 1.1 makes $C8, every $66.
+    made = sor3_code.Made({0x5E: {0x84}, 0x84: {0x9E}}, {"1.1": {0xC8}}, {2, 0x66})
+    marks = sor3_code.Made({0x9E: {2}, 0x40: {3}}, {}, set())
+    out = listed(bytes(rom), At(0, 0, 0x1000, 0x100), 1, 1, made, marks)
+    assert out.kinds == {0x20, 0x5E, 0x52, 0x54, 0x6C, 0x84, 0x9E, 0xC8, 0x66}
     assert {(0x180, 0x200), (0xA00, 0xA80)} <= {*out.names}
     assert (out.streams, out.later) == ({("nem", 0x201234)}, set())
     assert merge(out.spans) == [
@@ -474,8 +486,10 @@ def test_containers_and_first_actions_name_the_weapons_that_no_run_needs_to_meet
         put(rom, 0x22B300, 1, *items, 0xFFFF, 0xFFFF)
         put(rom, 0x1000 + 2 * 4, 0x585C)  # the fifth section's pair of weapons
         rom[0x1000 + 0x89 + 0x26] = 0x62
-        return listed(bytes(rom), At(0, 0, 0x1000, 0x100), 1, 1).kinds - {0x66}
+        return listed(bytes(rom), At(0, 0, 0x1000, 0x100), 1, 1, made, NONE).kinds
 
+    weapons = {k: {0x84} for k in (0x58, 0x5C, 0x62)}
+    made = sor3_code.Made({**weapons, 0x2A: {0x12A}}, {}, set())
     nobody = [0x10, 0]  # kind $20
     assert kinds([0x6A, 0, 0, 0x34 << 8, 0], nobody) == {
         *(0x20, 0x6A, 0x58, 0x5C, 0x56, 0x84)
@@ -521,8 +535,8 @@ def test_the_rows_and_floors_of_5_0_name_streams_that_no_run_needs_to_meet() -> 
         put(rom, 0x22D816 + 2 * floor, plan - 0x21D800)
         put(rom, tiles, 0, 0, 0, 0x21, floor)
         put(rom, plan, 1, 0, 0, 0x22, floor, 0, 0, 0, 0x23, floor, 0)
-    out = listed(bytes(rom), At(0x22C000, 0x22D800, 0x1000, 0x100), 5, 0)
-    assert out.kinds == {0x5E, 0x84, 0x66}
+    out = listed(bytes(rom), At(0x22C000, 0x22D800, 0x1000, 0x100), 5, 0, NONE, NONE)
+    assert out.kinds == {0x5E}
     # The section begins with the last floor; the others are for later.
     assert out.streams == {("nem", 0x210003), ("eni", 0x220003), ("eni", 0x230003)}
     assert ("nem", 0x200007) in out.later and ("eni", 0x230000) in out.later
@@ -552,6 +566,7 @@ def test_what_one_editions_runs_used_counts_in_the_others() -> None:
             {},
             read,
             {0: Lists(lists, set(), set(), [], [])},
+            sor3_code.Code(b"", {}, {}, {}, {}),
         )
 
     one, other = seen([here], {0x20}), seen([there, only], {0x20, 0x3E})
@@ -575,3 +590,168 @@ def test_a_player_who_only_shares_what_was_read_is_not_drawn() -> None:
     enemy = Animations([0x42], 1, [(110, 130)], [])
     assert not drawn(2, [shiva, enemy], [(110, 125)])
     assert drawn(2, [shiva, enemy], [(110, 125), (204, 205)])
+
+
+def test_the_code_names_kinds_and_addresses_by_who_can_run_it() -> None:
+    rom = bytearray(0x60000)
+    put(rom, 0x1000, 0x317C, 0x84, 0x0C)  # MOVE.W #$84,$C(A0)
+    put(rom, 0x1006, 0x357C, 0x9E, 0x0C)  # MOVE.W #$9E,$C(A2)
+    put(rom, 0x100C, 0x317C, 0x99, 0x0E)  # another field
+    put(rom, 0x1012, 0x41F9, 5, 0x1000)  # LEA $51000.L,A0
+    put(rom, 0x1018, 0xD0F9, 5, 0x1002)  # ADDA.W $51002.L,A0
+    put(rom, 0x101E, 0x43F9, 5, 0x2000)  # LEA $52000.L,A1
+    put(rom, 0x1024, 0x0C80, 5, 0x3000)  # CMPI.L #$53000,D0: a number
+    put(rom, 0x51002, 0xFFF0)
+    insns, pc = {}, 0x1000
+    while pc < 0x102A:
+        insn = decode(bytes(rom), pc)
+        assert insn is not None
+        insns[pc], pc = insn, pc + insn.length
+    code = sor3_code.Code(
+        bytes(rom),
+        insns,
+        {0x58: {0x1000}, 0x84: {0x1006}, 0x20: {0x1012, 0x1018}},
+        {"1.1": {0x101E}, "2.0": set()},
+        {m: {0x1024} for m in sor3_code.PLAY},
+    )
+    made = sor3_code.made(code, sor3_code.KIND)
+    assert made == sor3_code.Made(
+        {0x58: {0x84}, 0x84: {0x9E}, 0x20: set()}, {"1.1": set(), "2.0": set()}, set()
+    )
+    assert sor3_code.spread({0x58}, made.kinds) == {0x58, 0x84, 0x9E}
+    named = sor3_code.named(code)
+    assert named == {0x50FF0: {0x1012}, 0x51002: {0x1018}, 0x52000: {0x101E}}
+    there = {"1.1": set(), "2.0": {0x20}}
+    assert sor3_code.users(code, there, named[0x50FF0]) == ({"2.0"}, set())
+    assert sor3_code.users(code, there, named[0x52000]) == ({"1.1"}, set())
+    # What nothing known runs counts for every section.
+    more = replace(code, insns={**insns, 0x2000: insns[0x1000]})
+    assert more.common == {0x100C, 0x1024, 0x2000}
+
+
+def test_a_section_gets_the_actors_of_its_own_talks_only() -> None:
+    rom = bytearray(0x2000)
+    # MOVE.W $FF884A.L,D1; ADD.W D1,D1 twice; JMP 2(PC,D1.W); then the table
+    put(rom, 0x1000, 0x3239, 0xFF, 0x884A, 0xD241, 0xD241, 0x4EFB, 0x1002)
+    talks = {1: (0x10C, 0x10E), 5: (0x110, 0x112), 6: (0x114,), 7: (0x116,)}
+    for n in range(8):
+        put(rom, 0x100E + 4 * n, 0x6000, 0x100 + 0x20 * n - 0x10 - 4 * n)
+        for i, kind in enumerate(talks.get(n, ())):
+            put(rom, 0x1100 + 0x20 * n + 6 * i, 0x317C, kind, 0x0C)  # its kind
+        put(rom, 0x1100 + 0x20 * n + 6 * len(talks.get(n, ())), 0x4E75)
+    cartridge = bytes(rom)
+    graph = Graph(cartridge, "sor3")
+    routine = graph.walk(0x1000)[0]
+
+    def actors(numbers: tuple[int, ...]) -> set[int]:
+        part = sor3_code.of_talks(cartridge, graph, 0x1000, routine, numbers)[0]
+        return {sor3_code.word(cartridge, at + 2) for at in part if rom[at] == 0x31}
+
+    assert actors(sor3_code.TALKS["5.7"]) == {0x10C, 0x10E}
+    assert actors(sor3_code.TALKS["6.4"]) == {0x110, 0x112, 0x114, 0x116}
+    assert actors(()) == {k for x in talks.values() for k in x}
+
+
+def test_a_stream_that_a_kind_names_must_be_there_in_play(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sor3_code, "queued", lambda code: {})
+    rom = bytearray(0x60000)
+    put(rom, 0x1000, 0x41F9, 5, 0x0080)  # LEA $50080.L,A0
+    insn = decode(bytes(rom), 0x1000)
+    assert insn is not None
+    code = sor3_code.Code(
+        bytes(rom),
+        {0x1000: insn},
+        {0x36: {0x1000}},
+        {"2.2": set()},
+        {m: set() for m in sor3_code.PLAY},
+    )
+    seen: Any = SimpleNamespace(code=code)
+    layout = hall()
+    here = layout["places"]["2.2"]
+    here["in_play"] = ["050080"]
+    assert unheld(seen, layout, {}) == ({}, [])
+    here["in_play"] = []
+    assert unheld(seen, layout, {}) == ({}, ["050080: 2.2, only at the set-up"])
+    number, elsewhere = (sor3_code.NUMBER, ()), (sor3_code.BASE, ())
+    assert unheld(seen, layout, {0x50080: number}) == ({}, [])
+    here["nem"] = []
+    assert unheld(seen, layout, {}) == ({}, ["050080: 2.2"])
+    # What the list excuses must be somewhere, and where the list says.
+    out = {sor3_code.NUMBER: ["050080: 2.2"]}
+    assert unheld(seen, layout, {0x50080: number}) == (out, [])
+    assert unheld(seen, layout, {0x50080: elsewhere})[1]
+    screen = {k: x for k, x in here.items() if k != "kinds"}
+    layout["places"]["mode 38"] = {**screen, "nem": ["050080"]}
+    assert not unheld(seen, layout, {0x50080: elsewhere})[1]
+    assert not unheld(seen, layout, {0x50080: ("text", ("mode 38",))})[1]
+    lost = unheld(seen, layout, {0x50080: ("text", ("mode 38", "mode 3C"))})[1]
+    assert lost == ["050080: mode 3C, text"]
+
+
+def test_a_stream_asked_for_by_number_is_found_behind_a_branch_too() -> None:
+    rom = bytearray(0x60000)
+    put(rom, 0x100E, 0x41FA, 0xFF0)  # the routine: LEA $2000(PC),A0
+    put(rom, 0x1012, 0x2AB0, 0x10F8)  # MOVE.L -8(A0,D1.W),(A5)
+    for n in range(1, 6):
+        put(rom, 0x2000 + 8 * n - 4, 5, 0x100 * n)
+    put(rom, 0x3000, 0x203C, 0, 0x0005)  # MOVE.L #5,D0: loaded over again
+    put(rom, 0x3006, 0x203C, 0, 0x0102)  # MOVE.L #$102,D0
+    put(rom, 0x300C, 0x6702)  # BEQ around the next
+    put(rom, 0x300E, 0x7003)  # MOVEQ #3,D0
+    put(rom, 0x3010, 0x4EB9, 0, 0x100E)  # JSR
+    put(rom, 0x3016, 0x203C, 0, 0x0004)  # MOVE.L #4,D0
+    put(rom, 0x301C, 0x6708)  # BEQ around the call too, so it never asks for 4
+    put(rom, 0x301E, 0x7005)  # MOVEQ #5,D0
+    put(rom, 0x3020, 0x4EB9, 0, 0x100E)  # JSR
+    insns, pc = {}, 0x3000
+    while pc < 0x3026:
+        insn = decode(bytes(rom), pc)
+        assert insn is not None
+        insns[pc], pc = insn, pc + insn.length
+    code = sor3_code.Code(bytes(rom), insns, {}, {}, {})
+    asked = {0x50000 + 0x100 * n: {0x3010} for n in (1, 2, 3)}
+    assert sor3_code.queued(code) == {**asked, 0x50500: {0x3020}}
+
+
+def test_what_two_editions_do_not_share_at_a_place_is_printed() -> None:
+    one, other = hall(), hall()
+    assert unlike({"us": one, "eu": other}, "us", "eu") == {}
+    other["places"]["2.2"] |= {"data": ["050060+33"], "kinds": ["36", "40"]}
+    assert unlike({"us": one, "eu": other}, "us", "eu") == {
+        "2.2": ["050080+1", "kinds 40"]
+    }
+
+
+def test_what_no_pack_has_is_put_in_sorts() -> None:
+    left = [
+        (0x50010, 0x50020),
+        (0x50030, 0x50032),
+        (0x50050, 0x50060),
+        (0x50070, 0x50080),
+    ]
+    out = sorts(left, {"texts": [(0x50000, 0x50018)]}, [(0x50040, 0x50070)], 0x50090)
+    assert out == {
+        "texts": [1, 8],
+        "under 4 B": [1, 2],
+        "between kinds' art or frames": [1, 16],
+        "others": ["050018+8", "050070+16"],
+    }
+
+
+def test_a_tag_counts_its_own_instructions_and_not_the_routine_it_runs_on_into(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.syspath_prepend(
+        str(Path(__file__).parents[2] / "research/m4.1e-probes")
+    )
+    lifted = __import__("owners").lifted
+    routines = {
+        0x10: Routine(0x10, "call", {0x10, 0x12, 0x20, 0x22, 0x30}),
+        0x20: Routine(0x20, "call", {0x20, 0x22}),
+        0x22: Routine(0x22, "data-pointer", {0x22}),
+        0x30: Routine(0x30, "call", {0x30}),
+    }
+    assert lifted(routines, {0x10}) == {0x10, 0x12}
+    assert lifted(routines, {0x10, 0x20}) == {0x10, 0x12, 0x20, 0x22}

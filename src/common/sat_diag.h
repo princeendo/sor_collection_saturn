@@ -166,6 +166,16 @@ typedef struct {
     uint32_t room_faults;         /* reads of a driver that its CORE pack does not hold */
     uint32_t room_heard_synth1;   /* SoR1's songs, Synthesized */
     uint32_t room_effects;        /* effects of the FM and PSG channels asked for */
+    /* M1.3-polish: the shelf's song and the loading screen (over every boot) */
+    uint32_t menu_starts;         /* the song asked for and on the disc */
+    uint32_t menu_plays;          /* ... and heard */
+    uint32_t menu_ends;           /* faded out for a launch or the Sound Room */
+    uint32_t menu_toggles;        /* Y on the shelf */
+    uint32_t menu_busy;           /* a launch or the Sound Room found the stream still on: must be 0 */
+    uint32_t menu_cd_errors;
+    uint32_t menu_starves;
+    uint32_t loading_shown;       /* by the launcher, before a switch */
+    uint32_t loading_kept;        /* by a game, after it, with RAMCTL as the picture has it */
     /* sat_diag fields end */
 } sat_diag_t;
 

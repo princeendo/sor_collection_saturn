@@ -21,6 +21,8 @@ bool sat_video_vdp1_plotting(void) { return false; }
 #include "sor2_draw.c"
 #include "sor2_rnd.c"
 #include "../../src/sor2/saturn/sor2_sat_pause.c"
+static const char *s_fault;
+const char *sat_audio_fault_line(void) { return s_fault; }
 #ifdef SOR1_SLICE
 static sat_audio_mode_t s_mode;
 sat_audio_mode_t sat_audio_mode(void) { return s_mode; }
@@ -41,13 +43,22 @@ static const struct { char ch; uint8_t row[7]; } k_letters[] = {
     { 'T', { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 } }, { 'U', { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E } },
     { 'Y', { 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04 } }, { '1', { 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E } },
     { '2', { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F } },
+    { '0', { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E } },
+    { '3', { 0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E } },
+    { '4', { 0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02 } },
+    { '5', { 0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E } },
+    { '6', { 0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E } },
+    { '7', { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08 } },
+    { '8', { 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E } },
+    { '9', { 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C } },
+    { 'B', { 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E } },
 };
 
 static void menu(const uint8_t profile[2]) {
     const sor2_pause_t p = { .up = true, .open = true };
     const char *lines[SOR2_PAUSE_ROWS];
     const unsigned rows = sor2_pause_lines(&p, profile, lines);
-    assert(rows == ROWS);
+    assert(rows == ROWS + (s_fault != NULL));
     for (unsigned n = 0; n < rows; n++) {
         sor2_rnd_text(&lines[n], 1u, 1u); /* not the chosen row: no cursor */
         memset(s_cmdts, 0x25, sizeof s_cmdts); /* what the last list left */
@@ -97,6 +108,12 @@ int main(void) {
         s_mode = k == 0u ? SAT_AUDIO_SYNTHESIZED : SAT_AUDIO_STREAMED;
 #endif
         menu(profile);
+    }
+    /* A fault's line (sat_audio_fault_line): every character that it may have, inside the box. */
+    static const char *const k_faults[] = { "R12 S34 5N 6789 0ABC", "SOUND CPU STOPPED", "R1 S0 8 DEF0 0041" };
+    for (unsigned k = 0; k < 3u; k++) {
+        s_fault = k_faults[k];
+        menu((const uint8_t[2]){ 0u, 1u });
     }
     puts("ov text: ok");
     return 0;

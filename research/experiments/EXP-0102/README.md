@@ -56,13 +56,16 @@ The change covers 1, 2, 3 and 5, and its error text tells 4 from the others.
   music takes a sector; the answer to a command that was sent is waited for half a second in every case;
 - of the answer only WAIT and the refusal count, not the repeat count;
 - a whole read (`sat_cd_read`: files, directories) that fails, or gets no sector for 5 seconds, resets the block's filters and goes on from the first missing sector, at most 4 plays in all.
-  The last two go without the filter's range, which no read that had worked on the console used when this was written, and pause the drive first instead. If they work,
-  that program's later plays do the same. So a disc that gives nothing takes about 20 seconds a read before the error shows;
+  The last two go without the filter's range, which no read that had worked on the console used when this was written, and in that kit paused the drive first instead; since `M3.3-stream` every play
+  pauses it first ([EXP-0103](../EXP-0103/README.md)). If they work, that program's later plays go without the range too. So a disc that gives nothing takes about 20 seconds a read before the error shows;
 - a pack read while the music plays (*SoR2*) is asked for again at most 3 times (a play that brings nothing before the music must have the CD back
   counts too), or, where the game waits for it, finished as a whole read. While the block does not say how many sectors have come (busy,
-  or refusing), the music and these packs take it for "none yet" and ask again in the next frame, about 5 ms a frame at most; 5 seconds of that is a fault.
-  A sector of the playing music that is refused is asked for again in the next frame as well; its play is not started again. A song whose first
-  sectors are refused or never come is not started, as before. A drive that stays silent under the music leaves it silent;
+  or refusing), the music and these packs take it for "none yet" and ask again in the next frame, about 5 ms a frame at most; 5 seconds of that is a fault
+  (the music's 5 seconds become 10 after a try that brought nothing, and a drive that the block calls paused gets less, EXP-0103).
+  A sector of the playing music that is refused is asked for again in the next frame as well; since `M3.3-stream` three refusals in a row lose the play. Up to the kit `SOR1-M33D` its play was not
+  started again, so a refused play or a drive that fell silent ended the music for the rest of the song, and a song whose first sectors were
+  refused or never came was not started. Since `M3.3-stream` the play is tried again in all these cases, for as long as the song should
+  sound ([EXP-0103](../EXP-0103/README.md));
 - the red screen, "Cannot load LAUNCHER.BIN" and the stop screens of *SoR1* and *SoR2* show the first and the last fault: the step (numbers in
   `sat_cd.h`, `n` = without the range), the block's answer to that command, its flags, the place on the disc; then the counts of faults, of commands
   sent again and of flags that did not come. The drawn shelf has one line for a game that cannot be read, with the first fault since the

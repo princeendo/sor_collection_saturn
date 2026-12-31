@@ -2222,7 +2222,7 @@ with every counter at 0. The clearing now counts the overflows. Record: [m3.3-au
 constants in 28 routines and 111 other bytes. Japan has 3,420 instructions of its own, 329,609 B of data that the USA lacks, and 8 of 44 sound samples of its own.
 *SoR3* has 60,227 instructions, 2.0 times *SoR2*'s. At the rates of the two finished games (8.36 and 9.04 B of C an instruction) the USA's image is 172 to 213 KB over the 400 KiB
 limit, and 92 to 133 KB over the end of High WRAM. With the code of screens loaded only when needed and the image limit raised to 508 KiB, 42 to 79 KB are still missing.
-The two parts of the core pack counted there were too small, and D-161 has the full sizes.
+The two parts of the core pack counted there were too small, and D-161 has the full sizes. The sizes in C are replaced by the [budget](../research/m4.1e-sor3-budget.md), section 6, which counts the code that the games share once.
 Nothing was built. Record: [m4.1b-sor3-editions.md](../research/m4.1b-sor3-editions.md).
 
 ## D-154 — libyaul's filter commands return before the CD block has carried them out (M3.3-hardware, 2026-12-26)
@@ -2277,8 +2277,7 @@ A port must compute the same. Record: [m4.1c-routes.md](../research/m4.1c-routes
 **Confirmed (Host: code, all three cartridges).** The frames of kinds whose art goes to VRAM by DMA hold the VDP's source registers, so the art of these kinds can be listed. Every piece of a player's art that a run sent was in the list; other art that DMA sends is not (52,704 B seen in the USA's runs).
 Axel has 200,992 B (Japan 201,056) and Blaze 193,824 B, against a slot of 163,840 B. Four enemies use a player's art: `$36` all of Axel's, `$48` all of Roo's, `$42` most of Shiva's and `$3E` all of Ash's, these two with art of their own besides.
 What is not code below `$050000` is 78,312 B (Japan 79,134), and all animations are 177,155 B (Japan 179,348): 70,595 B more than D-153 counted for the USA.
-**Modelled (nothing was built or run on a Saturn):** with slots of 214 KiB, 96 KiB for the program's and the sound's tables and 304 KiB for the section, every section that a run loaded fits with any pair of players. 2.2 fits only when loaded in two steps; after its set-up 827,392 of 847,872 B are taken. High WRAM then has 8,701 B to spare
-for one program with all three editions at 9.04 B of C an instruction, and 51,981 B at 8.36.
+**Modelled (nothing was built or run on a Saturn):** with slots of 214 KiB, 96 KiB for the program's and the sound's tables and 304 KiB for the section, every section that a run loaded fits with any pair of players. 2.2 fits only when loaded in two steps; after its set-up 827,392 of 847,872 B are taken. One program with all three editions then fits High WRAM too, with a thin margin (record, section 6). **Corrected 2026-12-30:** the sizes used before, also in D-153, counted the growth of the code that all games share as the games' own.
 **Confirmed (Host: code and runs, all three cartridges):** the character select draws Axel, Blaze, Skate, Zan and Roo, never Ash or Shiva. The attract mode has six demos: 1.2 (Axel, Blaze), 2.1 (Skate, Zan), 4.0 (Axel), 1.1 (Skate), 0.2 (Blaze), 0.0 (Zan).
 **Confirmed (Host: code and runs, all three cartridges; review round 26):** the status bar's names are 128 B of tiles each, by a table at `$23CC62` (Japan `$23C9AC`). Zan turns the weapons `$58` to `$5E` into `$84` when he picks one up. A battle is fought in one of ten sections of the game and loads its scenery. At CONTINUE each step of the choice turns the figure into the next character at once.
 Record: [m4.1e-sor3-budget.md](../research/m4.1e-sor3-budget.md).
@@ -2298,3 +2297,26 @@ So each edition's packs lie in one file, each on a sector, and the loader must r
 **Confirmed (Saturn emulator for the fault, Host for the reason: the code of `cdfs.o` in the pinned image).** `_dirent_walk` goes on to the next sector when a record's offset and length together are more than 2,047; it should be more than 2,048. Such a record is never listed.
 In `AUDIO` this is the 45th song (`.` and `..` take 68 B, a song 44): 68 + 45 × 44 = 2,048. With all three games' songs it is `S3_02.ADP`, and the launcher stops at `DISC PROBLEM: not on the disc: AUDIO/S3_02.ADP`. It does not depend on *SoR3*'s packs: a build with the 77 songs and without them has the same directory. The first two games have 43 songs together, so their discs do not meet it.
 `SOR3_PACKS=1` puts `AUDIO/00FILLER.TXT` on the disc, whose longer name moves the records. **The repair belongs in `sat_pak.c`,** which is Saturn code and was not in this task. `M4.1f-disc` has it. Until then a disc with 45 songs or more needs that option, and any other directory can meet the same fault. Record: [m4.1e-sor3-packs.md](../research/m4.1e-sor3-packs.md), section 6.
+
+## D-166 — Nothing on the screen survives a program switch: Yaul clears both VDPs' memory at every start (M1.3-polish, 2026-12-27)
+
+**Confirmed (code of the pinned Yaul; Emulator).** `__vdp_init` runs before `user_init`. It sets `TVMD` to 0 and clears VDP2 VRAM and CRAM, VDP1 VRAM and both frame buffers. So a picture that the launcher leaves is lost, though the hardware would keep it.
+Of VDP2's other registers it writes three at once: `EXTEN` (bit 9 cleared), `VRSIZE` (0) and `RAMCTL`, the last twice: `vdp2_vram_control_set` with the bank setting, before the clears, and `vdp2_cram_mode_set(1)`, after them (disassembly of `libyaul.a`). The rest changes only in its own copy, which goes out at the next `vdp2_sync`.
+A kept picture must therefore be made with Yaul's own `RAMCTL`: both VRAM banks split, colour RAM mode 1. (`vdp2_vram_control_set` clears the mode's low bit, so the mode has to be set after it: Yaul's start is for that moment in mode 0, with the display off or in the same VBlank.) The shelf uses it for that reason, and `sat_loading_take` counts the picture as kept only if the two values are equal, which the `menu` gate asks for.
+`src/common/sat_vdp_boot.c` stands in its place in the two native games: with the launcher's note in VRAM, VDP2's memory is left alone and the display is off only inside one VBlank. In Mednafen no frame of the switch differs from the one before.
+**Not covered:** a console. Record: [m1.3-polish.md](../research/m1.3-polish.md).
+
+## D-167 — A read of the streamed music that brought nothing ended the music for the rest of the song (M3.3-stream, 2026-12-27)
+
+**Confirmed (Host test on the old code).** Up to the kit `SOR1-M33D`, `sat_audio.c` never started a play of the playing song again: a play that was refused, fell silent or ended short left the music off until the next song, and the slots
+repeated the last 128 ms of the ring, because the 68000 writes nothing while its FIFO is empty. **Observed (Hardware, one console, one clip):** *SoR2*'s music went off in the first level with the 4 MiB cartridge in, and the clip
+has a pattern that repeats every 128.01 ms. That it came about in this way is an Inference; which read failed, or whether the 68000 stopped, is **not known**.
+The clip begins about 23 s after the song's play by the timer; a CD block that did not start the drive again after its first full buffer would end the music at about 22 s, the best lead (Inference, unproven).
+**Verified (Host and Emulator):** the play is tried again now where it was, for as long as the song should sound, and an empty FIFO is silent. In Mednafen a full CD buffer pauses the drive about 3 s after a song's start, and from then on the block pauses and
+restarts it by itself about twice a second; a block that says "paused" with an empty buffer was never seen without a fault. A new play over one that still runs lets a late sector of the old one in, although the filter has a range, because the range holds it too: every play, a pack's and a whole read's too, pauses the drive first, and fails if the block refuses the pause (Host, register model; up to `e8143efc` packs and whole reads did not pause, and at `5218f518` a refused pause was not looked at). **Not covered:** a console, the lid; [open](known_unknowns.md): whether a console's block takes that pause, which every read now needs. Record: [EXP-0103](../research/experiments/EXP-0103/README.md).
+
+## D-168 — Janus v0.1.0 needs VDP integration work
+
+Confirmed (Host). [EXP-0104](../research/experiments/EXP-0104/README.md)
+compiled 23 units on Yaul and 18 with Janus and a forwarding header.
+Both GCC 14 header configurations produced the same -O2 pack probe image.

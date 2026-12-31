@@ -21,7 +21,7 @@ history and their original verification scope; they are not all active jobs.
 | Does Yaul's `cdfs_filelist_read` follow a directory extent longer than one sector (more than about 40 records)? The `sat_pak` contract needs 192 files a directory. | `M2.3-load`: host `cdfs` shim test and a 130-file `AUDIO/` disc image. |
 | Which player art blocks does character select's animation use in all? The routes read 38,464 B in 30 blocks, but Blaze showed 16 blocks against 3 for Skate. A complete set would let `MENU.PAK` carry select art and drop the 489,472 B select-entry read. | Optional `M2.3-load` follow-up (static enumeration); until then select holds all four `P_*.PAK`. |
 | How large are the final trilogy streams, metadata/`MANIFEST.BIN` (`8,192 B` cap) and disc, including the 26th *SoR2* track `S2_00` and gallery? | `M1.1`, `M1.3-sound`, and `REL-001-build` measure and enforce fit; historical `111.6 MiB` describes the 25-stream `M2.1b` *SoR2* set, not the 26-track or trilogy set. |
-| Do the native timeline, bottom-row clear, audio decoder/streaming and BUP behavior hold on Colin's hardware? | M2.3-hardware, M3.3-hardware, M4.3-hardware and REL-001-hardware; emulator results do not close them. |
+| Do the native timeline, bottom-row clear, audio decoder/streaming and BUP behavior hold on Colin's hardware? | M2.3-hardware, M3.3-hardware, M4.3-hardware and REL-001-hardware; emulator results do not close them. *SoR1* played to its end with both sound modes on 2026-12-30 (`M3.3-hardware`); its saves are not reported. |
 
 ## Prior investigations and scoped results
 
@@ -356,6 +356,7 @@ about 1 dB louder (median). The rest is left: more would clip `S2_0E`.
 | Display Original | 287 and 270 | 299 and 276 |
 
 The day before the kit's changes it was 4, 16 and 163 dropped lists. D-155's clearing polygon, which starts higher, and the new disc reads take the time: with Display Original mostly the polygon, in Streamed both alike (D-137).
+With the menu work (2026-12-28, kit `SOR1-M33E`) *SoR2* Streamed drops 10 lists when started from the shelf, on both carts ([figures](../research/m1.3-polish.md)); the likely cause is code placement (Inference).
 - **To try once the kit has shown on the console that row 176 leaves no line:** a clearing from row 184, still 7 rows above the line at 191. In the
   emulator the kit's code then drops 7 lists in Streamed (8) and 234 with Display Original (276).
 
@@ -500,11 +501,54 @@ On floor 0 stands door 9, at 904, behind such a stop too.
 
 ## *SoR3*: what the budget rests on and nobody has measured (M4.1e-budget, 2026-12-27)
 
-- **B of C for each 68000 instruction.** The program fits up to 9.17 with all editions in it, 9.69 with one; *SoR2* and *SoR1* came to 8.36 and 9.04. **To settle:** the gate in the [`M4.2` card](agent_execution_plan.md#m42-enumerate-and-lift-complete-sor3-gameplay).
+- **B of C for each 68000 instruction.** The margin rests on the rates of *SoR1* and *SoR2* ([budget](../research/m4.1e-sor3-budget.md), section 6). **To settle:** the gate in the [`M4.2` card](agent_execution_plan.md#m42-enumerate-and-lift-complete-sor3-gameplay).
 - **The price of tables in Low WRAM.** Modelled from the cache lines that the 68000's reads would touch: 0.5% of a frame on average, 1.4% at most for the tables themselves. Searching the packs costs more: 3% on average and at most 16% in one frame (a reviewer's count; 21% if the two worst frames were one) with the list of spans in High WRAM, 8 to 13% and up to a whole frame without it, at an assumed 30 cycles a step. The one measured search (M1.3, in the emulator) took about 170 cycles, which gives 2% and 10% (14% if the two worst frames were one). These are the game's reads; the sound driver's add 0.1% on average in `Streamed` and 0.3% in `Synthesized`. M2.2c concluded that `g_core_pak` must stay in High WRAM. **To settle:** the same gate.
 - **The songs in the music's ring in `Synthesized`.** That nothing else uses the ring in that mode was read in `sat_audio.c`, the loaders, the save code and the launcher, not run; the time of a switch (about 0.4 s and the seek) is modelled. **To settle:** `M4.3-emulator`, with switches both ways, also while a pack is read ahead.
 - **Data that no run read:** 67,361 B that are not blank (USA; Japan 56,053, Europe 68,876), outside code, sound, streams, animations and DMA art. **To settle:** `M4.1e-packs` keeps them on the disc; `M4.2` runs whole games against the packs; a verification build stops at a byte that is in no pack, and the shipping build reads it late and counts it (the budget's section 8).
 - **Whether a noise loop of 16,384 samples can be heard as one.** It comes round after 2.3 s at 7 kHz. **To settle:** listen to `$4A4` and `$4A3` with both; Colin too, as soon as it can be played (`M4.3` or earlier).
-- **Kinds of object that other objects create by a computed number, where no run of any edition met them.** Their art and animations are in no sum, and the packer's check cannot see it. The kinds that a section's own lists name are all in its packs, and since review round 26 those that containers, first actions, the players' characters and the 137 constant writes of a kind bring. **To settle:** `M4.2` looks for them in the code that it lifts.
+- **Kinds of object that other objects create by a computed number, where no run of any edition met them.** Their art and animations are in no sum, and the packer's check cannot see it. The kinds that a section's own lists name are all in its packs, and since review round 26 those that containers, first actions, the players' characters and the 137 constant writes of a kind bring (since round 27 the tool follows these from kind to kind; the 33 other writes were read by hand). **To settle:** `M4.2` looks for them in the code that it lifts.
 - **What a late read costs on a console** (*SoR3*'s shipping build, a byte or stream that no pack has: the budget's section 8). One seek and 13 ms; the seek is allowed 1.0 s and was never measured. Nothing of it is built, and that four slots of 4 KiB and pointers good for three later lookups are enough was only read in *SoR2*'s code. **To settle:** `M4.2`'s host game with no pack at all; the time in `M4.3-emulator` and on the console.
 - **Tables that the packs have only as far as a run read them,** with gaps up to 256 B filled by position: those behind each section's root table, scene scripts, texts, fonts and some palette lists (the budget's section 1 names them). Whether a game can reach 5.0's fourth floor, whose lists and streams are packed, is open too. **To settle:** `M4.2` takes each table's extent from the code that it lifts.
+
+## Whether a console's CD block takes the pause that every read now begins with (M3.3-stream, 2026-12-28)
+
+**Settled for one console (Hardware, 2026-12-30): the block takes the pause; on Colin's Saturn the games start and play from `SOR1-M33E`.** Since `M3.3-stream` every play begins with a pause of the drive (`0x11FF`, `0xFFFF`), and a play whose pause is refused fails ([EXP-0103](../research/experiments/EXP-0103/README.md), D-167). All reads go through it: directories,
+files, packs, music. The kits that read on Colin's console sent that command only in a try without the filter's range, and no run is known to have needed one. A block that refuses only the pause would read nothing, and no game would
+start: in the Host model a whole read then fails after four tries in 2.1 s, `CD read failed: 0 FF00 0041`. There is no sign of such a block; Mednafen's takes the pause.
+
+- **To settle:** the next console kit. If the games start, the block takes it. If not, a photo of the error screen tells. The first number after `cd first` is the step of the program's first CD fault.
+
+At a program's start `sat_hw_init` resets the block's filters until it takes that, then `sat_pak_init` resets them once more (`sat_cd_reset`, step 9 if refused) and reads the disc's root directory, whose play begins with the pause (step 0 if refused).
+So (the code; the numbers from the Host model, where the flags after `FF00` may differ from a console's):
+
+| The block | On the screen |
+|---|---|
+| refuses only the pause | `cd first 0 FF00 0041 at 166`, `cd last 0n ...`, `faults 4` |
+| refuses everything from between the two resets on | `cd first 9 FF00 0001 at 0`, `cd last 0n ...`, `faults 12` |
+| refuses everything from after the second reset on | `cd first 0 ...` as well, but `faults 10` |
+| refuses everything from the program's start on | no error screen: the program never leaves `sat_hw_init` |
+
+The launcher is the first program to read, so its screen is the one to expect. The words around these lines, when the directory cannot be read:
+
+- **launcher** (dark red, text): `SoR Collection - M0 stub shelf`, `DISC PROBLEM: CD directory unreadable`, the three `cd first`, `cd last`, `faults` lines, then the three games with `(absent)`;
+- ***SoR1*** (red): `SOR1 CANNOT START`, `/SOR1`, `is not readable.`, then the three lines;
+- ***SoR2*** (red): `SOR2 SLICE STOPPED`, `boot failed, step $000001 (0)`, then the three lines. That step is the game's own, not the CD's.
+
+A later failure to load a program shows its first fault as `CD read failed: 0 ...`: on the drawn shelf in one line, and under `Cannot load LAUNCHER.BIN` (dark blue) with the three lines below it. These two name the program's first fault since its start, and the count then has no fixed value.
+
+## What stopped *SoR2*'s music on the console (Colin's clip, 2026-12-27)
+
+With the 4 MiB cartridge the music went off in the first level. What is known fits a drive that fell silent, a play that was refused or ended, and a 68000 that stopped ([EXP-0103](../research/experiments/EXP-0103/README.md)).
+One candidate no emulator run can show: the CD block pauses the drive about twice a second when its buffer is full and must start it again by itself. Whether a console's block, or a Satiator, always does is not measured.
+It is the best lead: the clip is in the level's first part, about 23 s after the song's play by the timer, and a block that did not go on after its first full buffer would end the music at about 22 s (Inference; the cause stays unproven, and a life lost before would put the clip later).
+The play at the song's loop comes at 144 s, so without a lost life it is excluded.
+
+- **To settle:** a kit with `M3.3-stream`. If the music goes off or drops out again, the pause menu's last line tells which: `R` with a step number is the CD, `SOUND CPU STOPPED` the 68000. A photo of it is enough.
+- **Open:** a 68000 that stops is shown and not mended. To mend it the sound start would have to run again in play. Do that only if the line is ever seen.
+- **Open:** the lid opened in play. By Mednafen's source the disc then gives no data until the block has authenticated it again, which no read of ours asks for: the music stays off, and the next pack read ends in the disc error (Inference, not run).
+  The same holds on the shelf, where the menu song keeps the drive in use (`M1.3-polish`): the next START GAME would fail.
+  Check 16 of the console kit opens the lid during a load; what the pause line shows after the lid was opened in a level would settle the music's side.
+
+## SDK comparison follow-up
+
+[EXP-0104](../research/experiments/EXP-0104/README.md) leaves final linked size, VDP handoff, console timings and real span dispatch open. Keep the existing budget until measured.

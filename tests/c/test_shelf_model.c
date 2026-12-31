@@ -636,6 +636,27 @@ test_tabs_and_scores(void)
     CHECK(shelf_score_line(&save, ED_SOR1_JP, 0u, line) && strcmp(line, "94967295 ABC") == 0);
 }
 
+/* Y stops and starts the shelf's song where the shelf says so, and nothing else (M1.3-polish). */
+static void
+test_menu_music(void)
+{
+    start(0xFFu, 1u);
+    CHECK(save.menu_music_off == 0u); /* it plays until it is turned off */
+    CHECK(press(SAT_BTN_Y) == SHELF_NONE && save.menu_music_off == 1u);
+    CHECK(s.screen == SHELF_BOXES && s.cursor == 1u);
+    (void)press(SAT_BTN_DOWN);
+    CHECK(press(SAT_BTN_Y) == SHELF_NONE && save.menu_music_off == 0u && s.screen == SHELF_TABS);
+    (void)press(SAT_BTN_UP);
+    (void)press(SAT_BTN_A);
+    CHECK(s.screen == SHELF_CARD);
+    const sat_save_t before = save;
+    CHECK(press(SAT_BTN_Y) == SHELF_NONE && memcmp(&before, &save, sizeof(save)) == 0);
+    /* A button remap takes Y as a button. */
+    s.screen = SHELF_REMAP;
+    (void)press(SAT_BTN_Y);
+    CHECK(save.menu_music_off == 0u);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -672,6 +693,7 @@ main(int argc, char **argv)
     test_furthest_stage();
     test_the_turn();
     test_tabs_and_scores();
+    test_menu_music();
     if (failures == 0) {
         printf("shelf_model OK\n");
     }

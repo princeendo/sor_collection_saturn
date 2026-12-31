@@ -306,3 +306,63 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1c-routes` | 6 | `4d1e1c34` (branch) | 0 | 0 | Yes (2 in all, 1 in a row) | |
 | `M4.1d-sound` | 13 | `296c7735` (branch) | 0 | 0 | Yes (4 in all, 2 in a row) | **Done**; to be merged with main |
 | `M4.1c-routes` | 7 | `4d1e1c34` (branch) | 0 | 0 | Yes (3 in all, 2 in a row) | **Done**; to be merged with main |
+| `M4.1e-budget` | 1 | `23eba3f0` (branch) | 5: kinds not recorded outside play; the layout lacks what kinds 36 and 48 are; D-161 leaves out a condition | 11: 11 KB of hit boxes missing from the tables; the headline is not the recommended layout; an animation dropped | No | With the author |
+| `M4.1e-budget` | 2 | `fd59c319` (branch) | 6: the coverage check passes wrong attributions; option D's list loses art where packs overlap; a screen in no pack | 4: the decisions for Colin do not stand alone; options A and B lack the index | No | With the author |
+| `M4.1e-budget` | 3 | `4a3fe5eb` (branch) | 2: a lost program table passes the checks; the span list's text leaves out the streams | 1: decision 1 puts its "no" worse than it is | No | With the author |
+| `M4.1e-budget` | 4 | `331a0130` (branch) | none | 1: a "no" to the memory plan does not always need the loader | No | Text mended in `b7225fee` (branch) |
+| `M4.1e-budget` | 5 | `b7225fee` (branch) | 3, in what the packer gets: three maps in 6.0 and 7.0 need another unpacker; the span format is not said; streams and plain data need two packs | 1: the opening calls two recommendations necessities (mended in `c980c383`) | No | With the author |
+| `M4.1e-budget` | 6 | `8bcee832` (branch) | 1: what only 6.0 and 7.0 hold is in no list once they are left out | 1: a search cost in `known_unknowns.md` on its old basis | No | With the author |
+| `M4.1e-budget` | 7 | `cfddb63e` (branch) | 1: program code that 6.0 and 7.0 read as data is in neither list (mended in `028db05a`) | none | No | Text mended |
+| `M4.1e-budget` | 8 | `028db05a` (branch) | none | none | Yes (1) | First clean round |
+| `M4.1e-budget` | 9 | `028db05a` (branch) | 2: a failed run is dropped without a word; the command needs its folder to exist | 1: the same command | No | With the author; figures unchanged by a new recording |
+| `M4.1e-budget` | 10 | `cb1f03cb` (branch) | 1: an unknown step name ends as a success | 2: Colin's decision recorded wider than it was asked; the master plan's memory map contradicts it | No | With the author |
+| `M4.1e-budget` | 11 | `be9778c6` (branch) | 1: the card denies the 400 KiB limit that the source still has | 2: `M4.2` does not have the promised early measurement; no task owns the larger image | No | With the author |
+| `M4.1e-budget` | 12 | `c54f89e1` (branch) | 2: the gate's speed figure cannot be measured on a few hundred instructions; no check of the shared switch code | 1: the gate names no machine, and the emulator's default timing would pass it wrongly | No | With the author |
+| `M4.1e-packs` | 1 | `891248e3` (branch) | 2: the lost record is the 45th song; the verifier trusts the packer's own list of samples | 5: the same record; the launcher does read `SFX.PAK`; no samples in the Sound Room with Japan's cartridge alone; a total of a state that never occurs; the master plan's names | No | With the author; the packs themselves are right in all seven sets |
+| `M4.1e-budget` | 13 | `ef45ea66` (branch) | 2: the gate's search is not defined closely enough to decide a miss; two averages rounded wrongly | 1: the same averages (mended in `5b495c77`) | No | With the author; figures and outputs hold |
+| `M4.1e-budget` | 14 | `8c8045ad` (branch) | none | 1: the gate does not say that the slave SH-2 must be stopped | No | Text mended |
+| `M4.1e-budget` | 15 | `3f824b81` (branch) | 1: a false reason against Mednafen's default mode, copied from D-059 | none | No | Text mended in both |
+| `M4.1e-budget` | 16 | `7a782f7c` (branch) | 1: the disc's sum leaves out the indexes of the two leftover packs (0.1 MiB) | none | No | With the author |
+| `M4.1e-packs` | 2 | `3993cba0` (branch) | 1: no task owns the songs not yet put through `audio_gate.py` | 3: the reading of `S3_12`'s fail is wider than its test; the same owner; a command without its path | No | With the author |
+| `M4.1e-budget` | 17 | `752c4332` (branch) | none | none | Yes | Clean rounds: 8 and 17 |
+| `M4.1e-budget` | 18 | `752c4332` (branch) | 1: the sound program's own data (songs, effects, tables) is in no pack, no region and no sum | none | No | With the author; the plan changes |
+| `M4.1e-budget` | 19 | `be4b04fc` (branch) | 1: a sum in the record is 162 B too low | 2: the same; the packs named as counted too high are the wrong ones | No | Mended; the tool now knows the size of the jump tables |
+| `M4.1e-budget` | 20 | `cb674841` (branch) | 2: *SoR2* does not switch the audio mode in play; the M4.3 card lacks the record and the test left to it | 1: what Colin was told is out of date | No | Text mended |
+| `M4.1e-budget` | 21 | `c2e7df25` (branch) | 1: no card owns the list of spans and the stop on a missing byte | 1: no card owns what no recorded run met | No | Both in the M4.2 and M4.3 cards |
+| `M4.1f-disc` | 1 | `6a588868` (branch) | 1: the test's model of Yaul's walk lacks the rule for a name that ends in a dot | 2: which disc has the old reader; one CRC in decimal in the older record | No | With the author |
+| `M4.1e-budget` | 22 | `d31d7e81` (branch) | 2: whose art the plain list loses; Roo is missing from Europe's character select | 1: the cards' list of spans takes in sections read ahead | No | List mended; the rest with the author |
+| `M4.1e-packs` | 3 | `ddbbe92f` (branch) | 1: data of one value would pass in `blank`, and the record does not say so | none | No | With the author, after the budget's next layout |
+| `M4.1f-disc` | 2 | `dec9c9b5` (branch) | 1: the new test leaves out one more disc than the record says | 1: a reviewer's run cited too widely | No | Mended |
+| `M4.1f-disc` | 3 | `fe1582c9` (branch) | none | none | Yes | First clean round |
+| `M4.1f-disc` | 4 | `fe1582c9` (branch) | none | 1: the discs' hashes depend on the covers, which the record does not name | No | Mended |
+| `M4.1f-disc` | 5 | `7074627f` (branch) | none | none | Yes | Clean rounds: 3 and 5 |
+| `M4.1f-disc` | 6 | `7074627f` (branch) | 2: a run that the record has is called not run; a comment with the wrong sum | none | No | Mended |
+| `M4.1f-disc` | 7 | `f54b58c6` (branch) | 1: a comment of the test claims every place of a sector | none | No | Mended |
+| `M4.1f-disc` | 8 | `e25a951c` (branch) | none | none | Yes | Clean rounds: 3, 5 and 8 |
+| `M4.1f-disc` | 9 | `e25a951c` (branch) | none | none | Yes | Clean rounds: 3, 5, 8 and 9. Review gate met; merged after `M4.1e-packs`, which it is built on |
+| `M4.1e-budget` | 23 | `20d46e33` (branch) | 1: some object lists' own bytes are in no pack (5.0; Japan's 5.7) | none | No | With the author |
+| `M4.1e-budget` | 24 | `a57989f3` (branch) | none | 1: the most streams beside the list are 56, not 34 | No | Mended |
+| `M4.1e-budget` | 25 | `f412be15` (branch) | none | none | Yes | Clean rounds: 8, 17 and 25 |
+| `M4.1e-budget` | 26 | `f412be15` (branch) | 2: the players' name tiles and Zan's weapon kind `$84` are missing in places the tool's runs did not try | none | No | With the author |
+| `M4.1g-songs` | 1 | `eb8e4d80` (branch) | 3: a sample lost in the middle of a song that does not loop can pass the gate; "Residual, worst" is one window for looping songs; a figure in a docstring | 3: the same column; the same docstring; the packs' row in `TASKS.md` contradicts this one | No | With the author |
+| `M3.3-stream` | 1 | `83fbe1c9` (branch) | 6: a slow seek counts as a dead play; a retry over a live play lets a wrong sector in; a refused count read as "paused"; pause, fade and packs during a start that is retried; untrue sentences; `SOR2.BIN`'s end | 5: `SOR2.BIN`'s end; EXP-0102's sentence; "one try fits"; the whole-game runs lack their build and hashes; the log on 4 MiB | No | With the author |
+| `M4.1e-budget` | 27 | `156c2535` (branch) | 5: the 3 s rule can hang after a song that ends; near a loop 3 s is too little; `$9E` missing in 1.0; the name tiles of a container's item in 11 sections; Japan's battle result texts | 2: 8 B is 10 B now; section 8's reason is false for round 18 | No | With the author, who also closes the class by the code |
+| `M1.3-polish` | 1 | `27cf7e43` (branch) | 3: a dead disc loops the last 0.13 s on the shelf (`M3.3-stream` mends it and merges first); D-166 on the registers Yaul writes; the check "the drive was free" cannot fail | 5: *SoR1*'s launch time; D-166; the record cannot be repeated; a bar test that does not test; the CD error check covers 3 of 5 songs | No | With the author |
+| `M1.3-polish` | 2 | `6b49b8c1` (branch) | 1: the loading screen comes one frame later than the record says, and the launch times were old | 1: the record says that the song returns after any disc fault, without excluding the opened lid | No | With the author |
+| `M1.3-polish` | 3 | `e87e8d34` (branch) | 0 | 0 | Yes (1 in total, 1 in a row) | Round 4 on the same commit |
+| `M1.3-polish` | 4 | `e87e8d34` (branch) | 1: a host test for the bar's size 0 passes without the guard at `-O2` | 0 | No (1 in total, 0 in a row) | Mended (tests and a comment); round 5 |
+| `M1.3-polish` | 5 | `ad096290` (branch) | 0 | 0 | Yes (2 in total, 1 in a row) | Round 6 on the same commit |
+| `M1.3-polish` | 6 | `ad096290` (branch) | 0 | 0 | Yes (3 in total, 2 in a row): **gate met** | Merge |
+| `M3.3-stream` | 2 | `e8143efc` (branch) | 1: a pack's play tried again over its own running play takes a wrong sector | 2: the list of plays is of the first version; the watch reads every eighth frame, not every frame | No | With the author |
+| `M3.3-stream` | 3 | `5218f518` (branch) | 1: a refused pause is ignored, so a play can still start over the running drive | 1: the 84 timed plays include a run with a planted fault, which the record does not say | No | With the author |
+| `M3.3-stream` | 4 | `94209df4` (branch) | None | 1: the record does not say that every CD read now needs a pause that no console run has shown | No | With the author |
+| `M3.3-stream` | 5 | `b1622c4a` (branch) | None | 1: the open question on the pause says step 0 cannot be told from a block that refuses everything; at the start of a program it can (step 9 comes first) | No | With the author |
+| `M3.3-stream` | 6 | `53904f8b` (branch) | None | None | Yes (1) | Round 7 on the same files |
+| `M3.3-stream` | 7 | `53904f8b` (branch) | None | 1: the clip's picture shows the first part of the level, which the record leaves open; the likely cause follows from it | No | With the author |
+| `M3.3-stream` | 8 | `fc4eeb38` (branch) | None | 2: the clip starts 0.2 s earlier than the record says; the way to repeat one figure gives another song's | No | With the author |
+| `M3.3-stream` | 9 | `4025bcb4` (branch) | None | None | Yes (2) | Round 10 on the same files |
+| `M3.3-stream` | 10 | `4025bcb4` (branch) | None | None | Yes (3, two in a row) | **Gate met**; merged to `main` |
+| `M4.1e-budget` | 28 | `01832b13` (branch) | 5: a stream asked for by number behind a branch is not seen; an excused address in no place passes; `$277666` is called dead code, and the interrupt reads it; "all 126" for 114; 0.1 to 0.2 is short by 57,344 B | 6: the size model uses old programs; tables and a list of kinds that rounds 26 and 27 made stale; 18 sections, not eleven; `M3.3-stream` is merged; "all 126" | No | Mended; 39,370 B of High WRAM, not 8,629 |
+| `M4.1e-budget` | 29 | `4c559d78` (branch) | 3, overlapping with B: *SoR2*'s 68000 sound driver is in the instructions and not in the bytes; dead entries are counted by two rules; the gate's threshold mixes game and driver; one place still says 653,283 B | 2: the driver's bytes; the dead entries' rule | No | Mended; 24,503 B of High WRAM, nothing left at 8.86 B an instruction |
+| `M4.1e-budget` | 30 | `ef86aae8` (branch) | 4: the tool counts for a tag what its walk reaches in untagged routines; a few hundred instructions cannot judge the size; a lifted function can be missing from the link; the overlay's instructions have no source | 2: two rules for the instructions; three texts say that the rates fell, and only *SoR1*'s did | No | Mended; about 19 KB of High WRAM |
+| `M4.1e-budget` | 31 | `02b38cb4` (branch) | 2, on the gate | 3, on the gate: when a total decides, which functions the link must keep, what comes before the bulk lift | No | Mended, as the coordinator decided |

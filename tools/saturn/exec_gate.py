@@ -27,9 +27,11 @@ import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import tempfile
 import time
+import wave
 import zlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -970,6 +972,15 @@ def check_shelf(
         _choices_saved(d, wram, bkr),
         _choices_arrived(d, wram, flow),
     ]
+    if fault:
+        song = tuple(d[f"menu_{k}"] for k in ("starts", "plays", "ends", "busy"))
+        checks.append(
+            (
+                "the song came back after the failed launch and after the game",
+                song == (3, 3, 2, 0),
+                "{} starts, {} heard, {} ends, {} found it on".format(*song),
+            )
+        )
     if flow != "shelf-again":
         checks.append(
             (
@@ -982,6 +993,118 @@ def check_shelf(
 
 
 ROOM_SONGS = {"sor1": 17, "sor2": 26}
+
+
+QUIET = 60  # of 32,768: a streamed song that is paused or starved stays below
+MENU_MUSIC_OFF = 69  # sat_save_t.menu_music_off, src/common/sat_bup.h
+
+
+def check_menu(d: dict[str, int], cart: str, bkr: bytes) -> list[Check]:
+    """M1.3-polish: the shelf's song and the loading screen (gates/m13_menu.pad): Y
+    twice, the Sound Room, SoR1, SoR2, then Y and SoR1 again with the song off."""
+    mine = [f for f in bup_files(bkr) if f.name == "SOR_COLL_01"]
+    off = file_data(bkr, mine[0])[MENU_MUSIC_OFF] if mine else None
+    boots = (d["boots_sor1"], d["boots_sor2"], d["boots_launcher"], d["switches"])
+    return [
+        *_common(d)[:9],
+        (
+            f"every shelf frame's work <= {SHELF_TICKS} FRT/128 ticks, none late",
+            d["shelf_frames"] > 200
+            and d["shelf_ticks_max"] <= SHELF_TICKS
+            and (d["shelf_late"], d["shelf_v1_dropped"]) == (0, 0),
+            f"most {d['shelf_ticks_max']} at tick {d['shelf_ticks_tick']}, late "
+            f"{d['shelf_late']}, dropped {d['shelf_v1_dropped']}, "
+            f"{d['shelf_frames']} frames",
+        ),
+        (
+            "the song is heard after the boot, Y, the Sound Room and each game",
+            (d["menu_starts"], d["menu_plays"]) == (5, 5),
+            f"{d['menu_starts']} starts, {d['menu_plays']} heard",
+        ),
+        (
+            "it ended before the Sound Room and two launches, and the drive was free",
+            (d["menu_ends"], d["menu_busy"]) == (3, 0),
+            f"{d['menu_ends']} ends, {d['menu_busy']} found it on",
+        ),
+        (
+            "no CD error or starvation",
+            (d["menu_cd_errors"], d["menu_starves"]) == (0, 0),
+            f"cd {d['menu_cd_errors']}, starved {d['menu_starves']}",
+        ),
+        (
+            "Y turned it off for good: silent after the last game, and in the record",
+            d["menu_toggles"] == 3 and off == 1,
+            f"{d['menu_toggles']} presses, saved {off}",
+        ),
+        (
+            "the Sound Room opened, played and closed",
+            (d["room_opens"], d["room_leaves"], d["room_fails"]) == (1, 1, 0)
+            and d["room_starts"] >= 1,
+            f"{d['room_opens']}, {d['room_leaves']}, {d['room_starts']} songs",
+        ),
+        (
+            "SoR1, SoR2, SoR1 started and left",
+            boots == (2, 1, 4, 6)
+            and (d["crc_fails"], d["shelf_failures"], d["retry_screens"]) == (0, 0, 0),
+            f"{boots}",
+        ),
+        (
+            "each game took the loading screen over",
+            (d["loading_shown"], d["loading_kept"]) == (3, 3),
+            f"{d['loading_shown']} shown, {d['loading_kept']} kept",
+        ),
+        (
+            "cartridge as configured",
+            (d["cart_id"] == 0x5C) == (cart == "extram4"),
+            f"id 0x{d['cart_id']:02x}",
+        ),
+    ]
+
+
+def sounding(wav: Path) -> tuple[list[tuple[float, float]], float]:
+    """Seconds in which the recording sounds, gaps under a second closed; its length."""
+    spans: list[tuple[float, float]] = []
+    with wave.open(str(wav)) as f:
+        step = f.getframerate() // 20
+        size = step * f.getnchannels() * f.getsampwidth()
+        n = 0
+        while len(raw := f.readframes(step)) == size:
+            loud = max(map(abs, struct.unpack(f"<{size // 2}h", raw))) > QUIET
+            if loud and spans and n / 20 - spans[-1][1] < 1:
+                spans[-1] = (spans[-1][0], (n + 1) / 20)
+            elif loud:
+                spans.append((n / 20, (n + 1) / 20))
+            n += 1
+    return spans, n / 20
+
+
+def check_menu_dead(d: dict[str, int], wav: Path) -> list[Check]:
+    """M1.3-polish: the disc brings nothing for a while under the shelf's song
+    (gates/m13_menu_dead.pad): silence, no loop of the last samples, then the song."""
+    spans, end = sounding(wav)
+    # the BIOS, the song, the song again up to the recording's end
+    good = (
+        len(spans) == 3
+        and spans[1][1] - spans[1][0] >= 5
+        and spans[2][0] - spans[1][1] >= 3
+        and end - spans[2][1] < 1
+    )
+    return [
+        *_common(d)[:9],
+        (
+            f"every shelf frame's work <= {SHELF_TICKS} FRT/128 ticks, none late",
+            d["shelf_frames"] > 200
+            and d["shelf_ticks_max"] <= SHELF_TICKS
+            and (d["shelf_late"], d["shelf_v1_dropped"]) == (0, 0),
+            f"most {d['shelf_ticks_max']}, late {d['shelf_late']}, dropped "
+            f"{d['shelf_v1_dropped']}, {d['shelf_frames']} frames",
+        ),
+        (
+            "the song, 3 s or more of silence, and the song again to the end",
+            good,
+            f"it sounds in {[(round(a, 2), round(b, 2)) for a, b in spans]} of {end}",
+        ),
+    ]
 
 
 def check_room(d: dict[str, int], cart: str) -> list[Check]:
@@ -1164,7 +1287,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "bup-full",
             "bup-both",
             *SHELF_FLOWS,
-            *("room", "room-loop", "room-long", "room-games"),
+            *("room", "room-loop", "room-long", "room-games", "menu", "menu-dead"),
             "none",
         ),
         default="none",
@@ -1181,7 +1304,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             *("switch", "fault", "audio", "packs"),
             *("bup-foreign", "bup-full", "bup-both"),
             *SHELF_FLOWS,
-            *("room", "room-loop", "room-long", "room-games"),
+            *("room", "room-loop", "room-long", "room-games", "menu", "menu-dead"),
         ),
         required=True,
     )
@@ -1237,6 +1360,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             checks = check_bup(d, before, bkr, args.flow == "bup-full", wram)
     elif args.flow == "audio":
         checks = check_audio(d, args.cart, args.build, run_dir, args.track, args.game)
+    elif args.flow == "menu":
+        checks = check_menu(d, args.cart, bkr)
+    elif args.flow == "menu-dead":
+        checks = check_menu_dead(d, run_dir / "capture.wav")
     elif args.flow in SHELF_FLOWS:
         checks = check_shelf(d, args.cart, wram, bkr, args.flow)
     elif args.flow == "packs":

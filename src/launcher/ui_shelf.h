@@ -22,6 +22,12 @@ const char *ui_shelf_init(const shelf_t *s);
  * one for the top. */
 void ui_shelf_frame(const shelf_t *s, const sat_save_t *save, const char *note, const char *warning);
 const char *ui_shelf_reload(void);
+/* `also` runs once while the drive reads COVERS.PAK at the start (NULL: nothing). */
+void ui_shelf_during_load(void (*also)(void));
+/* The loading screen (sat_loading.h) with this edition's cover, for a launch that
+ * will read `bytes` first; and the shelf again after a launch that failed. */
+void ui_loading_show(uint8_t edition, uint32_t bytes);
+void ui_loading_hide(void);
 /* Another screen had the text layer: write all of the shelf's again. */
 void ui_shelf_redraw(void);
 

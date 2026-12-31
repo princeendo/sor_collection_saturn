@@ -15,6 +15,7 @@
 #include <yaul.h>
 
 #include "boot_handoff.h"
+#include "sat_audio.h"
 #include "sat_bup.h"
 #include "sat_cd.h"
 #include "sat_crc32.h"
@@ -22,6 +23,7 @@
 #include "sat_exec.h"
 #include "sat_heap.h"
 #include "sat_hw.h"
+#include "sat_loading.h"
 #include "sat_manifest.h"
 #include "sat_pad.h"
 #include "sat_pak.h"
@@ -182,6 +184,93 @@ seed(sat_diag_t *d)
 }
 #endif
 
+/* --- the shelf's song (M1.3-polish) --- */
+
+#define MENU_SONG "AUDIO/S2_18.ADP" /* SoR2's Player Select; SoR1's is AUDIO/S1_8A.ADP */
+#define FADE_FRAMES 16u             /* a launch and the Sound Room wait for them */
+#define FADE_LEVEL  12u             /* 4.5 dB a frame */
+
+static bool s_song_heard;
+
+/* Streamed mode without the games' effects: 8 VBlanks, so never while the shelf is shown. */
+static void
+song_sound_on(void)
+{
+    (void)sat_audio_init(NULL);
+    (void)sat_audio_set_mode(SAT_AUDIO_STREAMED, NULL); /* false: it has no effects */
+}
+
+/* A disc without the song leaves the shelf silent; one that brings nothing does too, and sat_audio.c tries again. */
+static void
+song_start(void)
+{
+    s_song_heard = false;
+    if (s_save.menu_music_off == 0u) {
+        sat_diag()->menu_starts += sat_audio_bgm_start(MENU_SONG);
+    }
+}
+
+static void
+song_frame(void)
+{
+    sat_audio_update();
+    if (!s_song_heard && sat_audio_bgm_state() == SAT_BGM_PLAYING) {
+        s_song_heard = true;
+        sat_diag()->menu_plays++;
+    }
+}
+
+/* What went wrong under the song that ends now: the next start clears the counts. */
+static void
+song_count(void)
+{
+    sat_diag_t *const d = sat_diag();
+    sat_audio_status_t st;
+    sat_audio_status(&st);
+    d->menu_cd_errors += st.cd_errors;
+    d->menu_starves += st.starves;
+}
+
+/* Quiet, and the drive free. The picture stays as it is. */
+static void
+song_end(void)
+{
+    sat_diag_t *const d = sat_diag();
+    if (sat_audio_bgm_state() == SAT_BGM_PLAYING && s_save.menu_music_off == 0u) { /* off: it is fading already */
+        for (unsigned n = 1u; n <= FADE_FRAMES; n++) {
+            sat_audio_bgm_level(FADE_LEVEL * n);
+            sat_audio_update();
+            sat_video_wait_vblank();
+        }
+        song_count();
+        d->menu_ends++;
+    }
+    sat_audio_bgm_stop();
+}
+
+/* Y was pressed: kept at once, since there may be no launch to keep it. */
+static void
+song_toggled(void)
+{
+    sat_diag_t *const d = sat_diag();
+    int32_t verify;
+    d->menu_toggles++;
+    if (s_save.menu_music_off != 0u) {
+        song_count();
+        sat_audio_bgm_fade(FADE_FRAMES);
+        if (sat_audio_bgm_state() == SAT_BGM_STARTING) {
+            sat_audio_bgm_stop();
+        }
+    }
+    d->bup_save_rc = (uint32_t)sat_bup_save(&s_save, &verify);
+    d->bup_verify_rc = (uint32_t)verify;
+    if (s_save.menu_music_off == 0u) {
+        song_start();
+    }
+    sat_video_wait_vblank();
+    ui_frame_start(); /* the write took frames */
+}
+
 /* Save, fill the handoff and stage `edition`'s game. Returns only when the
  * game could not be loaded: why. */
 static const char *
@@ -190,6 +279,7 @@ launch(uint8_t edition, bool text_shelf)
     sat_diag_t *const d = sat_diag();
     boot_handoff_t *const h = sat_exec_handoff();
     const unsigned game = shelf_game_of(edition);
+    d->menu_busy += sat_audio_bgm_state() != SAT_BGM_OFF; /* the program's read needs the drive */
     s_save.sessions++;
     s_save.last_shelf_cursor = (uint8_t)game;
     s_save.last_edition[game] = edition;
@@ -209,6 +299,7 @@ launch(uint8_t edition, bool text_shelf)
     boot_handoff_seal(h);
     sat_heap_stats_t heap;
     sat_heap_sample(&heap);
+    sat_loading_read(SAT_BAR_PROGRAM(h->bins[EXEC_TARGET_SOR1 + game].byte_size));
     return sat_exec_err_name(sat_exec_launch((exec_target_t)(EXEC_TARGET_SOR1 + game)));
 }
 
@@ -301,6 +392,7 @@ main(void)
     const bool text_shelf = true;
 #else
     if (problem == NULL) {
+        ui_shelf_during_load(song_sound_on);
         problem = ui_shelf_init(&s_shelf);
     }
     const bool text_shelf = problem != NULL;
@@ -317,6 +409,7 @@ main(void)
     /* Buttons already down at boot (L+R+Start from a game) are not presses. */
     pad.raw[0] = pad.raw[1] = 0xFFFFu;
     bool script_was_on = false;
+    bool song_due = true;
     sat_heap_stats_t heap;
     if (!returning) {
         /* The walker must see an allocation, or a 0 B high-water proves nothing. */
@@ -356,16 +449,25 @@ main(void)
             continue;
         }
         if (!text_shelf) {
+            const uint8_t music_off = s_save.menu_music_off;
             const uint8_t edition = shelf_step(&s_shelf, &s_save, pressed);
+            if (s_save.menu_music_off != music_off) {
+                song_toggled();
+            }
             if (edition != SHELF_NONE) {
-                ui_shelf_frame(&s_shelf, &s_save, "LOADING", NULL);
+                ui_loading_show(edition, SAT_BAR_PROGRAM(h->bins[EXEC_TARGET_SOR1 + shelf_game_of(edition)].byte_size));
+                song_end();
                 s_shelf.message = launch(edition, false); /* still on the shelf (§3.1) */
+                ui_loading_hide();
+                song_due = true;
                 (void)ui_shelf_reload(); /* the staging area held part of the covers; the launch's message stays */
             }
             if (s_shelf.screen == SHELF_SOUND) {
                 s_shelf.screen = SHELF_TABS;
                 ui_shelf_frame(&s_shelf, &s_save, "LOADING", NULL);
+                song_end();
                 s_shelf.message = ui_jukebox_open(s_manifest, sizeof(s_manifest));
+                song_due = true;
                 if (s_shelf.message == NULL) {
                     s_shelf.screen = SHELF_SOUND;
                     continue;
@@ -376,6 +478,11 @@ main(void)
             }
             ui_shelf_frame(&s_shelf, &s_save, NULL,
                 bup_status != SAT_BUP_OK ? "BACKUP RAM FULL OR ABSENT: NOT SAVING" : NULL);
+            if (song_due) { /* the shelf is up again */
+                song_due = false;
+                song_start();
+            }
+            song_frame();
             continue;
         }
 
