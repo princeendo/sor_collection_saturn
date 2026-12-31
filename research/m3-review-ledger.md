@@ -379,3 +379,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-packs` | 11 | `ff167979` (branch) | 0 | 0 | Yes (4 in all, 1 in a row) | |
 | `M4.1e-packs` | 12 | `ff167979` (branch) | 0 | 0 | Yes (5 in all, 2 in a row) | **Done.** Clean rounds: 7, 8, 9, 11 and 12 |
 | `M4.1f-disc` | 10 | `7994090e` (branch, `main` merged in) | 0 | 1: the record names the wrong commit for five of section 4's discs | No | Mended. Both rebuilt the full disc and Japan's to the recorded hashes |
+| `M4.1f-disc` | 11 | `c07eeb3d` (branch) | 0 | 0 | Yes (5 in all, 1 in a row) | B: the switch-check disc rebuilt to its hash, 16 of 16 |
+| `M4.1f-disc` | 12 | `c07eeb3d` (branch) | 0 | 0 | Yes (6 in all, 2 in a row) | **Done.** B: the Sound Room with three cartridges also on `extram4`, 44 samples, 0 errors |
