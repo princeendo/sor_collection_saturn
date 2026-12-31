@@ -49,6 +49,8 @@ void sor2_res_platform_cancel(void) { s_req.on = false; }
 
 const uint8_t *sor2_vdp_port_source(uint32_t addr, uint32_t len) { return sor2_data(addr, len); }
 
+static void no_regs(void *ctx, uint8_t reg, uint8_t value) { (void)ctx, (void)reg, (void)value; }
+
 static void state(unsigned mode, unsigned section, unsigned kind1, unsigned state1, unsigned kind2, unsigned state2) {
     sor2_w16(0xFFFC02u, (uint16_t)mode);
     sor2_w16(0xFFFC44u, (uint16_t)section);
@@ -68,7 +70,7 @@ static void art(unsigned pack, const char *what) {
 }
 
 static void boot(void) {
-    memset(g_wram, 0, sizeof(g_wram)); /* a black palette: every picture is dark */
+    memset(g_wram, 0, sizeof(g_wram)); /* a black palette: the picture is dark */
     s_req.on = false;
     sor2_res_init(s_size, s_region, s_area[0], s_area[1]);
     sor2_close_packs();
@@ -100,6 +102,7 @@ int main(int argc, char **argv) {
     }
     if (sor2_open_core(s_file[SOR2_RES_PACKS], s_size[SOR2_RES_PACKS]) != SAT_SPAK_OK) return 2;
 
+    sor2_vdp_port_init(&(sor2_vdp_sink_t){.regs = no_regs});
     boot();
     demo("the demo after power on");
     demo("the second demo");
@@ -116,19 +119,26 @@ int main(int argc, char **argv) {
         art(MAX + k1, "the game");
         demo(what);
     }
-    /* Player 2 joins as Max while the next section's objects are read. */
-    boot();
-    state(MODE_SELECT, 0, 0, 0, 0, 0);
-    (void)sor2_res_update();
-    state(MODE_GAME, 0, 2, 0, 4, OUT);
-    (void)sor2_res_update();
-    state(MODE_GAME, 6, 2, 0, 4, OUT);
-    (void)sor2_res_update();
-    if (!s_req.on || s_req.pack != SOR2_RES_OBJ1 + 1u) return 2;
-    state(MODE_GAME, 6, 2, 0, 0, 0);
-    (void)sor2_res_update();
-    art(MAX, "a join while objects are read");
-    art(SOR2_RES_OBJ1 + 1u, "the objects");
+    /* Player 2 joins as Max on a lit screen, first while the next section's
+     * objects are read, then with nothing but his own pack being read. */
+    for (unsigned i = 0; i < 2u; i++) {
+        const unsigned section = i == 0u ? 6u : 0u;
+        boot();
+        state(MODE_SELECT, 0, 0, 0, 0, 0);
+        (void)sor2_res_update();
+        state(MODE_GAME, 0, 2, 0, 4, OUT);
+        (void)sor2_res_update();
+        sor2_w16(0xFFEC00u, 0x0EEEu);
+        sor2_vdp_port_write(0xC00004u, 0x8144u, 2u); /* the display on */
+        state(MODE_GAME, section, 2, 0, 4, OUT);
+        (void)sor2_res_update();
+        if (s_req.on != (section != 0u) || (s_req.on && s_req.pack != SOR2_RES_OBJ1 + 1u)) return 2;
+        state(MODE_GAME, section, 2, 0, 0, 0);
+        (void)sor2_res_update();
+        if (!s_req.on || (section == 0u && s_req.pack != MAX)) return 2;
+        art(MAX, "a join in play");
+        if (section != 0u) art(SOR2_RES_OBJ1 + 1u, "the objects");
+    }
 
     if (sor2_res_stats()->failures != 0u) s_faults++;
     if (s_faults == 0u) printf("sor2_residency OK\n");

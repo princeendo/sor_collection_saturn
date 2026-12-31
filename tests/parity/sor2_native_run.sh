@@ -33,8 +33,10 @@
 # parallel, each in its own folder OUT_DIR/full-NAME (log full-NAME.out):
 # 1p-brawl, 1p-air, 1p-grapple, 2p-ab-brawl, 2p-ms-air and char0-char3 with
 # --hold-life, duel, continue-gameover and options without. Then the attract
-# demo's three (M2.3-demo-halt): attract-idle, and demo-start and
-# demo-after-max of research/m2.3-demo-routes.
+# demo's (M2.3-demo-halt): attract-idle, and of research/m2.3-demo-routes
+# demo-start and demo-after-max; the latter and game-after-max (a new game)
+# after a game over in Stage 3 too; and two joins in play, join-move and
+# join-pick, with --hold-life.
 #
 # Usage: tests/parity/sor2_native_run.sh OUT_DIR
 #   ROUTES        stage1 (default: route, join, nohold), all, or stages:
@@ -194,11 +196,13 @@ if [ "${ROUTES:-stage1}" = all ] || [ "${ROUTES:-stage1}" = stages ]; then
             full_names="$full_names stage$n"
         done
     else
-        full_names="1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air char0 char1 char2 char3 duel continue-gameover options attract-idle demo-start demo-after-max"
+        full_names="1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air char0 char1 char2 char3 duel continue-gameover options attract-idle demo-start demo-after-max demo-after-stage3 game-after-stage3 join-move join-pick"
         for r in 1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air; do full "$r" "research/m2.2a-routes/$r.txt" --hold-life; done
         for n in 0 1 2 3; do full "char$n" "$out/char$n.txt" --hold-life; done
         for r in duel continue-gameover options attract-idle; do full "$r" "research/m2.2a-routes/$r.txt"; done
         for r in demo-start demo-after-max; do full "$r" "research/m2.3-demo-routes/$r.txt"; done
+        for r in demo game; do full "$r-after-stage3" "research/m2.3-demo-routes/$r-after-max.txt" --start-stage 3; done
+        for r in join-move join-pick; do full "$r" "research/m2.3-demo-routes/$r.txt" --hold-life; done
     fi
     wait
     for r in $full_names; do
