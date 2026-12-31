@@ -407,3 +407,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.2c-queue` | 9 | `dcbe8409` (branch) | 2: `callers` leaves out who jumps in; four `JMP (A6)` not named | 1: "lift the six last" against the queue | No | Mended in the record; the queue is the same file |
 | `M4.2c-queue` | 10 | `1b4e0574` (branch) | 0 | 3: `$01CC6C` in the wrong row, six and not five ways back in wave 9, the rule for whom an instruction counts | No | Mended, rows read from the manifest |
 | `M4.2c-queue` | 11 | `5bbae839` (branch) | 1: the triage's "in `$Y`" is not always the row | 1: code before every entry that reaches it | No | Mended; the queue and the triage are the same files |
+| `M4.2c-queue` | 12 | `c05f637b` (branch) | 0 | 0 | Yes (2 in all) | Both read the whole record |
+| `M4.2c-queue` | 13 | `c05f637b` (branch) | 1: 8.86 B is an early warning, by the queue's count it fits up to 9.03 | 0 | No | Mended in the card and the budget; the gate stays at 8.86 |
