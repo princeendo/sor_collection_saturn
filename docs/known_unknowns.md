@@ -567,3 +567,9 @@ The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fiel
 - **To settle by the next console kit:** `S` on a console. If it is 10% slower there (256), `L` may be 51 at most; it was 49.7 in `hwcost`. The bench is ready ([text](../saturn/spanbench/README.md)). If it shows a miss, ask Colin.
 - **For `M4.2d-harness`:** use the search that was timed, `saturn/spanbench/search.c`, over one aligned list of 12 B entries. Never `sat_spak_lookup_range`, *SoR2*'s way: in the same bench it took 404 cycles, 381 to 390 inline, a clear miss (two reviewers' runs, not kept). Any other lookup is timed in this bench first and must stay within 258. Where it lies matters a little (a reviewer's runs, round 5 and 6, not kept): four other links gave 232 to 233, five made so that the lookup's code, its variables, its page table and the list fall on the same cache sets gave 231 to 255. Keep the lookup's variables together in one line and off its code's sets (address bits 4 to 9).
 - **Open:** how often the game's other code pushes the lookup's 17 lines out of the cache. A search with none of them there costs about 110 cycles more (Modelled); the gate leaves that out by its own definition. The first native slice (`M4.3-emulator`) shows whole frames.
+
+## SoR2's attract demo on the console (M2.3-demo-halt, 2026-12-31)
+
+The demo's start is black for about 3.5 s in Mednafen without the cartridge (1.4 s with it), the original's for 0.27 s.
+Unknown: the time on a console's drive, and that the demo plays there at all: the program has had the fault since 2026-12-09.
+Check with the next kit: launch *SoR2* and touch nothing for two demos.
