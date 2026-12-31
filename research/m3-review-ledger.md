@@ -374,3 +374,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-packs` | 6 | `accbb1ce` (branch) | 0 | 1: the log still counts three rounds | No | Mended |
 | `M4.1e-packs` | 7 | `b037c742` (branch) | 0 | 0 | Yes (1 in all) | A's remark on `D0` added to the loader's points |
 | `M4.1e-packs` | 8 | `8f4b8eef` (branch) | 0 | 0 | Yes (2 in all) | B's remark on `D0`'s flip bits added |
+| `M4.1e-packs` | 9 | `6c73506e` (branch) | 0 | 0 | Yes (3 in all) | |
+| `M4.1e-packs` | 10 | `6c73506e` (branch) | 1: a unit test needs a *SoR3* cartridge, so it fails in a checkout without `local/` | 0 | No | Mended; the whole suite run in an export without `local/` |

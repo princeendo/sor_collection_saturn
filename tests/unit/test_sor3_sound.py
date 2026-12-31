@@ -202,6 +202,9 @@ def test_the_survey_doubts_a_figure_at_the_runs_end(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(bgm, "tools_dir", lambda work: work)
+    # The real one looks for a cartridge, which an ordinary checkout does not have.
+    table = {"driver_alone": True, "inject_frame": 60}
+    monkeypatch.setattr(bgm, "game_table", lambda name: table)
     for unlike, doubted in ((1500, True), (300, False)):
         log = tmp_path / "log"
         phases = [*range(unlike), *(5000 + k % 330 for k in range(700))]
