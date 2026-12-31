@@ -577,7 +577,8 @@ Open too, for `M4.3`: *SoR3* must have stopped its sound driver and its reads be
 
 The demo's start is black for about 3.5 s in Mednafen without the cartridge (1.4 s with it), the original's for 0.27 s.
 Unknown: the time on a console's drive, and that the demo plays there at all: the program has had the fault since 2026-12-09.
-Check with the next kit: launch *SoR2* and touch nothing for two demos.
+A second player who joins just while the next section's objects are read, and picks a character who is not loaded, holds the lit picture for one frame: 0.95 s in Mednafen without the cartridge. Unknown on a console.
+Check with the next kit: launch *SoR2* and touch nothing for two demos; lose a game in Stage 2 or later, then wait for the demo, and start a new game.
 
 ## *SoR3*'s lift: what the queue leaves open (M4.2c-queue, 2026-12-31)
 
