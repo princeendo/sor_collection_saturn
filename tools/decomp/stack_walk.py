@@ -8,7 +8,9 @@ caller's caller: such a routine leaves with ``over`` 4, and one that dropped two
 What a called routine does to its caller is followed too, to a fixed point.
 
 shortcut: a branch counts as open both ways, and what a register holds is not followed,
-so a way out that is found may never be taken. The caller compares with the runs.
+so a way out that is found may never be taken. The caller compares with the runs. An
+address that a loop pushes counts twice at most: code that pops more of them later can
+leave in ways that are not found. A loop that pops without end stops the walk.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ RTS = 0x4E75
 # and how many bytes at and above the routine's own return address are gone.
 Stack = tuple[tuple[int | None, ...], int]
 EMPTY: Stack = ((), 0)
-MAX_WORDS = 64
+MAX_WORDS = 64  # and bytes gone above the entry
 
 
 def effect(insn: Insn, data: bytes) -> tuple[int, list[int | None]]:
@@ -138,7 +140,7 @@ class Walk:
                 continue
             seen.add(at)
             insn = self.decode(pc)
-            if insn is None or len(stack[0]) > MAX_WORDS:
+            if insn is None or max(len(stack[0]), stack[1]) > MAX_WORDS:
                 raise ValueError(f"${entry:06X}: the walk is lost at ${pc:06X}")
             if insn.kind == "return":
                 if insn.op == RTS:

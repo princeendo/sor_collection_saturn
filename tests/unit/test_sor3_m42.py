@@ -251,3 +251,5 @@ def test_a_loop_that_pushes_ends() -> None:
         (0x280, 0x206),
         (0x280, 0x280),
     }
+    with pytest.raises(ValueError, match="lost"):
+        _walk({0x200: "584F 60FC"}, 0x200)  # pops without end

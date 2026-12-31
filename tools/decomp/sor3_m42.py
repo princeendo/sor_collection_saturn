@@ -38,6 +38,7 @@ from typing import Any
 
 from tools.decomp.callgraph import Graph
 from tools.decomp.editions import Alignment, Program, Shape, blocks
+from tools.decomp.m68k_decode import Insn
 from tools.decomp.sor1_m32 import batches
 from tools.decomp.sor2_m22b import (
     dispatch_targets,
@@ -110,9 +111,9 @@ KINDS = {
 FRAME_WAIT = {"us": 0x0011B8, "jp": 0x002202, "eu": 0x0011B8}
 # Jumps through a table of words that callgraph.py reads past its end into code.
 PAST_END = {
-    "us": (0x01D008, 0x025C36),
+    "us": (0x01D008, 0x025C36, 0x02D5CC),
     "jp": (0x02689E, 0x02B1E6, 0x02E944),
-    "eu": (0x01D008, 0x025C36),
+    "eu": (0x01D008, 0x025C36, 0x02D5CC),
 }
 # (target, site) of the JMP (A6) that no route took: what the code before loads into A6.
 READ_JUMPS = {
@@ -309,7 +310,11 @@ def walked(ed: Edition, vectors: Iterable[int]) -> Walk:
     for to, site in [*ed.jumps, *READ_JUMPS[ed.name]]:
         targets[site].add(to)
     sound = {e for e in graph.routines if e >= SOUND_BASE}
-    walk = Walk(graph.data, graph.decode, targets, {*vectors} | sound)
+
+    def start(pc: int) -> Insn | None:
+        return graph.decode(pc) if pc in graph.code else None
+
+    walk = Walk(graph.data, start, targets, {*vectors} | sound)
     walk.leaves.update({e: {0} for e in sound})
     walk.run(ed.lift)
     skips = {e for e, over in walk.leaves.items() if over - {0}}

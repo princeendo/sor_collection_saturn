@@ -9,6 +9,7 @@
 - Review round 1 (2 reviewers, 14 issues, all confirmed): the object passes now come after all handlers, eight states of kind `$B8` were missing, the size gate's count now knows the stages' entries, and routines split in one edition only are joined.
 - Review round 2 (four small issues, all confirmed): the USA's handler of kind `$68` (`$0081CA`) was missing among the needs of the object passes; `skips` now also marks ten routines whose code shows it. No count of the queue moved.
 - Review round 3 (four issues, all confirmed): `waits` missed rows that a jump enters, `skips` those that jump into code with a mark. A walk of every live path with its stack (`stack_walk.py`) now gives the marks, and the traces also write the calls that were open at the wait: 63 rows wait, 6 more could; 42 can leave their caller. New column `values`: other numbers in instructions with a partner, 116 in 46 changed rows. The walk also found a fault of the original in `$015CCC`. No order or size in the queue moved.
+- Review round 4 (three small issues, all confirmed): a sixth table read past its end (`$02D5CC`), one more call of Japan's `$028DE0`, 59 and not 60 waits shown in Japan. The queue is the same file.
 - Next: two reviewers; then `M4.2d-harness`.
 
 ## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)
