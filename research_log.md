@@ -6,10 +6,11 @@
 - Later the same day: "SoR2 Stage 1 music plays fine now too." So a console takes the drive pause before each read. The cause of the earlier silence stays unknown.
 - Colin lifted *SoR3*'s pause. Next: `M4.1e-budget`, the planted mistakes and review round 28.
 
-## 2026-12-30 — M4.1g-songs: review round 2 worked in, `main` merged (Host)
+## 2026-12-30 — M4.1g-songs: review round 2 worked in, `main` merged, all songs again (Saturn emulator)
 
 - [Record](research/m4.1g-sor3-songs.md). `audio_gate.py --wraps 0` without `--keyed` said PASS for a song cut short or a recording that ends too soon. It now judges the end by itself. The 68 runs were always judged on it.
-- `main`'s Streamed player is newer (`M3.3-stream`, D-167) than the one in those runs, so all 34 songs run again on the merged code.
+- `main`'s Streamed player is newer (`M3.3-stream`, D-167) than the one in those runs, so all 34 songs were run again on the merged code (`b2e66955`): 68 of 68 pass, and the player never had to try a play again.
+- The loudest 100 ms beside the effects, up to 49.2 of 50 RMS, is the end of an effect, not the song; without effects the loudest is 23.9.
 
 ## 2026-12-28 — B3 compiler and SDK screen
 
