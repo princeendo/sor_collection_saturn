@@ -1019,9 +1019,10 @@ def unheld(
     seen: Seen, layout: Mapping[str, Any], known: Mapping[int, str]
 ) -> tuple[dict[str, list[str]], list[str]]:
     """What code names and a place that can run it lacks: by the reason in `known`, and
-    the rest. What `known` explains must be somewhere, but for numbers and dead code."""
+    the rest. What `known` explains must be somewhere, but for numbers and dead code.
+    A stream that a kind's code names must be there in play, not at the set-up only."""
     tables = {k: t for key, t in layout["kinds"].items() for k in key.split()}
-    held, there = {}, {}
+    held, there, during = {}, {}, {}
     for label, here in layout["places"].items():
         spans = [*layout["core"], *layout["songs"], *layout["not_in_packs"]]
         spans += [*here["other_art"], *here["data"]]
@@ -1035,6 +1036,7 @@ def unheld(
         )
         if "kinds" in here and label not in DEMOS:
             there[label] = {int(k, 16) for k in (*here["kinds"], *here["players"])}
+            during[label] = {int(x, 16) for x in here["in_play"]}
     out: dict[str, list[str]] = defaultdict(list)
     rest = []
     asked = sor3_code.named(seen.code)
@@ -1050,6 +1052,11 @@ def unheld(
             out[known[at]].append(f"{at:06X}: {many}")
         elif lack or not have:
             rest.append(f"{at:06X}: {' '.join(lack)}")
+        for label, kinds in there.items():
+            late = at in held[label][1] - during[label] and label not in LEFT_OUT
+            by_kind = any(where & seen.code.kinds.get(k, set()) for k in kinds)
+            if late and by_kind and at not in known:
+                rest.append(f"{at:06X}: {label}, only at the set-up")
     return dict(out), rest
 
 

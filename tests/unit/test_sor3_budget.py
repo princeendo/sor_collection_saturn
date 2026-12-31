@@ -8,10 +8,12 @@ from collections import defaultdict
 from dataclasses import replace
 from pathlib import Path
 from threading import Event
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from tools.decomp.callgraph import Graph
 from tools.decomp.m68k_decode import decode
 from tools.pack import sor3_budget, sor3_code
 from tools.pack.sor3_budget import (
@@ -63,6 +65,7 @@ from tools.pack.sor3_budget import (
     span_list,
     spans_of,
     unheard,
+    unheld,
     unlike,
     uses,
     whole,
@@ -624,6 +627,56 @@ def test_the_code_names_kinds_and_addresses_by_who_can_run_it() -> None:
     # What nothing known runs counts for every section.
     more = replace(code, insns={**insns, 0x2000: insns[0x1000]})
     assert more.common == {0x100C, 0x1024, 0x2000}
+
+
+def test_a_section_gets_the_actors_of_its_own_talks_only() -> None:
+    rom = bytearray(0x2000)
+    # MOVE.W $FF884A.L,D1; ADD.W D1,D1 twice; JMP 2(PC,D1.W); then the table
+    put(rom, 0x1000, 0x3239, 0xFF, 0x884A, 0xD241, 0xD241, 0x4EFB, 0x1002)
+    talks = {1: (0x10C, 0x10E), 5: (0x110, 0x112), 6: (0x114,), 7: (0x116,)}
+    for n in range(8):
+        put(rom, 0x100E + 4 * n, 0x6000, 0x100 + 0x20 * n - 0x10 - 4 * n)
+        for i, kind in enumerate(talks.get(n, ())):
+            put(rom, 0x1100 + 0x20 * n + 6 * i, 0x317C, kind, 0x0C)  # its kind
+        put(rom, 0x1100 + 0x20 * n + 6 * len(talks.get(n, ())), 0x4E75)
+    cartridge = bytes(rom)
+    graph = Graph(cartridge, "sor3")
+    routine = graph.walk(0x1000)[0]
+
+    def actors(numbers: tuple[int, ...]) -> set[int]:
+        part = sor3_code.of_talks(cartridge, graph, 0x1000, routine, numbers)[0]
+        return {sor3_code.word(cartridge, at + 2) for at in part if rom[at] == 0x31}
+
+    assert actors(sor3_code.TALKS["5.7"]) == {0x10C, 0x10E}
+    assert actors(sor3_code.TALKS["6.4"]) == {0x110, 0x112, 0x114, 0x116}
+    assert actors(()) == {k for x in talks.values() for k in x}
+
+
+def test_a_stream_that_a_kind_names_must_be_there_in_play(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sor3_code, "queued", lambda code: {})
+    rom = bytearray(0x60000)
+    put(rom, 0x1000, 0x41F9, 5, 0x0080)  # LEA $50080.L,A0
+    insn = decode(bytes(rom), 0x1000)
+    assert insn is not None
+    code = sor3_code.Code(
+        bytes(rom),
+        {0x1000: insn},
+        {0x36: {0x1000}},
+        {"2.2": set()},
+        {m: set() for m in sor3_code.PLAY},
+    )
+    seen: Any = SimpleNamespace(code=code)
+    layout = hall()
+    here = layout["places"]["2.2"]
+    here["in_play"] = ["050080"]
+    assert unheld(seen, layout, {}) == ({}, [])
+    here["in_play"] = []
+    assert unheld(seen, layout, {}) == ({}, ["050080: 2.2, only at the set-up"])
+    assert unheld(seen, layout, {0x50080: "a number"}) == ({}, [])
+    here["nem"] = []
+    assert unheld(seen, layout, {}) == ({}, ["050080: 2.2"])
 
 
 def test_what_two_editions_do_not_share_at_a_place_is_printed() -> None:

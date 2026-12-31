@@ -135,6 +135,50 @@ class Code:
         return of_play | (set(self.insns) - set().union(*every))
 
 
+def by_talks(rom: bytes, tables: Mapping[int, Any]) -> set[int]:
+    """The jump tables that are used by a talk's number."""
+    return {
+        t
+        for t, x in tables.items()
+        for site in x["sites"]
+        if TALK in rom[site - 16 : site] and rom[site - 4 : site] in DOUBLED
+    }
+
+
+def of_talks(
+    rom: bytes, graph: Graph, at: int, r: Any, numbers: tuple[int, ...]
+) -> tuple[set[int], Any]:
+    """The part of a routine that these talks run, and the routines that calls and
+    jumps lead to from there. Its jumps by a talk's number stay within it."""
+    tables = graph.tables
+    by_talk = by_talks(rom, {t: tables[t] for t in r.jump_tables})
+    if not (numbers and by_talk):
+        return r.insns, r.calls
+    site = {x: t for t in r.jump_tables for x in tables[t]["sites"]}
+    part: set[int] = set()
+    calls, queue = set(), [at]
+    while queue:
+        pc = queue.pop()
+        if pc in part:
+            continue
+        if pc not in r.insns:
+            calls.add(pc)
+            continue
+        part.add(pc)
+        insn = graph.decode(pc)
+        assert insn is not None
+        if insn.falls_through:
+            queue.append(pc + insn.length)
+        if insn.target is not None:
+            (calls.add if insn.kind == KIND_CALL else queue.append)(insn.target)
+        if site.get(pc) in by_talk:
+            own = jumps(rom, site[pc])
+            queue += [own[n] for n in numbers if n < len(own)]
+        elif pc in site:
+            queue += tables[site[pc]]["entries"]
+    return part, calls
+
+
 def read(rom: bytes) -> Code:
     """The three tables are found by the code that jumps through them."""
     # ADD.W D0,D0; LEA table.L,A1; MOVEA.L 0(A1,D0.W),A1; JSR (A1)
@@ -185,41 +229,7 @@ def read(rom: bytes) -> Code:
         if any(len({*tables[t]["entries"]} & starts) > 3 for t in x.jump_tables)
     }
 
-    by_talk = {
-        t
-        for t, x in tables.items()
-        for site in x["sites"]
-        if TALK in rom[site - 16 : site] and rom[site - 4 : site] in DOUBLED
-    }
-
-    def of_talks(at: int, r: Any, numbers: tuple[int, ...]) -> tuple[set[int], Any]:
-        """The part of a routine that these talks run, and the routines that calls and
-        jumps lead to from there. Its jumps by a talk's number stay within it."""
-        if not (numbers and by_talk & r.jump_tables):
-            return r.insns, r.calls
-        site = {x: t for t in r.jump_tables for x in tables[t]["sites"]}
-        part: set[int] = set()
-        calls, queue = set(), [at]
-        while queue:
-            pc = queue.pop()
-            if pc in part:
-                continue
-            if pc not in r.insns:
-                calls.add(pc)
-                continue
-            part.add(pc)
-            insn = graph.decode(pc)
-            assert insn is not None
-            if insn.falls_through:
-                queue.append(pc + insn.length)
-            if insn.target is not None:
-                (calls.add if insn.kind == KIND_CALL else queue.append)(insn.target)
-            if site.get(pc) in by_talk:
-                own = jumps(rom, site[pc])
-                queue += [own[n] for n in numbers if n < len(own)]
-            elif pc in site:
-                queue += tables[site[pc]]["entries"]
-        return part, calls
+    by_talk = by_talks(rom, tables)
 
     def reached(start: int, numbers: tuple[int, ...] = ()) -> set[int]:
         insns: set[int] = set()
@@ -228,7 +238,7 @@ def read(rom: bytes) -> Code:
             at = queue.pop()
             # A section's part is no routine of its own in the graph.
             r = graph.routines.get(at) or graph.walk(at)[0]
-            part, calls = of_talks(at, r, numbers)
+            part, calls = of_talks(rom, graph, at, r, numbers)
             insns |= part
             to = set(calls)
             for t in r.jump_tables - by_talk:
