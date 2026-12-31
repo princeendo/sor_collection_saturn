@@ -3,7 +3,7 @@
 ## 2026-12-31 — M2.3-demo-halt: *SoR2* stopped at its own demo (Host, Emulator)
 
 - [Record](research/m2.3-demo-halt.md), D-173. Launched and left alone, `SOR2.BIN` halted at frame 5,195: the demo names its player, Axel, and sends his tiles in the same frame, and the residency rule answered the miss with a read over the next frames. It now reads at once.
-- Every edition had it, both sound modes, both cart settings; also the demo after a game over in Stage 1 without Axel. The host run had not seen it because it brought the packs up to date before the VBlank handler, the Saturn after it. It has the Saturn's order now, and three demo routes. *SoR1*, left alone for three demos, passes.
+- Mednafen: USA, both cart settings in Streamed, `none` in Synthesized; Host: every edition, and the demo after a game over in Stage 1 without Axel, and a join while objects are read. A second fault, found in review: after a game over in Stage 2 to 8 the next demo or new game halted (`$1BBE80`, read before the stage word is written); `COMMON.PAK` holds that stream now. The host run had not seen it because it brought the packs up to date before the VBlank handler, the Saturn after it. It has the Saturn's order now, and seven more routes. *SoR1*, left alone for three demos, passes.
 - The demo then equals the reference on the host at every tick, and in Mednafen in picture and work RAM. Open: a console, and a new kit (the program has had the fault since 2026-12-09).
 
 ## 2026-12-31 — M4.2c-queue: what has to be lifted from *SoR3* (Host)
