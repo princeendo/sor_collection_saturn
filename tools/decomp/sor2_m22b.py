@@ -315,7 +315,8 @@ def slice_scope(
     }
 
 
-ENTRY_HOWS = ("call", "vector")  # entries the 68000 code calls or vectors to
+# Entries the 68000 code calls or vectors to, and those named to callgraph.py.
+ENTRY_HOWS = ("call", "vector", "extra")
 
 
 def read_targets(path: Path) -> list[tuple[int, int]]:

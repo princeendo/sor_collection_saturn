@@ -27,6 +27,16 @@ Each entry falls in the first bucket that holds it:
   only from another listed entry). A class e or f entry is open until
   lifted, even when it is inner.
 
+*SoR3* (M4.2) has three editions, and a manifest is judged in its own addresses:
+
+    /* @routine JP $010BCA */  as above, an address of Japan's cartridge
+
+A ``$`` tag is the USA's and Europe's, which have one program. In Japan's manifest it
+also counts for the partner (``--map``, by default the lift queue) when both have the
+same code (classes ``same``, ``moved``, ``tables``). Where Japan's code differs
+(``constants``, ``changed``) the C needs a ``JP`` tag beside the other, so the count is
+not complete before Japan's way is written. Triage rows of Japan begin with ``JP $``.
+
 Prints the count in each bucket (they sum to the manifest's entries),
 tags naming no manifest entry, and ``@routine`` tags in more than one
 place. Exits 1 on any open entry or duplicate ``@routine`` tag, or on
@@ -74,7 +84,7 @@ exits 1 on any miss.
 
     ./invenv.sh python -m tools.decomp.verify_coverage static MANIFEST [--src DIR]
         [--targets FILE] [--triage TSV] [--sound-base HEX] [--defer-sound]
-        [--sites TSV] [--tags-allow TSV] [--rom ROM]
+        [--sites TSV] [--tags-allow TSV] [--rom ROM] [--japan] [--map TSV]
     ./invenv.sh python -m tools.decomp.verify_coverage dynamic MANIFEST COVER... \
         [--json OUT]
 """
@@ -96,20 +106,29 @@ from tools.decomp.sor2_m22b import dispatch_targets, inner_entries, owners, read
 
 REPO = Path(__file__).resolve().parents[2]
 FIXED_JUMPS = (b"\x4e\xba", b"\x4e\xfa")  # JSR, JMP (d16,PC): no table
-TAG = re.compile(r"@(routine|inside|stub) \$([0-9A-Fa-f]{6})\b")
+TAG = re.compile(r"@(routine|inside|stub) (JP )?\$([0-9A-Fa-f]{6})\b")
 BAD_TAG = re.compile(
-    r"@(?:routine|inside|stub)(?! \$[0-9A-Fa-f]{6}\b)\s+(?:\$(?!X)\w*|[0-9A-Fa-f]+\b)"
+    r"@(?:routine|inside|stub)(?! (?:JP )?\$[0-9A-Fa-f]{6}\b)\s+"
+    r"(?:(?:(?i:JP)\s*)?\$(?!X)\w*|(?i:JP\s+)?[0-9A-Fa-f]+\b)"
 )
 # Never-run triage classes recorded instead of lifted
 # (research/m2.2c-never-ran-triage.md).
 RECORDED = {"a": "not code", "b": "unreachable", "c": "Japan only"}
 BUCKETS = ("lifted", "stub", "sound", "inner", *RECORDED.values(), "open")
 # Per-game defaults: the sound driver's first address and the never-run triage.
-SOUND_BASES = {"sor1": 0x072000, "sor2": 0x040000}
+SOUND_BASES = {"sor1": 0x072000, "sor2": 0x040000, "sor3": 0x1A8000}
+SOUND_TASKS = {"sor1": "M3.3-audio", "sor2": "M2.3-audio", "sor3": "M4.3-emulator"}
 TRIAGES = {
     "sor1": REPO / "research" / "m3.2a-never-ran-triage.tsv",
     "sor2": REPO / "research" / "m2.2c-never-ran-triage.tsv",
+    "sor3": REPO / "research" / "m4.2-never-ran-triage.tsv",
 }
+# The map from a game's Japanese program to the USA's (columns entry, jp, class), and
+# the SHA-256 of the Japanese cartridge. In the classes of SHARED (editions.py) the
+# partner's C is Japan's too; in the others Japan's differs and needs its own tag.
+MAPS = {"sor3": REPO / "research" / "m4.2-lift-queue.tsv"}
+JAPANESE = {"70d40c55c40a1db40be7e5845aaa60a39b123362b8c48a21cec7ebe6f6d1cd60"}
+SHARED = ("same", "moved", "tables")
 # Per-game defaults: the outside_slice sites ledger and the allowlist of
 # tags that name no manifest entry.
 SITES = {
@@ -167,8 +186,10 @@ def read_cover(paths: Iterable[Path]) -> dict[int, int]:
     return pcs
 
 
-def scan_tags(dirs: Sequence[Path]) -> dict[int, list[tuple[str, str]]]:
-    """Address -> every (kind, file) that tags it."""
+def scan_tags(
+    dirs: Sequence[Path], japan: bool = False
+) -> dict[int, list[tuple[str, str]]]:
+    """Address -> every (kind, file) that tags it; with ``japan`` the ``JP $`` tags."""
     tags: dict[int, list[tuple[str, str]]] = {}
     for d in dirs:
         if not d.exists():
@@ -178,18 +199,44 @@ def scan_tags(dirs: Sequence[Path]) -> dict[int, list[tuple[str, str]]]:
             if bad := BAD_TAG.search(text):
                 raise SystemExit(f"{f}: malformed tag: {bad.group(0)}")
             for m in TAG.finditer(text):
-                tags.setdefault(int(m.group(2), 16), []).append((m.group(1), str(f)))
+                if bool(m.group(2)) == japan:
+                    tags.setdefault(int(m.group(3), 16), []).append(
+                        (m.group(1), str(f))
+                    )
     return tags
 
 
-def read_triage(path: Path) -> dict[int, str]:
-    """Entry -> class (a-f) from a never-run triage TSV (columns entry, class, ...)."""
+def read_triage(path: Path, japan: bool = False) -> dict[int, str]:
+    """Entry -> class (a-f) from a never-run triage TSV (columns entry, class, ...);
+    with ``japan`` the entries written ``JP $......``."""
     out: dict[int, str] = {}
     for line in path.read_text().splitlines()[1:]:
         f = line.split("\t")
-        if len(f) >= 2 and f[0].strip():
-            out[int(f[0].strip().lstrip("$"), 16)] = f[1].strip()
+        entry = f[0].strip()
+        if len(f) >= 2 and entry and entry.startswith("JP ") == japan:
+            out[int(entry.removeprefix("JP ").lstrip("$"), 16)] = f[1].strip()
     return out
+
+
+def carried(
+    rows: Iterable[Mapping[str, str]],
+    usa: Mapping[int, Sequence[tuple[str, str]]],
+    own: Mapping[int, Sequence[tuple[str, str]]],
+) -> tuple[dict[int, list[tuple[str, str]]], dict[int, int]]:
+    """Japan's tags: its own, and at a shared routine's address in Japan the USA's.
+    Second: Japan's address -> the USA's, where that is tagged but Japan's code
+    differs and has no tag."""
+    tags = {e: list(ts) for e, ts in own.items()}
+    differ: dict[int, int] = {}
+    for r in rows:
+        x, y = hex_target(r["entry"]), hex_target(r["jp"])
+        if x is None or y is None or x not in usa or y in own:
+            continue
+        if r["class"] in SHARED:
+            tags[y] = list(usa[x])
+        else:
+            differ[y] = x
+    return tags, differ
 
 
 C_TOKEN = re.compile(
@@ -483,16 +530,20 @@ def classify(
 
 def static(args: argparse.Namespace) -> int:
     m = load(args.manifest)
-    tags = scan_tags(args.src)
+    tags = own = scan_tags(args.src, args.japan)
+    differ: dict[int, int] = {}
+    if args.japan:
+        rows = read_tsv(args.map) if args.map is not None else []
+        tags, differ = carried(rows, scan_tags(args.src), own)
     pairs = [p for t in args.targets for p in read_targets(t)]
     inner = inner_entries(m["routines"], dispatch_targets(m["routines"], pairs))
-    triage = read_triage(args.triage) if args.triage is not None else {}
+    triage = read_triage(args.triage, args.japan) if args.triage is not None else {}
     buckets = classify(m, tags, inner, triage, args.sound_base)
     counts = Counter(buckets.values())
     total = len(buckets)
     pct = 100.0 * (total - counts["open"] - counts["sound"]) / total if total else 0.0
     print(
-        f"{m['game']}: {total} entries; "
+        f"{m['game']}{' (Japan)' if args.japan else ''}: {total} entries; "
         + ", ".join(f"{b} {counts[b]}" for b in BUCKETS)
         + f" ({pct:.1f}% accounted for; {len(args.targets)} targets files, "
         f"{len(triage)} triaged)"
@@ -506,7 +557,7 @@ def static(args: argparse.Namespace) -> int:
         )
     dup = {
         t: fs
-        for t, ts in tags.items()
+        for t, ts in own.items()
         if len(fs := [f for k, f in ts if k == "routine"]) > 1
     }
     for t, fs in sorted(dup.items()):
@@ -519,10 +570,16 @@ def static(args: argparse.Namespace) -> int:
                 f"${e:06X}" + (f"({triage[e]})" if e in triage else "") for e in opens
             )
         )
+    if waiting := sorted(e for e in opens if e in differ):
+        print(
+            f"of these, no JP tag though the USA's is lifted ({len(waiting)}; "
+            "Japan's code differs): "
+            + " ".join(f"JP ${e:06X}(${differ[e]:06X})" for e in waiting)
+        )
     if counts["sound"]:
         print(
             f"sound ({counts['sound']}): deferred to "
-            f"{'M3.3-audio' if m.get('game') == 'sor1' else 'M2.3-audio'}"
+            f"{SOUND_TASKS.get(m['game'], 'M2.3-audio')}"
             + ("" if args.defer_sound else " (fails without --defer-sound)")
         )
     bad = bool(opens) or bool(dup) or (counts["sound"] > 0 and not args.defer_sound)
@@ -667,13 +724,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="the manifest's cartridge: leaves (d16,PC) jumps out of check (e)",
     )
+    st.add_argument(
+        "--japan",
+        action="store_true",
+        help="judge the JP $ tags (default for a Japanese cartridge's manifest)",
+    )
+    st.add_argument(
+        "--map",
+        type=Path,
+        default=None,
+        help="TSV that pairs Japan's routines with the USA's (default per game)",
+    )
     dy = sub.add_parser("dynamic")
     dy.add_argument("manifest", type=Path)
     dy.add_argument("cover", type=Path, nargs="+")
     dy.add_argument("--json", type=Path)
     args = ap.parse_args(argv)
     if args.cmd == "static":
-        game = load(args.manifest)["game"]
+        manifest = load(args.manifest)
+        game = manifest["game"]
+        args.japan |= manifest.get("rom_sha256") in JAPANESE
+        if args.map is None and game in MAPS and MAPS[game].is_file():
+            args.map = MAPS[game]
         if args.src is None:
             args.src = [
                 d

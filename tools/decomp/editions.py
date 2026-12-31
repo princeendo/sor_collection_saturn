@@ -113,10 +113,15 @@ def token(rom: bytes, insn: Insn) -> Token:
 
 
 class Program:
-    def __init__(self, name: str, rom: bytes, game: str) -> None:
+    def __init__(
+        self, name: str, rom: bytes, game: str, graph: Graph | None = None
+    ) -> None:
+        """``graph``: one that is built already, perhaps with fewer routines."""
         self.name, self.rom = name, rom
-        self.graph = Graph(rom, game)
-        self.graph.build()
+        if graph is None:
+            graph = Graph(rom, game)
+            graph.build()
+        self.graph = graph
         self.starts = sorted(self.graph.routines)
         reached: dict[int, list[int]] = defaultdict(list)
         for start in self.starts:
