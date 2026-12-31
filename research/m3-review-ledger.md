@@ -373,3 +373,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-packs` | 5 | `b7ac9900` (branch) | 1: the loader's note allows word reads of data that can lie on an odd address | 1: status lines say that round 4 is to come | No | Mended, texts only |
 | `M4.1e-packs` | 6 | `accbb1ce` (branch) | 0 | 1: the log still counts three rounds | No | Mended |
 | `M4.1e-packs` | 7 | `b037c742` (branch) | 0 | 0 | Yes (1 in all) | A's remark on `D0` added to the loader's points |
+| `M4.1e-packs` | 8 | `8f4b8eef` (branch) | 0 | 0 | Yes (2 in all) | B's remark on `D0`'s flip bits added |
