@@ -565,5 +565,5 @@ The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fiel
 `S` is 233 cycles and `L` 49, a pass ([record](../research/m4.2b-speed.md)).
 
 - **To settle by the next console kit:** `S` on a console. If it is 10% slower there (256), `L` may be 51 at most; it was 49.7 in `hwcost`. The bench is ready ([text](../saturn/spanbench/README.md)). If it shows a miss, ask Colin.
-- **For `M4.2d-harness`:** use the search that was timed, `saturn/spanbench/search.c`, over one aligned list of 12 B entries. Never `sat_spak_lookup_range`, *SoR2*'s way: in the same bench it took 404 cycles, 390 inline, a clear miss (a reviewer's runs, not kept). Any other lookup is timed in this bench first and must stay within 258.
+- **For `M4.2d-harness`:** use the search that was timed, `saturn/spanbench/search.c`, over one aligned list of 12 B entries. Never `sat_spak_lookup_range`, *SoR2*'s way: in the same bench it took 404 cycles, 381 to 390 inline, a clear miss (two reviewers' runs, not kept). Any other lookup is timed in this bench first and must stay within 258.
 - **Open:** how often the game's other code pushes the lookup's 17 lines out of the cache. A search with none of them there costs about 110 cycles more (Modelled); the gate leaves that out by its own definition. The first native slice (`M4.3-emulator`) shows whole frames.
