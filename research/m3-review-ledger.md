@@ -409,3 +409,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.2c-queue` | 11 | `5bbae839` (branch) | 1: the triage's "in `$Y`" is not always the row | 1: code before every entry that reaches it | No | Mended; the queue and the triage are the same files |
 | `M4.2c-queue` | 12 | `c05f637b` (branch) | 0 | 0 | Yes (2 in all) | Both read the whole record |
 | `M4.2c-queue` | 13 | `c05f637b` (branch) | 1: 8.86 B is an early warning, by the queue's count it fits up to 9.03 | 0 | No | Mended in the card and the budget; the gate stays at 8.86 |
+| `M4.2c-queue` | 14 | `b1d6b642` (branch) | 0 | 0 | Yes (3 in all) | |
+| `M4.2c-queue` | 15 | `b1d6b642` (branch) | 0 | 0 | Yes (4 in all, 2 in a row) | **Done.** 20 rows of the queue, every column, against the cartridges and traces |
