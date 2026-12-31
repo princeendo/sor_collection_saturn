@@ -14,7 +14,8 @@ is reached and no route ran is ``e`` and lifted. The sound driver is ``M4.3``'s.
 **Rows.** One for a routine of the USA (Europe has the same at the same addresses), with
 Japan's partner (``editions.Alignment``, here without the dead code), and one for a
 routine that Japan alone has, ``JP $......``. An instruction counts for the nearest
-entry at or before it among those whose code reaches it. ``insns`` counts the USA's, or Japan's in its own rows;
+entry at or before it among those whose code reaches it. ``insns`` counts
+the USA's, or Japan's in its own rows;
 ``jp_new`` Japan's in a partner that have none like them in the USA; ``unrun`` how many
 of both ran in no edition, themselves or their like in the partner. ``joined``: two
 entries of one edition that are one routine in the other are one row.
