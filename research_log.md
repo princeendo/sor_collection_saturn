@@ -3,7 +3,7 @@
 ## 2026-12-30 — M4.1e-packs: *SoR3*'s packs (Host, Emulator)
 
 - [Record](research/m4.1e-sor3-packs.md). `tools/pack/pack_sor3.py` builds the packs from the budget's settled layout (`dcf58d28`), for any one, two or three cartridges. `verify_sor3_packs.py` reads them back: every stream equals what the cartridge's own 68000 code unpacks, every other entry the cartridge, every sample what its Z80 writes to the DAC, and the sizes and regions are the budget's. All seven sets pass; 105 faults planted in the real files were found.
-- An edition's 141 packs do not fit the disc's file table and manifest as files, so each edition is one file (D-163). One more has its whole data for late reads. The packs are 20,480 B below the budget's sum in each edition.
+- An edition's 141 packs do not fit the disc's file table and manifest as files, so each edition is one file (D-163). One more has its whole data for late reads. The packs are 16,384 B below the budget's sum in each edition, the edition file's own index counted.
 - *SoR3*'s songs can be rendered from any of the three cartridges, not the USA's only; three songs were tried from the other two and are the same bytes.
 - The disc with everything on it is 349.7 MiB of 700. In Mednafen, on both cart settings, the launcher starts and leaves all three programs, and the Sound Room plays the 44 samples and starts the 34 songs without an error. Nothing on the Saturn has read `US.PAK`, `JP.PAK`, `EU.PAK` or the files for late reads yet.
 - The launcher could not read the first disc with all 77 songs: Yaul's directory reader loses a record that ends exactly on a sector's end (D-164). `SOR3_PACKS=1` adds a small file that moves the records. The repair in `sat_pak.c` is `M4.1f-disc`'s.

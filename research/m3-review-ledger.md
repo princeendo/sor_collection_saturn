@@ -369,3 +369,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-budget` | 32 | `1d6d03fa` (branch) | 0 | 1: the gate's tool counts Japan's own C and not its instructions | No | One sentence in the card |
 | `M4.1e-budget` | 33 | `8112b56b` (branch) | 0 | 0 | Yes (4 in all, 1 in a row) | |
 | `M4.1e-budget` | 34 | `8112b56b` (branch) | 0 | 0 | Yes (5 in all, 2 in a row) | **Done**, full pass; A traced a fault of the cartridge in 3.2 (`docs/known_unknowns.md`) |
+| `M4.1e-packs` | 4 | `9a60e2df` (branch) | 1: the check's 2 B of tolerance also lets a size through that is too large | 2: the same; the edition file's own index is not in the sizes on the disc | No | Mended, texts only |
