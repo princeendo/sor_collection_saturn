@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-31 — M4.2c-queue: what has to be lifted from *SoR3* (Host)
+
+- [Record](research/m4.2-sor3-enumeration.md), [queue](research/m4.2-lift-queue.tsv), [triage](research/m4.2-never-ran-triage.tsv). 57,357 instructions of the USA's program and 3,256 that only Japan has, without the sound driver: 158 batches in 15 waves, each with files of its own. No code is lifted yet.
+- Everything that ran on the 22 routes (51,047 instructions in the USA, 51,176 in Japan, 47,289 in Europe) lies in the manifests. 8,986 of the queue's instructions ran on no route, those of 6.0, 7.0 and door 8 of 5.3 among them. About 110 entries in each edition are reached by nothing and stay out.
+- Little can be reused: 85 routines (2,197 instructions) are at least half alike to one of *SoR2*'s lifted ones.
+- `verify_coverage.py` takes `@routine JP $......`. Where Japan's code differs from the USA's (203 rows), a function needs both tags.
+- Next: two reviewers; then `M4.2d-harness`.
+
 ## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)
 
 - [Record](research/m4.2b-speed.md). One longest search with a cold list costs 232.70 cycles (limit 258), a line of Low WRAM 49.00 more than one of High WRAM (limit 50). The first run decided. Of a frame that is 3.5 to 4.0% on average and at most 17.6% (Modelled from the budget's counts); no share is over its limit, so the lift need not stop for speed.

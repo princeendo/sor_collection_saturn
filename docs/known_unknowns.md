@@ -567,3 +567,12 @@ The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fiel
 - **To settle by the next console kit:** `S` on a console. If it is 10% slower there (256), `L` may be 51 at most; it was 49.7 in `hwcost`. The bench is ready ([text](../saturn/spanbench/README.md)). If it shows a miss, ask Colin.
 - **For `M4.2d-harness`:** use the search that was timed, `saturn/spanbench/search.c`, over one aligned list of 12 B entries. Never `sat_spak_lookup_range`, *SoR2*'s way: in the same bench it took 404 cycles, 381 to 390 inline, a clear miss (two reviewers' runs, not kept). Any other lookup is timed in this bench first and must stay within 258. Where it lies matters a little (a reviewer's runs, round 5 and 6, not kept): four other links gave 232 to 233, five made so that the lookup's code, its variables, its page table and the list fall on the same cache sets gave 231 to 255. Keep the lookup's variables together in one line and off its code's sets (address bits 4 to 9).
 - **Open:** how often the game's other code pushes the lookup's 17 lines out of the cache. A search with none of them there costs about 110 cycles more (Modelled); the gate leaves that out by its own definition. The first native slice (`M4.3-emulator`) shows whole frames.
+
+## *SoR3*'s lift: what the queue leaves open (M4.2c-queue, 2026-12-31)
+
+[Record](../research/m4.2-sor3-enumeration.md).
+
+- **Code that no route runs:** 8,986 of the 60,613 instructions, in 558 rows (column `unrun` of the [queue](../research/m4.2-lift-queue.tsv)): 6.0, 7.0, door 8 of 5.3, kind `$3E`, states of players and enemies. The comparison on the routes says nothing about them. **For `M4.2d-harness`:** chosen inputs, or routes that begin in a stage set by hand.
+- **For `M4.2d-harness`: a missing case of a jump.** `verify_coverage.py`'s check V12 looks for cartridge addresses as numbers in `case`, and *SoR3*'s lifted code will name them instead. Until another check is there, 100% means only that every entry has a tag.
+- **Europe's 30 rows** (column `eu`) have the USA's tag. A forgotten European constant shows only in a comparison on Europe's routes or with chosen inputs.
+- **Is class `e` reachable in a real game, and is class `b` really dead?** Not proven either way. A fault at an address of class `b` in a comparison run would be the sign.
