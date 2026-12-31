@@ -1488,7 +1488,7 @@
      "kinds_without_pictures": ["136"]}},
    "never_read": 231893,
    "never_read_not_blank": 67361,
-   "free_with_the_next_section": [[-157696, "2.0", "2.2"], [-147456, "2.2", "2.0"], [-77824, "2.1", "2.2"], [-63488, "1.2", "1.0"], [-57344, "2.2", "2.1"], [-45056, "6.4", "6.2"], [-36864, "1.0", "1.2"], [-30720, "6.2", "6.4"], [-14336, "1.1", "1.0"], [-10240, "6.4", "6.1"], [-2048, "1.0", "1.1"], [22528, "0.0", "0.2"]],
+   "free_with_the_next_section": [[-157696, "2.0", "2.2"], [-147456, "2.2", "2.0"], [-77824, "2.1", "2.2"], [-63488, "1.2", "1.0"], [-57344, "2.2", "2.1"], [-45056, "6.4", "6.2"], [-36864, "1.0", "1.2"], [-30720, "6.2", "6.4"], [-14336, "1.1", "1.0"], [-10240, "6.4", "6.1"], [-2048, "1.0", "1.1"]],
    "reads_by_stage": {
     "all": {"program_tables": 37690, "animations": 133103, "dma_art": 34960, "other": 67505},
     "0": {"program_tables": 12577, "animations": 62988, "dma_art": 0, "other": 4511},
@@ -1515,8 +1515,9 @@
     "asked for in the frame that changes to mode $1C, which has it": ["23A3F2: mode 10"],
     "asked for before a battle; its ten arenas have it": ["23AB60: 17 places", "23ACC8: 22 places", "23AEF0: 22 places", "23B080: 22 places", "23B1C4: 15 places"],
     "read in a stage's last section only": ["23E2DE: 27 places", "23E4EE: 27 places"],
-    "in code that nothing calls": ["245ED6: 29 places", "245ED8: 29 places", "24AD08: 29 places", "277666: 35 places", "2E0022: 31 places", "2E2F58: 34 places"],
+    "in code that nothing calls": ["245ED6: 29 places", "245ED8: 29 places", "24AD08: 29 places", "2E0022: 31 places", "2E2F58: 34 places"],
     "read by a talk's number: each talk has one place, and that has it": ["251C64: mode 24", "28C250: mode 24", "28C2C8: mode 24", "2B8A10: mode 24", "2B8A12: mode 24", "2B8AE0: mode 24", "2C03C8: mode 24", "2C2BB4: mode 24", "2C2BBE: mode 24", "2C2D34: mode 24", "2C4D96: mode 24", "2C95D4: mode 24", "2C95D6: mode 24", "2C95D8: mode 24", "2C95DC: mode 24", "2C95DE: mode 24", "2CECAA: mode 24"],
+    "asked for by the interrupt, by one line of a text of mode $3A, which has it": ["277666: 35 places"],
     "read in section 4.0 only (the code compares the section's number)": ["2AFA3A: 4.1 4.2", "2AFAAA: 4.1 4.2", "2AFCBA: 4.1 4.2"],
     "asked for before a demo; the demos have it": ["2FFEB4: 35 places"]},
    "hot_tables": [
@@ -3039,7 +3040,7 @@
      "kinds_without_pictures": ["136"]}},
    "never_read": 135263,
    "never_read_not_blank": 56053,
-   "free_with_the_next_section": [[-157696, "2.0", "2.2"], [-147456, "2.2", "2.0"], [-86016, "1.2", "1.0"], [-77824, "2.1", "2.2"], [-57344, "0.1", "0.2"], [-57344, "2.2", "2.1"], [-55296, "0.2", "0.1"], [-53248, "6.4", "6.2"], [-49152, "1.0", "1.2"], [-38912, "6.2", "6.4"], [-36864, "6.4", "6.1"], [-28672, "1.1", "1.0"]],
+   "free_with_the_next_section": [[-157696, "2.0", "2.2"], [-147456, "2.2", "2.0"], [-86016, "1.2", "1.0"], [-77824, "2.1", "2.2"], [-57344, "0.1", "0.2"], [-57344, "2.2", "2.1"], [-55296, "0.2", "0.1"], [-53248, "6.4", "6.2"], [-49152, "1.0", "1.2"], [-38912, "6.2", "6.4"], [-36864, "6.4", "6.1"], [-28672, "1.1", "1.0"], [-6144, "1.0", "1.1"]],
    "reads_by_stage": {
     "all": {"program_tables": 40822, "animations": 132827, "dma_art": 34960, "other": 75883},
     "0": {"program_tables": 11918, "animations": 61827, "dma_art": 0, "other": 4425},
@@ -3066,7 +3067,7 @@
     "asked for before a battle; its ten arenas have it": ["23A8B8: 17 places", "23AA20: 22 places", "23AC48: 22 places", "23ADD8: 22 places", "23AF1C: 15 places"],
     "read in a stage's last section only": ["23E028: 27 places", "23E27A: 27 places"],
     "read by a talk's number: each talk has one place, and that has it": ["255612: mode 24", "28C490: mode 24", "28C508: mode 24", "2B8D16: mode 24", "2B8D18: mode 24", "2B8DE6: mode 24", "2C06CE: mode 24", "2C5BFC: mode 24", "2C5C06: mode 24", "2C5D7C: mode 24", "2C7DDE: mode 24", "2CC61C: mode 24", "2CC61E: mode 24", "2CC620: mode 24", "2CC624: mode 24", "2CC626: mode 24", "2D1CF2: mode 24"],
-    "in code that nothing calls": ["27AE52: 35 places"],
+    "asked for by the interrupt, by one line of a text of mode $3A, which has it": ["27AE52: 35 places"],
     "read in section 4.0 only (the code compares the section's number)": ["2AFC7A: 4.1 4.2", "2AFCEA: 4.1 4.2", "2AFEFA: 4.1 4.2"],
     "in the part of the attract mode that the interrupt runs; mode $04 has it": ["2F0000: 35 places", "2F18D8: 35 places", "2F1F8E: 35 places", "2F2276: 35 places", "2F2C02: 35 places", "2F46CC: 35 places", "2F5C54: 35 places"],
     "of a step that the attract mode never takes": ["2F74E2: 35 places"],
@@ -4564,7 +4565,7 @@
      "kinds_without_pictures": ["136"]}},
    "never_read": 233408,
    "never_read_not_blank": 68876,
-   "free_with_the_next_section": [[-157696, "2.0", "2.2"], [-147456, "2.2", "2.0"], [-77824, "2.1", "2.2"], [-63488, "1.2", "1.0"], [-57344, "2.2", "2.1"], [-45056, "6.4", "6.2"], [-36864, "1.0", "1.2"], [-30720, "6.2", "6.4"], [-14336, "1.1", "1.0"], [-10240, "6.4", "6.1"], [-2048, "1.0", "1.1"], [22528, "0.0", "0.2"]],
+   "free_with_the_next_section": [[-157696, "2.0", "2.2"], [-147456, "2.2", "2.0"], [-77824, "2.1", "2.2"], [-63488, "1.2", "1.0"], [-57344, "2.2", "2.1"], [-45056, "6.4", "6.2"], [-36864, "1.0", "1.2"], [-30720, "6.2", "6.4"], [-14336, "1.1", "1.0"], [-10240, "6.4", "6.1"], [-2048, "1.0", "1.1"]],
    "reads_by_stage": {
     "all": {"program_tables": 35692, "animations": 126880, "dma_art": 34960, "other": 67177},
     "0": {"program_tables": 10957, "animations": 56586, "dma_art": 0, "other": 4511},
@@ -4591,8 +4592,9 @@
     "asked for in the frame that changes to mode $1C, which has it": ["23A3F2: mode 10"],
     "asked for before a battle; its ten arenas have it": ["23AB60: 17 places", "23ACC8: 22 places", "23AEF0: 22 places", "23B080: 22 places", "23B1C4: 15 places"],
     "read in a stage's last section only": ["23E2DE: 27 places", "23E4EE: 27 places"],
-    "in code that nothing calls": ["245ED6: 29 places", "245ED8: 29 places", "24AD08: 29 places", "277666: 35 places", "2E0022: 31 places", "2E2F58: 34 places"],
+    "in code that nothing calls": ["245ED6: 29 places", "245ED8: 29 places", "24AD08: 29 places", "2E0022: 31 places", "2E2F58: 34 places"],
     "read by a talk's number: each talk has one place, and that has it": ["251C64: mode 24", "28C250: mode 24", "28C2C8: mode 24", "2B8A10: mode 24", "2B8A12: mode 24", "2B8AE0: mode 24", "2C03C8: mode 24", "2C2BB4: mode 24", "2C2BBE: mode 24", "2C2D34: mode 24", "2C4D96: mode 24", "2C95D4: mode 24", "2C95D6: mode 24", "2C95D8: mode 24", "2C95DC: mode 24", "2C95DE: mode 24", "2CECAA: mode 24"],
+    "asked for by the interrupt, by one line of a text of mode $3A, which has it": ["277666: 35 places"],
     "read in section 4.0 only (the code compares the section's number)": ["2AFA3A: 4.1 4.2", "2AFAAA: 4.1 4.2", "2AFCBA: 4.1 4.2"],
     "asked for before a demo; the demos have it": ["2FFEB4: 35 places"]},
    "hot_tables": [
@@ -4608,5 +4610,5 @@
   "4.7": ["02ABFB+1", "02ABFD+3", "02ACA1+1"],
   "7.2": ["02ABFF+2"]},
  "span_list": 12024,
- "high_wram_left": [{"rate": 7.0, "code": "one", "tables in High WRAM": 83275, "and without the screens": 125541, "tables in Low WRAM": 174433, "and the list of spans in High WRAM": 162409}, {"rate": 7.0, "code": "all", "tables in High WRAM": 59335, "and without the screens": 101601, "tables in Low WRAM": 150493, "and the list of spans in High WRAM": 138469}, {"rate": 7.45, "code": "one", "tables in High WRAM": 56173, "and without the screens": 101156, "tables in Low WRAM": 147331, "and the list of spans in High WRAM": 135307}, {"rate": 7.45, "code": "all", "tables in High WRAM": 30694, "and without the screens": 75677, "tables in Low WRAM": 121852, "and the list of spans in High WRAM": 109828}, {"rate": 8.36, "code": "one", "tables in High WRAM": 1366, "and without the screens": 51844, "tables in Low WRAM": 92524, "and the list of spans in High WRAM": 80500}, {"rate": 8.36, "code": "all", "tables in High WRAM": -27225, "and without the screens": 23253, "tables in Low WRAM": 63933, "and the list of spans in High WRAM": 51909}, {"rate": 8.73, "code": "one", "tables in High WRAM": -20918, "and without the screens": 31794, "tables in Low WRAM": 70240, "and the list of spans in High WRAM": 58216}, {"rate": 8.73, "code": "all", "tables in High WRAM": -50774, "and without the screens": 1937, "tables in Low WRAM": 40384, "and the list of spans in High WRAM": 28360}, {"rate": 8.91, "code": "one", "tables in High WRAM": -31759, "and without the screens": 22040, "tables in Low WRAM": 59399, "and the list of spans in High WRAM": 47375}, {"rate": 8.91, "code": "all", "tables in High WRAM": -62231, "and without the screens": -8432, "tables in Low WRAM": 28927, "and the list of spans in High WRAM": 16903}, {"rate": 9.04, "code": "one", "tables in High WRAM": -39588, "and without the screens": 14995, "tables in Low WRAM": 51570, "and the list of spans in High WRAM": 39546}, {"rate": 9.04, "code": "all", "tables in High WRAM": -70505, "and without the screens": -15921, "tables in Low WRAM": 20653, "and the list of spans in High WRAM": 8629}],
+ "high_wram_left": [{"rate": 7.21, "code": "one", "tables in High WRAM": 42813, "and without the screens": 86347, "tables in Low WRAM": 133971, "and the list of spans in High WRAM": 121947}, {"rate": 7.21, "code": "all", "tables in High WRAM": 18155, "and without the screens": 61689, "tables in Low WRAM": 109313, "and the list of spans in High WRAM": 97289}, {"rate": 7.52, "code": "one", "tables in High WRAM": 24143, "and without the screens": 69549, "tables in Low WRAM": 115301, "and the list of spans in High WRAM": 103277}, {"rate": 7.52, "code": "all", "tables in High WRAM": -1575, "and without the screens": 43830, "tables in Low WRAM": 89583, "and the list of spans in High WRAM": 77559}, {"rate": 8.12, "code": "one", "tables in High WRAM": -11993, "and without the screens": 37035, "tables in Low WRAM": 79165, "and the list of spans in High WRAM": 67141}, {"rate": 8.12, "code": "all", "tables in High WRAM": -39764, "and without the screens": 9265, "tables in Low WRAM": 51394, "and the list of spans in High WRAM": 39370}],
  "disc_mib": 353.0}

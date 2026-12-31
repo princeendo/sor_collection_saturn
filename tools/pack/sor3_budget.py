@@ -709,18 +709,18 @@ ROOM = REGIONS["end"] - REGIONS["section"]
 LATE = 4 * 2 * SECTOR
 REGIONS["late"] = REGIONS["end"] - LATE
 HIGH = 0x060F8000 - 0x06004000  # High WRAM up to the limit of __end
-WORK = 325_488  # SoR2's use of it without its image and core pack (M4.1b, 6)
-REST = 77_914  # of an image that is not the game (M2.2c)
-RATES = (7.0, 7.45, 8.36, 8.73, 8.91, 9.04)  # B of C per 68000 instruction (M4.1b, 6)
+# From the images of kit SOR1-M33E, by the owner of each symbol (the record, section 6).
+WORK = 323_936  # SoR2's use of it without its image and core pack
+REST = 107_280  # of SoR2's image: what is neither its game nor its sound driver
+# B of C per 68000 instruction: SoR2, SoR2 without what nothing calls, SoR1.
+RATES = (7.21, 7.52, 8.12)
 CODE = {"one": 60_227, "all": 63_647}  # instructions: the USA's; every edition's
 SCREEN_CODE = 6_038  # of them only screens need
 BANK = 352 * 1024  # Sound RAM for effects in Streamed
 NOISE = 57_337
 SAMPLES = {"us": 320_978, "jp": 344_304, "eu": 320_978}  # all 44, 8 bits (M4.1d, 4)
 SONGS = 130.0  # MiB of SoR3's streams (M4.1d, 6)
-SHELF = (
-    95_521 * SECTOR
-)  # the disc of M3.3 (hardware-m33d-sor1), with SoR1 and SoR2 on it
+SHELF = 95_527 * SECTOR  # the disc of kit SOR1-M33E, with SoR1 and SoR2 on it
 FILL = 50  # SH-2 cycles more for a cache line from Low WRAM: 63 for 13 (M2.2c, 3 D)
 FRAME = 26_874_000 // 60  # SH-2 cycles in a frame
 
@@ -1016,10 +1016,11 @@ def partition(
 
 
 def unheld(
-    seen: Seen, layout: Mapping[str, Any], known: Mapping[int, str]
+    seen: Seen, layout: Mapping[str, Any], known: Mapping[int, sor3_code.Reason]
 ) -> tuple[dict[str, list[str]], list[str]]:
     """What code names and a place that can run it lacks: by the reason in `known`, and
-    the rest. What `known` explains must be somewhere, but for numbers and dead code.
+    the rest. What `known` explains must be in the places that it names, or somewhere
+    if it names none, but for numbers and code that nothing runs.
     A stream that a kind's code names must be there in play, not at the set-up only."""
     tables = {k: t for key, t in layout["kinds"].items() for k in key.split()}
     held, there, during = {}, {}, {}
@@ -1047,9 +1048,13 @@ def unheld(
         use = sections | {f"mode {4 * (m // 4):02X}" for m in modes}
         have = {p for p, (x, y) in held.items() if at in y or inside(x, at, at + 1)}
         lack = sorted(use - have - {*LEFT_OUT})
+        if at in known:
+            reason, must = known[at]
+            if not have.issuperset(must) or not (have or reason in sor3_code.NOWHERE):
+                rest.append(f"{at:06X}: {' '.join(sorted({*must} - have))}, {reason}")
         if at in known and (lack or not have):
             many = f"{len(lack)} places" if len(lack) > 8 else " ".join(lack) or "all"
-            out[known[at]].append(f"{at:06X}: {many}")
+            out[reason].append(f"{at:06X}: {many}")
         elif lack or not have:
             rest.append(f"{at:06X}: {' '.join(lack)}")
         for label, kinds in there.items():
@@ -1679,7 +1684,7 @@ def edition(
         "places": figures,
         "never_read": size(never),
         "never_read_not_blank": size(without(never, blank)),
-        "free_with_the_next_section": followed(sections)[:12],
+        "free_with_the_next_section": [x for x in followed(sections) if x[0] < 0],
         "reads_by_stage": by_stage(read, all_data, all_art, known),
         "span_list": crowd(layout),
         "in_no_place": [

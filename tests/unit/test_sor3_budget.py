@@ -195,7 +195,7 @@ def test_the_regions_meet_and_high_wram_adds_up() -> None:
     assert REGIONS["section"] - REGIONS["core"] == CORE == 48 * SECTOR
     assert REGIONS["section"] + ROOM == REGIONS["end"] == REGIONS["songs"] == 0x002CF000
     assert program(8.0, 1000, 500) - program(8.0, 0, 0) == -8500
-    assert program(8.0, 0, 0) == HIGH - 325_488 - 77_914
+    assert program(8.0, 0, 0) == HIGH - 323_936 - 107_280
 
 
 def test_a_pack_larger_than_its_region_is_named() -> None:
@@ -674,9 +674,40 @@ def test_a_stream_that_a_kind_names_must_be_there_in_play(
     assert unheld(seen, layout, {}) == ({}, [])
     here["in_play"] = []
     assert unheld(seen, layout, {}) == ({}, ["050080: 2.2, only at the set-up"])
-    assert unheld(seen, layout, {0x50080: "a number"}) == ({}, [])
+    number, elsewhere = (sor3_code.NUMBER, ()), (sor3_code.BASE, ())
+    assert unheld(seen, layout, {0x50080: number}) == ({}, [])
     here["nem"] = []
     assert unheld(seen, layout, {}) == ({}, ["050080: 2.2"])
+    # What the list excuses must be somewhere, and where the list says.
+    out = {sor3_code.NUMBER: ["050080: 2.2"]}
+    assert unheld(seen, layout, {0x50080: number}) == (out, [])
+    assert unheld(seen, layout, {0x50080: elsewhere})[1]
+    screen = {k: x for k, x in here.items() if k != "kinds"}
+    layout["places"]["mode 38"] = {**screen, "nem": ["050080"]}
+    assert not unheld(seen, layout, {0x50080: elsewhere})[1]
+    assert not unheld(seen, layout, {0x50080: ("text", ("mode 38",))})[1]
+    lost = unheld(seen, layout, {0x50080: ("text", ("mode 38", "mode 3C"))})[1]
+    assert lost == ["050080: mode 3C, text"]
+
+
+def test_a_stream_asked_for_by_number_is_found_behind_a_branch_too() -> None:
+    rom = bytearray(0x60000)
+    put(rom, 0x100E, 0x41FA, 0xFF0)  # the routine: LEA $2000(PC),A0
+    put(rom, 0x1012, 0x2AB0, 0x10F8)  # MOVE.L -8(A0,D1.W),(A5)
+    for n in range(1, 6):
+        put(rom, 0x2000 + 8 * n - 4, 5, 0x100 * n)
+    put(rom, 0x3000, 0x203C, 0, 0x0005)  # MOVE.L #5,D0: loaded over again
+    put(rom, 0x3006, 0x203C, 0, 0x0102)  # MOVE.L #$102,D0
+    put(rom, 0x300C, 0x6702)  # BEQ around the next
+    put(rom, 0x300E, 0x7003)  # MOVEQ #3,D0
+    put(rom, 0x3010, 0x4EB9, 0, 0x100E)  # JSR
+    insns, pc = {}, 0x3000
+    while pc < 0x3016:
+        insn = decode(bytes(rom), pc)
+        assert insn is not None
+        insns[pc], pc = insn, pc + insn.length
+    code = sor3_code.Code(bytes(rom), insns, {}, {}, {})
+    assert sor3_code.queued(code) == {0x50000 + 0x100 * n: {0x3010} for n in (1, 2, 3)}
 
 
 def test_what_two_editions_do_not_share_at_a_place_is_printed() -> None:

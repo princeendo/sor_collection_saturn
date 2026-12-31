@@ -362,3 +362,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-stream` | 8 | `fc4eeb38` (branch) | None | 2: the clip starts 0.2 s earlier than the record says; the way to repeat one figure gives another song's | No | With the author |
 | `M3.3-stream` | 9 | `4025bcb4` (branch) | None | None | Yes (2) | Round 10 on the same files |
 | `M3.3-stream` | 10 | `4025bcb4` (branch) | None | None | Yes (3, two in a row) | **Gate met**; merged to `main` |
+| `M4.1e-budget` | 28 | `01832b13` (branch) | 5: a stream asked for by number behind a branch is not seen; an excused address in no place passes; `$277666` is called dead code, and the interrupt reads it; "all 126" for 114; 0.1 to 0.2 is short by 57,344 B | 6: the size model uses old programs; tables and a list of kinds that rounds 26 and 27 made stale; 18 sections, not eleven; `M3.3-stream` is merged; "all 126" | No | Mended; 39,370 B of High WRAM, not 8,629 |

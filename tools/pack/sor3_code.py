@@ -20,7 +20,7 @@ from functools import cached_property
 from typing import Any
 
 from tools.decomp.callgraph import Graph
-from tools.decomp.m68k_decode import KIND_CALL, Insn
+from tools.decomp.m68k_decode import KIND_BRANCH, KIND_CALL, Insn
 
 PROGRAM = 0x50000  # code and its tables lie below
 SOUND = 0x1A8000, 0x200000
@@ -45,7 +45,8 @@ LEA, MOVEA, MOVE_D = 0x41F9, 0x207C, 0x203C  # LEA x.L,An; MOVEA.L #,An; MOVE.L 
 
 
 # Why a place's pack lacks what code names that the place can run, as far as this file
-# sees (a condition, an index). The tool stops at any other.
+# sees (a condition, an index), and the places that must have it. The tool stops at any
+# other, and if one of these places lacks it.
 NUMBER = "a number, not an address"
 BASE = "the base of a table whose first entry nothing asks for"
 LAST = "read in a stage's last section only"
@@ -56,35 +57,53 @@ ATTRACT = "in the part of the attract mode that the interrupt runs; mode $04 has
 ARENA = "asked for before a battle; its ten arenas have it"
 DEMO = "asked for before a demo; the demos have it"
 NEXT = "asked for in the frame that changes to mode $1C, which has it"
+TEXT = "asked for by the interrupt, by one line of a text of mode $3A, which has it"
+STEP = "of a step that the attract mode never takes"
+NOWHERE = {NUMBER, NOBODY, STEP}  # so it may be in no place at all
+ENDS = "0.2 1.2 2.2 3.2 4.7 5.7 6.4 7.3"
+ARENAS = "0.2 1.1 2.0 3.0 5.1 5.2 5.3 5.4 6.1 6.2"
+SIX = "demo 0.0,demo 0.2,demo 1.1,demo 1.2,demo 2.1,demo 4.0"
+Reason = tuple[str, tuple[str, ...]]
+
+
+def why(reason: str, places: str, *addresses: int) -> dict[int, Reason]:
+    having = places.split("," if "," in places or "mode" in places else None)
+    return dict.fromkeys(addresses, (reason, tuple(having)))
+
+
 LACKING = {
     "us": {
-        **dict.fromkeys((0xF0000, 0xF4236, 0x100000, 0x200000), NUMBER),
-        **dict.fromkeys((0x22A800, 0x23CC62, 0x23EBC2, 0x24A96C, 0x24B5B2), BASE),
-        **dict.fromkeys((0x23E2DE, 0x23E4EE), LAST),
-        **dict.fromkeys((0x28C250, 0x28C2C8, 0x2B8A10, 0x2B8A12, 0x2B8AE0), OTHERS),
-        **dict.fromkeys((0x2C03C8, 0x2C2BB4, 0x2C2BBE, 0x2C2D34, 0x2C4D96), OTHERS),
-        **dict.fromkeys((0x2C95D4, 0x2C95D6, 0x2C95D8, 0x2C95DC, 0x2C95DE), OTHERS),
-        **dict.fromkeys((0x2CECAA, 0x2E7160, 0x2EC1A2, 0x251C64), OTHERS),
-        **dict.fromkeys((0x2AFA3A, 0x2AFAAA, 0x2AFCBA), ALONE),
-        **dict.fromkeys((0x277666, 0x2E0022, 0x2E2F58), NOBODY),
-        **dict.fromkeys((0x245ED6, 0x245ED8, 0x24AD08), NOBODY),
-        **dict.fromkeys((0x23B080, 0x23B1C4, 0x23ACC8, 0x23AB60, 0x23AEF0), ARENA),
-        **{0x2FFEB4: DEMO, 0x23A3F2: NEXT},
+        **why(NUMBER, "", 0xF0000, 0xF4236, 0x100000, 0x200000),
+        **why(BASE, "", 0x22A800, 0x23CC62, 0x23EBC2, 0x24A96C, 0x24B5B2),
+        **why(LAST, ENDS, 0x23E2DE, 0x23E4EE),
+        **why(OTHERS, "1.2", 0x28C250, 0x28C2C8),
+        **why(OTHERS, "5.7", 0x2B8A10, 0x2B8A12, 0x2B8AE0, 0x2C03C8),
+        **why(OTHERS, "6.4", 0x2C2BB4, 0x2C2BBE, 0x2C2D34, 0x2C4D96, 0x2C95D4),
+        **why(OTHERS, "6.4", 0x2C95D6, 0x2C95D8, 0x2C95DC, 0x2C95DE, 0x2CECAA),
+        **why(OTHERS, " ".join(TALKS), 0x251C64),
+        **why(ALONE, "4.0", 0x2AFA3A, 0x2AFAAA, 0x2AFCBA),
+        **why(NOBODY, "", 0x2E0022, 0x2E2F58, 0x245ED6, 0x245ED8, 0x24AD08),
+        **why(ARENA, ARENAS, 0x23B080, 0x23B1C4, 0x23ACC8, 0x23AB60, 0x23AEF0),
+        **why(DEMO, SIX, 0x2FFEB4),
+        **why(NEXT, "mode 1C", 0x23A3F2),
+        **why(TEXT, "mode 38", 0x277666),
     },
     "jp": {
-        **dict.fromkeys((0xF0000, 0xF4236, 0x100000, 0x200000, 0x242322), NUMBER),
-        **dict.fromkeys((0x22A800, 0x23C9AC, 0x23E976, 0x24AB66, 0x24F2E0), BASE),
-        **dict.fromkeys((0x23E028, 0x23E27A), LAST),
-        **dict.fromkeys((0x28C490, 0x28C508, 0x2B8D16, 0x2B8D18, 0x2B8DE6), OTHERS),
-        **dict.fromkeys((0x2C06CE, 0x2C5BFC, 0x2C5C06, 0x2C5D7C, 0x2C7DDE), OTHERS),
-        **dict.fromkeys((0x2CC61C, 0x2CC61E, 0x2CC620, 0x2CC624, 0x2CC626), OTHERS),
-        **dict.fromkeys((0x2D1CF2, 0x2E7160, 0x2EC1A2, 0x255612), OTHERS),
-        **dict.fromkeys((0x2AFC7A, 0x2AFCEA, 0x2AFEFA), ALONE),
-        **dict.fromkeys((0x27AE52,), NOBODY),
-        **dict.fromkeys((0x23ADD8, 0x23AF1C, 0x23AA20, 0x23A8B8, 0x23AC48), ARENA),
-        **dict.fromkeys((0x2F2C02, 0x2F46CC, 0x2F5C54, 0x2F1F8E), ATTRACT),
-        **dict.fromkeys((0x2F0000, 0x2F18D8, 0x2F2276), ATTRACT),
-        **{0x2FFEB4: DEMO, 0x2F74E2: "of a step that the attract mode never takes"},
+        **why(NUMBER, "", 0xF0000, 0xF4236, 0x100000, 0x200000, 0x242322),
+        **why(BASE, "", 0x22A800, 0x23C9AC, 0x23E976, 0x24AB66, 0x24F2E0),
+        **why(LAST, ENDS, 0x23E028, 0x23E27A),
+        **why(OTHERS, "1.2", 0x28C490, 0x28C508),
+        **why(OTHERS, "5.7", 0x2B8D16, 0x2B8D18, 0x2B8DE6, 0x2C06CE),
+        **why(OTHERS, "6.4", 0x2C5BFC, 0x2C5C06, 0x2C5D7C, 0x2C7DDE, 0x2CC61C),
+        **why(OTHERS, "6.4", 0x2CC61E, 0x2CC620, 0x2CC624, 0x2CC626, 0x2D1CF2),
+        **why(OTHERS, " ".join(TALKS), 0x255612),
+        **why(ALONE, "4.0", 0x2AFC7A, 0x2AFCEA, 0x2AFEFA),
+        **why(ARENA, ARENAS, 0x23ADD8, 0x23AF1C, 0x23AA20, 0x23A8B8, 0x23AC48),
+        **why(ATTRACT, "mode 04", 0x2F2C02, 0x2F46CC, 0x2F5C54, 0x2F1F8E),
+        **why(ATTRACT, "mode 04", 0x2F0000, 0x2F18D8, 0x2F2276),
+        **why(DEMO, SIX, 0x2FFEB4),
+        **why(TEXT, "mode 38", 0x27AE52),
+        **why(STEP, "", 0x2F74E2),
     },
 }
 LACKING["eu"] = LACKING["us"]
@@ -354,7 +373,8 @@ def named(code: Code) -> dict[int, set[int]]:
 
 def queued(code: Code) -> dict[int, set[int]]:
     """The streams that code asks for by number: up to four in D0, one a byte, for a
-    routine with a table of eight bytes each (at +4 the stream)."""
+    routine with a table of eight bytes each (at +4 the stream). A branch around the
+    last load of D0 leaves the one before as well."""
     rom = code.rom
     # LEA table(PC),A0; MOVE.L -8(A0,D1.W),(A5)
     at = rom.index(bytes.fromhex("2AB010F8")) - 2
@@ -364,14 +384,19 @@ def queued(code: Code) -> dict[int, set[int]]:
         call = code.insns[pc]
         if call.kind != KIND_CALL or not at - 40 < (call.target or 0) < at:
             continue
-        for before in reversed(order[max(0, i - 6) : i]):
+        found: list[int] = []
+        near = order[max(0, i - 6) : i]
+        for last, before in zip([pc, *near], near, strict=False):
             op = code.insns[before].op
-            if op == MOVE_D or op >> 8 == 0x70:  # MOVE.L #,D0; MOVEQ #,D0
-                numbers = long(rom, before + 2) if op == MOVE_D else op & 0xFF
-                break
-        else:
+            if op != MOVE_D and op >> 8 != 0x70:  # MOVE.L #,D0; MOVEQ #,D0
+                continue
+            skip = code.insns[last]
+            if skip.kind != KIND_BRANCH or not before < (skip.target or 0) <= pc:
+                found = []  # no way around this one, so it is not one of two
+            found.append(long(rom, before + 2) if op == MOVE_D else op & 0xFF)
+        if not found:
             raise SystemExit(f"{pc:06X}: which streams it asks for was not found")
-        for n in numbers.to_bytes(4, "big"):
+        for n in (n for numbers in found for n in numbers.to_bytes(4, "big")):
             if n:
                 out[long(rom, table + 8 * n - 4)].add(pc)
     return dict(out)
