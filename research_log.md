@@ -14,6 +14,15 @@
 - Review round 7 (two small issues, both confirmed): the comparison of the tables now also goes from Japan's side: 31 entries are Japan's alone, and three rows have a longer table there (`$013960` leads to 13 targets more). The queue is the same file.
 - Next: two reviewers; then `M4.2d-harness`.
 
+## 2026-12-31 — M4.2a-image: room for *SoR3*'s larger program (Host, Emulator)
+
+- [Record](research/m4.2a-image.md). `SOR3.BIN` alone may have 847,872 B and is staged from `0x00200000`; all other programs keep 400 KiB and `0x00250000`. *SoR1* and *SoR2* have the same size and `__end` as before.
+- In Mednafen, on both cart settings, a padded stub of exactly that size and the two native games were started ten times in every order and left again. The stub's CRC of its own image was the disc's file's each time. A failed launch from the drawn shelf reads the covers again and goes on.
+- The first form of that check was wrong: Yaul's start writes to `.data` before any code of ours, so it now runs in `.ctor`.
+- Review round 1: no fault in the switch code; tests now see where each limit stands, and *SoR3*'s checks of itself have their own count. *SoR2* timed old and new on 16,000 ticks of play and on the start without input: the same late frames.
+- Found on the way, old and new alike: without input *SoR2* halts as its demo begins, `no pack $084CD0` ([known unknowns](docs/known_unknowns.md)).
+- For `M4.3`: *SoR3* must stop its sound driver before it leaves, since the launcher is staged over its core pack.
+
 ## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)
 
 - [Record](research/m4.2b-speed.md). One longest search with a cold list costs 232.70 cycles (limit 258), a line of Low WRAM 49.00 more than one of High WRAM (limit 50). The first run decided. Of a frame that is 3.5 to 4.0% on average and at most 17.6% (Modelled from the budget's counts); no share is over its limit, so the lift need not stop for speed.

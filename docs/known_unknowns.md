@@ -560,6 +560,16 @@ The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fiel
 30 further runs of 3.2 did not fault. Open: whether a game played from the start gets there.
 - **For `M4.2`:** the lifted C must keep the slots side by side as the cartridge has them, and a fault here in a comparison run is not a fault of the port by itself.
 
+## *SoR2* halts when its demo begins (found in M4.2a-image, 2026-12-31)
+
+Confirmed (Saturn emulator, `none`, USA, Streamed): with nothing pressed after the launch, `SOR2.BIN` stops at frame 5,195, where the title gives way to the demo (mode `$08`), with `no pack holds $084CD0 (1056)` on the halt screen: a read of 1,056 B. Four of four runs, in the program as it ships and with an input script, before and after M4.2a.
+`sor2_layout.json` has `084CD0+2` in the core pack. Not known: which routine asks, the other editions and audio mode, a console. In work as `M2.3-demo-halt`.
+
+## *SoR3*'s larger image on a console (M4.2a-image, 2026-12-31)
+
+Staging 847,872 B takes 3.6 s in Mednafen, 649,584 B 2.8 s. How long a console or a Satiator takes, and that the switch works there with an image this large, is open: for the first console kit with a real `SOR3.BIN`.
+Open too, for `M4.3`: *SoR3* must have stopped its sound driver and its reads before it stages the launcher over its core and section packs ([record](../research/m4.2a-image.md), section 3).
+
 ## *SoR3*'s speed gate: what the pass in Mednafen leaves open (M4.2b-speed, 2026-12-31)
 
 `S` is 233 cycles and `L` 49, a pass ([record](../research/m4.2b-speed.md)).

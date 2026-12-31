@@ -1,0 +1,15 @@
+# M4.2a: gates/m02_fault.pad for SOR3, built with FAULT_LAUNCHER=1 FAULT_GAME=6
+# (exec_gate --flow fault --game 3).
+60:-
+2:L           # cursor -> SOR3
+10:-
+2:A           # injected CRC failure: stays on the shelf
+60:-
+2:A           # launch SOR3
+120:-
+30:SM         # save, then stage: round 1 fails
+60:-          # retry screen 1
+1:A           # round 2 fails
+60:-          # retry screen 2
+1:A           # round 3 succeeds
+120:-         # shelf; the script ends here
