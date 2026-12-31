@@ -27,7 +27,8 @@ A song that does not loop (M4.1g-songs, *SoR3*) has no seams: ``--wraps 0``
 compares it from its start to its end, where the last sound in each channel
 must be the host decode's, with silence for TAIL seconds after it. The time is
 held in every 100 ms, in each channel (``slot_slips``). Add ``--keyed 0`` to
-refuse any other sound too; without it a click is only listed as an event.
+refuse any other difference too; without it a click, or a gap of 30 ms in the
+middle, may only be listed as an event.
 
     python -m tools.saturn.audio_gate CAPTURE.wav STREAM.ADP --wraps 3 1 [--effects]
     python -m tools.saturn.audio_gate soak STATE.mca CAPTURE.wav [--seconds 400]

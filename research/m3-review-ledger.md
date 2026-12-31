@@ -362,4 +362,24 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M3.3-stream` | 8 | `fc4eeb38` (branch) | None | 2: the clip starts 0.2 s earlier than the record says; the way to repeat one figure gives another song's | No | With the author |
 | `M3.3-stream` | 9 | `4025bcb4` (branch) | None | None | Yes (2) | Round 10 on the same files |
 | `M3.3-stream` | 10 | `4025bcb4` (branch) | None | None | Yes (3, two in a row) | **Gate met**; merged to `main` |
+| `M4.1e-budget` | 28 | `01832b13` (branch) | 5: a stream asked for by number behind a branch is not seen; an excused address in no place passes; `$277666` is called dead code, and the interrupt reads it; "all 126" for 114; 0.1 to 0.2 is short by 57,344 B | 6: the size model uses old programs; tables and a list of kinds that rounds 26 and 27 made stale; 18 sections, not eleven; `M3.3-stream` is merged; "all 126" | No | Mended; 39,370 B of High WRAM, not 8,629 |
+| `M4.1e-budget` | 29 | `4c559d78` (branch) | 3, overlapping with B: *SoR2*'s 68000 sound driver is in the instructions and not in the bytes; dead entries are counted by two rules; the gate's threshold mixes game and driver; one place still says 653,283 B | 2: the driver's bytes; the dead entries' rule | No | Mended; 24,503 B of High WRAM, nothing left at 8.86 B an instruction |
+| `M4.1e-budget` | 30 | `ef86aae8` (branch) | 4: the tool counts for a tag what its walk reaches in untagged routines; a few hundred instructions cannot judge the size; a lifted function can be missing from the link; the overlay's instructions have no source | 2: two rules for the instructions; three texts say that the rates fell, and only *SoR1*'s did | No | Mended; about 19 KB of High WRAM |
+| `M4.1e-budget` | 31 | `02b38cb4` (branch) | 2, on the gate | 3, on the gate: when a total decides, which functions the link must keep, what comes before the bulk lift | No | Mended, as the coordinator decided |
+| `M4.1e-budget` | 32 | `1d6d03fa` (branch) | 0 | 1: the gate's tool counts Japan's own C and not its instructions | No | One sentence in the card |
+| `M4.1e-budget` | 33 | `8112b56b` (branch) | 0 | 0 | Yes (4 in all, 1 in a row) | |
+| `M4.1e-budget` | 34 | `8112b56b` (branch) | 0 | 0 | Yes (5 in all, 2 in a row) | **Done**, full pass; A traced a fault of the cartridge in 3.2 (`docs/known_unknowns.md`) |
+| `M4.1e-packs` | 4 | `9a60e2df` (branch) | 1: the check's 2 B of tolerance also lets a size through that is too large | 2: the same; the edition file's own index is not in the sizes on the disc | No | Mended, texts only |
+| `M4.1e-packs` | 5 | `b7ac9900` (branch) | 1: the loader's note allows word reads of data that can lie on an odd address | 1: status lines say that round 4 is to come | No | Mended, texts only |
+| `M4.1e-packs` | 6 | `accbb1ce` (branch) | 0 | 1: the log still counts three rounds | No | Mended |
+| `M4.1e-packs` | 7 | `b037c742` (branch) | 0 | 0 | Yes (1 in all) | A's remark on `D0` added to the loader's points |
+| `M4.1e-packs` | 8 | `8f4b8eef` (branch) | 0 | 0 | Yes (2 in all) | B's remark on `D0`'s flip bits added |
+| `M4.1e-packs` | 9 | `6c73506e` (branch) | 0 | 0 | Yes (3 in all) | |
+| `M4.1e-packs` | 10 | `6c73506e` (branch) | 1: a unit test needs a *SoR3* cartridge, so it fails in a checkout without `local/` | 0 | No | Mended; the whole suite run in an export without `local/` |
+| `M4.1e-packs` | 11 | `ff167979` (branch) | 0 | 0 | Yes (4 in all, 1 in a row) | |
+| `M4.1e-packs` | 12 | `ff167979` (branch) | 0 | 0 | Yes (5 in all, 2 in a row) | **Done.** Clean rounds: 7, 8, 9, 11 and 12 |
+| `M4.1f-disc` | 10 | `7994090e` (branch, `main` merged in) | 0 | 1: the record names the wrong commit for five of section 4's discs | No | Mended. Both rebuilt the full disc and Japan's to the recorded hashes |
+| `M4.1f-disc` | 11 | `c07eeb3d` (branch) | 0 | 0 | Yes (5 in all, 1 in a row) | B: the switch-check disc rebuilt to its hash, 16 of 16 |
+| `M4.1f-disc` | 12 | `c07eeb3d` (branch) | 0 | 0 | Yes (6 in all, 2 in a row) | **Done.** B: the Sound Room with three cartridges also on `extram4`, 44 samples, 0 errors |
 | `M4.1g-songs` | 2 | `a8fbf842` (branch) | 1: `audio_gate.py --wraps 0` without `--keyed` passes a song cut 50 ms early or a recording that ends 1 s after it | None; both note that the runs are of the player before `M3.3-stream` | No | With the author |
+| `M4.1g-songs` | 3 | `b211d370` (branch) | 0 | 0 | Yes (1 in all) | Remarks on two texts, mended with the merge of `main` |

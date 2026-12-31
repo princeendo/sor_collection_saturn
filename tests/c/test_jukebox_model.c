@@ -1,7 +1,7 @@
 /* The Sound Room's rules (M1.3-sound, src/launcher/jukebox_model.c).
  * Arguments: a MANIFEST.BIN with SoR1's and SoR2's songs, one with SoR1's alone,
- * SNDROOM.PAK, a disc with SoR2's packs of both cartridges, and one with editions, three
- * games and more songs than the room holds (tests/unit/test_jukebox_model.py builds them from
+ * SNDROOM.PAK, a disc with SoR2's packs of both cartridges, one with editions, three
+ * games and more songs than the room holds, and one with SoR3's songs and only Japan's samples (tests/unit/test_jukebox_model.py builds them from
  * tools/pack/bgm_tables.json). Prints every listed song for that test. */
 #include <stdio.h>
 #include <string.h>
@@ -12,8 +12,8 @@
 static int failures;
 #define CHECK(cond) do { if (!(cond)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
 
-static uint8_t both[8192], one[8192], catalog[8192], all[8192], three[8192];
-static uint32_t both_size, one_size, all_size, three_size;
+static uint8_t both[8192], one[8192], catalog[8192], all[8192], three[8192], japan[8192];
+static uint32_t both_size, one_size, all_size, three_size, japan_size;
 static sat_spak_t pak;
 static room_t r;
 
@@ -75,6 +75,11 @@ test_lists(void)
     room_init(&r, one, one_size, NULL);
     CHECK(strcmp(room_title(&r, 0u), "S1_81") == 0);
     CHECK(strcmp(room_composer(room_song(&r, 0u)), "COMPOSER NOT KNOWN") == 0);
+    /* SoR3's samples: Japan's where they are the only ones (below, the other cartridges'). */
+    room_init(&r, japan, japan_size, &pak);
+    CHECK(r.game_count == 1u && r.games[0].number == 3u);
+    CHECK(r.games[0].sfx_pak != NULL && strcmp(r.games[0].sfx_pak, "SOR3/SFX_JP.PAK") == 0);
+    CHECK(r.games[0].core_pak == NULL);
     /* Three games, cut at the songs there is room for; Z goes to the next one. */
     room_init(&r, three, three_size, NULL);
     CHECK(r.game_count == 3u && r.games[1].count == 26u && r.games[2].count == ROOM_SONGS - 43u);
@@ -281,13 +286,14 @@ test_meters(void)
 int
 main(int argc, char **argv)
 {
-    if (argc != 6) {
+    if (argc != 7) {
         return 2;
     }
     both_size = load(argv[1], both);
     one_size = load(argv[2], one);
     all_size = load(argv[4], all);
     three_size = load(argv[5], three);
+    japan_size = load(argv[6], japan);
     CHECK(sat_spak_open(&pak, catalog, load(argv[3], catalog)) == SAT_SPAK_OK);
     test_choosing();
     test_modes();

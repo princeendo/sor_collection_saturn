@@ -119,11 +119,12 @@ def test_c_suite(tmp_path: Path) -> None:
         for t in TABLES[g]["tracks"]
     ]
     editions = ((1, 1, True, 0), (2, 2, False, 0))
-    three = manifest.build(
-        [("LAUNCHER.BIN", b"l")], [*songs, *s3, ("SOR3/SFX.PAK", b"x")], editions
-    )
+    packs3 = [("SOR3/SFX.PAK", b"x"), ("SOR3/SFX_JP.PAK", b"j")]
+    three = manifest.build([("LAUNCHER.BIN", b"l")], [*songs, *s3, *packs3], editions)
     (tmp_path / "three").write_bytes(three)
-    args = [str(tmp_path / n) for n in ("both", "one", "pak", "all", "three")]
+    (tmp_path / "japan").write_bytes(disc(("sor3",), ("SOR3/SFX_JP.PAK",)))
+    discs = ("both", "one", "pak", "all", "three", "japan")
+    args = [str(tmp_path / n) for n in discs]
     run = subprocess.run([str(exe), *args], capture_output=True, text=True, check=False)
     assert run.returncode == 0, run.stdout + run.stderr
     *listed, last = run.stdout.splitlines()

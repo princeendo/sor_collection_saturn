@@ -167,6 +167,7 @@ All filenames are uppercase ISO9660 Level 1 (`8.3` compatible) so Yaul's `cdfs` 
   COMMON.PAK                   # Stage cards and HUD art every stage loads, read with each stage's base pack (§3.2)
 /SOR3/
   US.PAK, JP.PAK, EU.PAK       # One for each cartridge supplied: all its packs (core, 7 players, places) in one file, each on a sector (M4.1e-packs, D-163)
+  US_ALL.PAK, JP_ALL.PAK, EU_ALL.PAK  # The edition's whole data, for late reads of what no open pack has (budget of M4.1e, section 8)
   SFX.PAK, SFX_JP.PAK          # The 44 samples: USA and Europe; Japan
 /AUDIO/
   S1_xx.ADP ..             # 32 kHz 4-bit Stereo ADPCM: header sector, loop-head sectors, body from 0x8800 (§4.1);
@@ -242,8 +243,8 @@ The stub does not talk to the CD block. An earlier draft had it read the image o
 
 ### 3.2 Byte-Accurate Stock 2 MiB Memory Map (During Gameplay)
 
-**This map is *SoR1*'s and *SoR2*'s. *SoR3* has its own** ([budget](../research/m4.1e-sor3-budget.md), sections 4 to 6; Modelled; Colin said yes to its plan on 2026-12-27). Its core pack lies in Low WRAM (92 KiB at `0x0026B000`) with a list of the packs' spans in High WRAM, its players have 214 KiB each and its section 308 KiB from `0x00282000`, and in `Streamed` its white noise lies at `0x7C000` of Sound RAM.
-Its program may fill High WRAM up to the `__end` limit, beyond 400 KiB: up to 653,283 B at *SoR1*'s code size. That larger image and its staging from `0x00200000` (§3.1) are not built yet: today every image over 400 KiB is refused. `M4.2` raises the limit for *SoR3*.
+**This map is *SoR1*'s and *SoR2*'s. *SoR3* has its own** ([budget](../research/m4.1e-sor3-budget.md), sections 4 to 6; Modelled; Colin said yes to its plan on 2026-12-27). Its core pack lies in Low WRAM (96 KiB at `0x0026B000`, with the sound driver's tables and effects) with a list of the packs' spans in High WRAM, its players have 214 KiB each and its section 304 KiB from `0x00283000`, whose last 16 KiB are, in play, the buffer for late reads: what no open pack has, the shipping program reads from a file with the edition's whole data (section 8 there). The ring at `0x002CF000` is the music's in `Streamed`; in `Synthesized` it holds the sequence data of all its songs (113,774 B), read by the game or the Sound Room at each switch to that mode. In `Streamed` its white noise lies at `0x7C000` of Sound RAM.
+Its program may fill High WRAM up to the `__end` limit, beyond 400 KiB ([budget](../research/m4.1e-sor3-budget.md), section 6). That larger image and its staging from `0x00200000` (§3.1) are not built yet: today every image over 400 KiB is refused. `M4.2` raises the limit for *SoR3*.
 
 **Budgets measured (`M2.1a`, 2026-12-03, Host; [census record](../research/m2.1a-sor2-size-census.md)).** These figures are for *SoR2* USA; *SoR1* and *SoR3* are measured by their own packers (`M3.1`, `M4.1`).
 - **Player packs, 160 KiB each: confirmed.** Largest `P_MAX.PAK` 153.6 KiB (159.0 KiB counting every byte of its art range); Axel 123.2, Blaze 118.2, Skate 78.6 KiB. VDP1 4bpp patterns take the Genesis tile bytes unchanged: in 519,284 measured frames no two pieces of a frame shared a tile.
@@ -272,7 +273,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 | --- | ---: | --- |
 | `0x00200000` – `0x0024FFFF` | 320 KiB | **Active Player 1 & Player 2 Packs** (`P1.PAK` @ `+0x00000`, `P2.PAK` @ `+0x28000`, 160 KiB each: pre-converted VDP1 4bpp sprite tiles for every animation frame of the active characters) |
 | `0x00250000` – `0x002CEFFF` | 508 KiB | **Active Stage Pack + section object packs** (`STG<n>.PAK` for the whole stage: LZ-unpacked VDP2 tiles, block-map chunks, enemy VDP1 4bpp sheets, palettes, spawn/camera scripts, ≤ 130.0 KiB as built; `COMMON.PAK`, 128.0 KiB; then the `OBJ<k>.PAK` sets the current and next object-showing section show, loaded at each section change; ≤ 412.0 KiB in all; figures as read in whole sectors, `M2.1b` packer) |
-| `0x002CF000` – `0x002EEFFF` | 128 KiB | **CD ADPCM Stream Prefetch Ring** (64 whole sectors, ~4.1 seconds of 32 kHz stereo ADPCM ahead of the Sound RAM FIFO, so minor CD seeks never underrun BGM) |
+| `0x002CF000` – `0x002EEFFF` | 128 KiB | **CD ADPCM Stream Prefetch Ring** (64 whole sectors, ~4.1 seconds of 32 kHz stereo ADPCM ahead of the Sound RAM FIFO, so minor CD seeks never underrun BGM). *SoR3* in `Synthesized`: its songs' sequence data (planned) |
 | `0x002EF000` – `0x002F4FFF` | 24 KiB | BIOS Backup RAM library area (16 KiB) + work area (8 KiB) for `sat_bup.c` (§6.3; sizes are a *Lead*) |
 | `0x002F5000` – `0x002FDFFF` | 36 KiB | Temporary load / decompression scratch |
 | `0x002FE000` – `0x002FFFFF` | 8 KiB | `sat_diag_t` gate evidence block (`0x002FE000`, 412 B as of `M2.1b`) + the switch stub's stack (top `0x002FEE00`; the stub pushes nothing) + persistent `boot_handoff_t` (`0x002FEF00`, 92 B) + `exec_switch_stub` (`0x002FF000`) |
@@ -339,7 +340,7 @@ The pinned Yaul 1.0.0 `ldscripts/yaul.x` links the program at `0x06004000` and e
 - Selectable on the `LAUNCHER.BIN` launch card (`Audio: Streamed / Synthesized`) and inside the Sound Room Jukebox (allowing instant A/B listening!).
 - **Sequencer side:**
   - *SoR1* & *SoR2*: Execute the decompiled C sound sequencer (the retained SoR2 driver was verified in the pre-pivot `EXP-0049`/`0061`, but still needs native adaptation and current acceptance in `M2.3-audio`; SoR1 needs its own driver work) once per 60 Hz frame on Master SH-2 (historical cost estimate ~150–250 ticks/frame; remeasure inside complete native gameplay), emitting timestamped YM2612/PSG/DAC events into a lock-free mailbox.
-  - *SoR3*: The 68000 driver at `$1A8000` in C, as for the other two games; the Z80 only copies FM writes and plays banked samples (`D-062`, corrected). 16.6 to 17.9 KB of C (Modelled, `M4.1d-sound`).
+  - *SoR3*: The 68000 driver at `$1A8000` in C, as for the other two games; the Z80 only copies FM writes and plays banked samples (`D-062`, corrected). 8.0 to 9.4 KB of C (Modelled, `M4.1d-sound`).
 - **Synthesis side:**
   - **`M2` backend:** the existing SCSP hardware FM translator (`src/audio/ym_scsp.c` + its 68EC000 sequencer `scsp_seq68k`), on the `Synthesized` Sound RAM layout and slots in §3.2. It needs no Slave SH-2, so the master runs at full speed in both audio modes. Selecting it is a full sound reset (§3.2).
   - **Deferred until after `M2`:** `slave_ym2612.c`, a fixed-point **26,633 Hz** (`53,267 / 2`) YM2612 + PSG core on the Slave SH-2 writing stereo bursts to a Sound RAM ring (`~444` stereo samples/frame) in a layout of its own. Two recorded facts are its entry conditions. Two-way cache mode leaves 2 KiB of cache (`D-077`), so the earlier claim of a `<3.8 KiB` loop locked in cache with 2 KiB of on-chip RAM does not hold as written. And a running slave cost the master about 13% of Stage 1 step time on the console (`D-075`).
@@ -554,7 +555,7 @@ Each milestone **must** leave `main` buildable, passing `./invenv.sh pytest`, ve
   - Extract compressed art (Nemesis, whose inner loop is `$00149E`, and Enigma; `M4.1a-ref` found no caller of the Kosinski routine), stage maps, 6-button character sheets (`Axel, Blaze, Skate, Zan` + unlockable `Roo, Shiva`, and `Ash` in *BK3*), Z80 sound banks, and one file of packs for each edition (`US.PAK`, `JP.PAK`, `EU.PAK`, the core pack in each; D-163) from available *SoR3* ROMs + `/AUDIO/S3_*.ADP`.
 - **`M4.2` 100% Static C Decompilation of *SoR3* (`src/sor3/`):**
   - Enumerate 100% of *SoR3*'s code & jump tables (`gsaurus/sor-disassemblies` read-only lead) across USA, Japan (*Bare Knuckle III*), and Europe editions; isolate regional logic/table deltas cleanly behind `edition_id`.
-  - **Before the bulk lift** come the larger image (§3.2) and the size and speed gate promised to Colin, both in the [`M4.2` card](agent_execution_plan.md#m42-enumerate-and-lift-complete-sor3-gameplay).
+  - **Before the bulk lift** come the larger image (§3.2) and the speed half of the gate promised to Colin; its size half runs along with the lift. All are in the [`M4.2` card](agent_execution_plan.md#m42-enumerate-and-lift-complete-sor3-gameplay).
   - Lift all gameplay (run/roll, blitz upgrades, special Okamoto meter, branching routes (stage words 4 to 7), 4 endings (3 in Japan)), bosses, cutscenes, and menus into clean C (`verify_coverage.py` = 100.0%).
 - **`M4.3` Saturn Video, Dual-Mode Audio (Streamed + Synth) & QoL:**
   - Map *SoR3*'s per-cell (`reg 11 = $02`) and per-line (`$03`) scrolling onto VDP2 `NBG0`/`NBG1`.
