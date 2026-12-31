@@ -33,7 +33,12 @@
  *   - After the original's end the caller runs on, once as it was and once for each register
  *     that the routine changed, with that register spoilt. If work RAM, a device access or the
  *     way differs within FOLLOW instructions, the caller reads it: it must be in --returns.
- *   - Each register of --returns is spoilt in what the spec sees; the spec must then say no.
+ *     It runs on through FOLLOW_WAITS - 1 frame waits.
+ *   - Each register of --returns is spoilt in what the spec sees, its low byte, second byte and high
+ *     word each for itself; the spec must then say no.
+ * At each frame wait work RAM is compared too, and the wait has its place among the device accesses.
+ * Each replay that passed runs again with the bytes spoilt that the original wrote and that already
+ * had the value: C without that write would have passed.
  */
 #define _POSIX_C_SOURCE 200809L /* alarm() */
 #include <ctype.h>
@@ -52,7 +57,7 @@
 #include "sor3_packs.h"
 #include "sor3_spec.h"
 
-enum { TRY_CAPTURES = 24, FOLLOWED = 24, FOLLOW = 20000, MAX_INSNS = 20000000, WAIT_FLAG = 0xF501 };
+enum { TRY_CAPTURES = 24, FOLLOWED = 24, FOLLOW = 20000, FOLLOW_WAITS = 3, MAX_INSNS = 20000000, WAIT_FLAG = 0xF501 };
 
 uint8_t g_wram[0x10000];
 uint8_t sor3_edition;
@@ -85,6 +90,34 @@ static bool g_ref_waited;
 static uint32_t g_ref_waits, g_ref_dropped;
 static uint32_t g_fault_at, g_ref_off; /* --faults; after which instruction there was no code */
 
+/* Work RAM at each frame wait that both sides run through, and how low the stack had come. */
+enum { WAIT_MARK = 0x01000000 }; /* the wait's place among the accesses: no 68000 address */
+static struct { uint8_t *wram; uint32_t low; } *g_frames;
+
+/* The bytes that a replay writes before an earlier instruction has read them, and with the value
+ * that they have already: C without that write would pass. */
+static uint64_t g_steps, g_first_step, g_touched[0x10000]; /* the step that last read or wrote a byte */
+static bool g_read_now[0x10000];                          /* that step has only read it */
+static struct { uint16_t at; bool read; } g_idle[0x10000];
+static size_t g_idle_count;
+
+static uint8_t wram_read(uint32_t a) {
+    a &= 0xFFFFu;
+    if (g_touched[a] < g_first_step) g_touched[a] = g_steps, g_read_now[a] = true;
+    return g_ref.end.wram[a];
+}
+static void wram_write(uint32_t a, uint8_t v) {
+    a &= 0xFFFFu;
+    const bool read = g_touched[a] == g_steps && g_read_now[a]; /* CLR, ANDI, BSET: read by the same instruction */
+    if ((g_touched[a] < g_first_step || read) && g_ref.end.wram[a] == v) {
+        g_idle[g_idle_count].at = (uint16_t)a;
+        g_idle[g_idle_count++].read = read;
+    }
+    g_touched[a] = g_steps;
+    g_read_now[a] = false;
+    g_ref.end.wram[a] = v;
+}
+
 /* What the replays that passed ran. */
 static uint8_t g_ran[0x400000 / 2];   /* 1 in this replay, 2 in one that passed */
 static uint32_t g_ran_now[1u << 16];  /* the instructions of this replay, each once */
@@ -97,6 +130,11 @@ static uint16_t rom16(uint32_t a) { return (uint16_t)(g_rom[a] << 8 | g_rom[a + 
 /* A device or cartridge that no routine reads: a state that no game reaches. */
 static uint32_t dev_read(void *ctx, uint32_t addr, uint8_t size) {
     addr &= 0x00FFFFFFu;
+    if (addr >= 0xE00000u) { /* only while reference() watches: else the CPU has it itself */
+        uint32_t v = 0u;
+        for (unsigned i = 0u; i < size; i++) v = v << 8 | wram_read(addr + i);
+        return v;
+    }
     if (!((addr >= 0xA00000u && addr < 0xA12000u) || (addr >= 0xC00000u && addr < 0xC00020u))) {
         ((replay_bus_t *)ctx)->bad = true;
         return 0u;
@@ -107,11 +145,22 @@ static uint8_t dev_read8(void *ctx, uint32_t a) { return (uint8_t)dev_read(ctx, 
 static uint16_t dev_read16(void *ctx, uint32_t a) { return (uint16_t)dev_read(ctx, a, 2u); }
 static uint32_t dev_read32(void *ctx, uint32_t a) { return dev_read(ctx, a, 4u); }
 
+static void dev_write(void *ctx, uint32_t addr, uint32_t v, uint8_t size) {
+    if ((addr & 0x00FFFFFFu) < 0xE00000u) replay_log(ctx, addr, v, size);
+    else for (unsigned i = 0u; i < size; i++) wram_write(addr + i, (uint8_t)(v >> 8u * (size - 1u - i)));
+}
+static void dev_write8(void *ctx, uint32_t a, uint8_t v) { dev_write(ctx, a, v, 1u); }
+static void dev_write16(void *ctx, uint32_t a, uint16_t v) { dev_write(ctx, a, v, 2u); }
+static void dev_write32(void *ctx, uint32_t a, uint32_t v) { dev_write(ctx, a, v, 4u); }
+
 static void begin(m68k_t *cpu, replay_bus_t *bus, const replay_state_t *in, replay_result_t *out) {
     replay_begin(cpu, bus, g_rom, (uint32_t)g_rom_size, in, out);
     cpu->bus.read8 = dev_read8;
     cpu->bus.read16 = dev_read16;
     cpu->bus.read32 = dev_read32;
+    cpu->bus.write8 = dev_write8;
+    cpu->bus.write16 = dev_write16;
+    cpu->bus.write32 = dev_write32;
 }
 
 static void note(uint32_t pc) {
@@ -120,8 +169,10 @@ static void note(uint32_t pc) {
     g_ran_now[g_ran_count++] = pc;
 }
 
-static bool computed(uint16_t op) { /* JMP or JSR through a register or an index */
+static bool chooses(uint16_t op) { /* Bcc, DBcc, or JMP or JSR through a register or an index */
     const unsigned mode = op >> 3 & 7u;
+    if ((op & 0xF000u) == 0x6000u) return (op & 0x0F00u) > 0x0100u; /* not BRA or BSR */
+    if ((op & 0xF0F8u) == 0x50C8u) return true;
     return ((op & 0xFFC0u) == 0x4EC0u || (op & 0xFFC0u) == 0x4E80u) &&
            (mode == 2u || mode == 5u || mode == 6u || (mode == 7u && (op & 7u) == 3u));
 }
@@ -134,10 +185,21 @@ static uint32_t sound_answer(uint32_t calls) {
 }
 static uint32_t g_ref_sounds, g_sounds;
 
+static void spoil_idle(replay_state_t *s, bool read) {
+    for (size_t i = 0; i < g_idle_count; i++) {
+        const uint32_t at = g_idle[i].at;
+        const bool stack = at >= (g_ref.stack_low & 0xFFFFu) && at < (s->a[7] & 0xFFFFu) + replay_frame;
+        if (!stack && at != WAIT_FLAG && (read || !g_idle[i].read)) s->wram[at] ^= 0xFFu;
+    }
+}
+
 static void reference(const replay_state_t *in) {
     static m68k_t cpu;
     replay_bus_t bus;
     begin(&cpu, &bus, in, &g_ref);
+    cpu.bus.fast_wram = NULL; /* so that every access is seen */
+    g_first_step = ++g_steps;
+    g_idle_count = 0u;
     g_ref_waited = false;
     g_ref_off = 0u;
     uint32_t last = 0u;
@@ -157,8 +219,11 @@ static void reference(const replay_state_t *in) {
                 break;
             }
             if (g_ref.end.wram[WAIT_FLAG] != 0u) { /* VBlank came and did no more than end the wait */
+                if (g_ref.write_count == REPLAY_MAX_WRITES) break;
+                g_ref.writes[g_ref.write_count++] = (replay_write_t){WAIT_MARK, 0u, 0u, 0u};
+                memcpy(g_frames[g_ref_waits].wram, g_ref.end.wram, sizeof g_ref.end.wram);
+                g_frames[g_ref_waits++].low = g_ref.stack_low;
                 g_ref.end.wram[WAIT_FLAG] = 0u;
-                g_ref_waits++;
             }
         }
         const bool sound = pc == SOUND_TICK || pc == SOUND_REQUEST || pc == SOUND_START;
@@ -179,10 +244,11 @@ static void reference(const replay_state_t *in) {
         } else {
             note(pc);
             op = rom16(pc);
+            g_steps++;
             (void)m68k_step(&cpu);
         }
         const uint32_t to = cpu.pc & 0x00FFFFFFu;
-        if (computed(op)) {
+        if (chooses(op)) {
             size_t k = 0u;
             while (k < g_jump_count && (g_jumps[k].site != pc || g_jumps[k].to != to)) k++;
             if (k == g_jump_count && k < sizeof g_jumps / sizeof g_jumps[0]) {
@@ -244,8 +310,41 @@ void sor3_bad_address(uint32_t addr) {
     halt("work RAM asked for at $%06X, which is odd or not work RAM", (unsigned)(addr & 0xFFFFFFu));
 }
 
+static bool dead(uint32_t i) {
+    for (size_t k = 0; k < g_deads; k++) {
+        if (i >= g_dead[k][0] && i <= g_dead[k][1]) return true;
+    }
+    return false;
+}
+
+/* How many bytes of work RAM differ from the original's outside its stack, [low, high). */
+static uint32_t differing(const uint8_t *ref, uint32_t low, uint32_t high, uint32_t *first) {
+    uint32_t differ = 0u;
+    for (uint32_t i = 0u; i < 0x10000u; i++) {
+        if (g_wram[i] == ref[i] || (i >= low && i < high) || dead(i)) continue;
+        if (differ++ == 0u) *first = i;
+    }
+    return differ;
+}
+
+static void dev_log(uint32_t addr, uint32_t value, uint8_t size, uint8_t read);
+static void forget_copies(void);
+static uint32_t g_stack; /* the entry's A7 */
+
 void sor_yield_frame(void) {
     if (g_waits == g_wait_max) longjmp(g_out, WAITED);
+    forget_copies(); /* what runs in between may read all it likes */
+    if (g_waits < g_ref_waits) {
+        const uint8_t *const ref = g_frames[g_waits].wram;
+        uint32_t first = 0u;
+        g_wram[WAIT_FLAG] = ref[WAIT_FLAG];
+        const uint32_t differ = differing(ref, g_frames[g_waits].low & 0xFFFFu, g_stack & 0xFFFFu, &first);
+        if (differ != 0u) {
+            halt("%u bytes of work RAM differ at frame wait %u, first $FF%04X: %02X, the original %02X", (unsigned)differ,
+                 (unsigned)g_waits + 1u, (unsigned)first, g_wram[first], ref[first]);
+        }
+    }
+    dev_log(WAIT_MARK, 0u, 0u, 0u);
     g_wram[WAIT_FLAG] = 0u;
     g_waits++;
 }
@@ -267,7 +366,7 @@ uint32_t sor3_spec_stream_before(uint32_t at) {
 
 static void dev_log(uint32_t addr, uint32_t value, uint8_t size, uint8_t read) {
     if (g_dev_count == REPLAY_MAX_WRITES) halt("too many device accesses");
-    g_dev[g_dev_count++] = (replay_write_t){addr & 0x00FFFFFFu, value, size, read};
+    g_dev[g_dev_count++] = (replay_write_t){addr == WAIT_MARK ? addr : addr & 0x00FFFFFFu, value, size, read};
 }
 void sor3_dev_write(uint32_t addr, uint32_t value, uint8_t size) { dev_log(addr, value, size, 0u); }
 uint32_t sor3_dev_read(uint32_t addr, uint8_t size) {
@@ -330,13 +429,20 @@ const uint8_t *sor3_checked_data(uint32_t addr, uint32_t len) {
     const uint8_t *const p = sor3_data(addr, len);
     return (addr & 0x00FFFFFFu) >= 0xFF0000u ? p : copy(addr, p, len);
 }
+static void find_stream_asks(uint32_t addr) { /* the index and the stream's head are asks too */
+    if (addr == g_last_stream) return;
+    (void)copy(0u, g_wram, 0u);
+    (void)copy(0u, g_wram, 0u);
+    g_last_stream = addr;
+}
+uint32_t sor3_checked_stream_size(uint32_t addr) {
+    const uint32_t size = sor3_stream_size(addr);
+    find_stream_asks(addr);
+    return size;
+}
 const uint8_t *sor3_checked_stream(uint32_t addr, uint32_t offset, uint32_t len) {
     const uint8_t *const p = sor3_stream(addr, offset, len);
-    if (addr != g_last_stream) { /* the index and the stream's head are asks too */
-        (void)copy(0u, p, 0u);
-        (void)copy(0u, p, 0u);
-        g_last_stream = addr;
-    }
+    find_stream_asks(addr);
     return copy(offset, p, len);
 }
 
@@ -385,21 +491,27 @@ static size_t reg_list(const char *s, reg_t *out, size_t most) {
 }
 static reg_t g_returns[32], g_unread[32];
 static size_t g_return_count, g_unread_count;
-static bool g_return_seen[32]; /* the spec said no when it was spoilt */
+static const uint32_t k_part[3] = {0xFFu, 0xFF00u, 0xFFFF0000u};
+static bool g_return_seen[32][3]; /* the spec said no when that part was spoilt */
 static bool g_live[16][3];     /* reported */
 
 /* --- what callers read --- */
 
-/* The state after FOLLOW instructions from `from`, or at the next frame wait. The stack that it
+/* The state after FOLLOW instructions from `from`, or at the FOLLOW_WAITS-th frame wait. The stack that it
  * used is [low, high). */
 static void follow(const replay_state_t *from, replay_result_t *out, uint32_t *low, uint32_t *high) {
     static m68k_t cpu;
     replay_bus_t bus;
     begin(&cpu, &bus, from, out);
     *low = *high = from->a[7] & 0xFFFFu;
+    unsigned waits = 0u;
     for (uint32_t n = 0u; n < FOLLOW; n++) {
         const uint32_t pc = cpu.pc & 0x00FFFFFFu;
-        if (pc == g_wait_poll || pc + 1u >= g_rom_size) break;
+        if (pc + 1u >= g_rom_size) break;
+        if (pc == g_wait_poll && out->end.wram[WAIT_FLAG] != 0u) { /* a caller can hold a result over it */
+            if (++waits == FOLLOW_WAITS) break;
+            out->end.wram[WAIT_FLAG] = 0u;
+        }
         (void)m68k_step(&cpu);
         if (cpu.faulted || bus.bad) break;
         const uint32_t a7 = cpu.a[7] & 0xFFFFu;
@@ -429,13 +541,12 @@ static bool named(const reg_t *list, size_t n, unsigned reg, uint32_t mask) {
 static void find_live(const replay_state_t *in) {
     static replay_result_t plain, spoilt;
     static replay_state_t from;
-    static const uint32_t k_part[3] = {0xFFu, 0xFF00u, 0xFFFF0000u};
     uint32_t low, high;
     bool have = false;
     for (unsigned reg = 0u; reg <= FLAGS; reg++) {
         const uint32_t was = reg_get(in, reg), is = reg_get(&g_ref.end, reg);
-        for (unsigned bit = 0u; bit < (reg == FLAGS ? 5u : reg < 8u ? 3u : 1u); bit++) {
-            const uint32_t mask = reg == FLAGS ? 1u << bit : reg < 8u ? k_part[bit] : 0xFFFFFFFFu;
+        for (unsigned bit = 0u; bit < (reg == FLAGS ? 5u : 3u); bit++) {
+            const uint32_t mask = reg == FLAGS ? 1u << bit : k_part[bit];
             if (((was ^ is) & mask) == 0u || named(g_returns, g_return_count, reg, mask) ||
                 named(g_unread, g_unread_count, reg, mask) || (reg != FLAGS && g_live[reg][bit])) continue;
             if (!have) follow(&g_ref.end, &plain, &low, &high);
@@ -471,16 +582,10 @@ enum { C_SECONDS = 10 };
 static sor3_spec_fn g_spec;
 static unsigned long g_faults, g_total, g_passed, g_left_out, g_shown;
 
-static bool dead(uint32_t i) {
-    for (size_t k = 0; k < g_deads; k++) {
-        if (i >= g_dead[k][0] && i <= g_dead[k][1]) return true;
-    }
-    return false;
-}
-
 static int candidate(const replay_state_t *in, const replay_result_t *ref, bool *says) {
     static volatile int how;
     memcpy(g_wram, in->wram, sizeof g_wram);
+    g_stack = in->a[7];
     g_waits = g_dev_count = g_dev_reads = g_sounds = 0u;
     g_asked_dropped = false;
     g_stopped = -1;
@@ -528,11 +633,8 @@ static bool check(const replay_state_t *in, unsigned long number, const char *wh
     const int how = candidate(in, &g_ref, &says);
     const uint32_t low = g_ref.stack_low & 0xFFFFu, high = in->a[7] & 0xFFFFu;
     if (how == WAITED) g_wram[WAIT_FLAG] = g_ref.end.wram[WAIT_FLAG];
-    uint32_t first = 0x10000u, differ = 0u;
-    for (uint32_t i = 0u; i < 0x10000u; i++) {
-        if (g_wram[i] == g_ref.end.wram[i] || (i >= low && i < high) || dead(i)) continue;
-        if (differ++ == 0u) first = i;
-    }
+    uint32_t first = 0u;
+    const uint32_t differ = differing(g_ref.end.wram, low, high, &first);
     char why[320] = "";
     size_t n = 0u;
 #define WHY(...) n += (size_t)snprintf(why + n, sizeof why - n, __VA_ARGS__)
@@ -559,16 +661,42 @@ static bool check(const replay_state_t *in, unsigned long number, const char *wh
     return passed();
 }
 
-/* A return value that is wrong must make the spec say no. */
+/* A return value that is wrong in its low byte, its second byte or its high word must make the spec
+ * say no: each part for itself. */
+static uint32_t return_part(size_t i, unsigned k) {
+    if (g_returns[i].reg == FLAGS) return k == 0u ? g_returns[i].mask : 0u;
+    return g_returns[i].mask & k_part[k];
+}
 static void spoil_returns(const replay_state_t *in) {
     static replay_result_t wrong;
     for (size_t i = 0; i < g_return_count; i++) {
-        if (g_return_seen[i]) continue;
-        wrong = g_ref;
-        const uint32_t v = reg_get(&g_ref.end, g_returns[i].reg);
-        reg_set(&wrong.end, g_returns[i].reg, v ^ ((g_returns[i].reg == FLAGS ? 0x1Fu : 0x81018101u) & g_returns[i].mask));
-        bool says;
-        if (candidate(in, &wrong, &says) == RETURNED && !says) g_return_seen[i] = true;
+        for (unsigned k = 0u; k < 3u; k++) {
+            const uint32_t part = return_part(i, k);
+            if (part == 0u || g_return_seen[i][k]) continue;
+            wrong = g_ref;
+            reg_set(&wrong.end, g_returns[i].reg, reg_get(&g_ref.end, g_returns[i].reg) ^ (g_returns[i].reg == FLAGS ? part : 0x81018101u & part));
+            bool says;
+            if (candidate(in, &wrong, &says) == RETURNED && !says) g_return_seen[i][k] = true;
+        }
+    }
+}
+
+/* Once more with the bytes spoilt that the original wrote and that had the value already: first with
+ * those too that the same instruction read (a bit set that was set), and if the original cannot run
+ * that, without them. */
+static void again(const replay_state_t *in, unsigned long number) {
+    static replay_state_t s;
+    if (!g_ref.supported) return;
+    for (unsigned read = 2u; read-- != 0u;) {
+        s = *in;
+        spoil_idle(&s, read != 0u);
+        if (memcmp(s.wram, in->wram, sizeof s.wram) == 0) return;
+        const unsigned long out = g_left_out;
+        (void)check(&s, number, "spoilt", false);
+        if (g_left_out == out) return;
+        g_left_out--; /* no state of the game's */
+        g_total--;
+        reference(in); /* the bytes again */
     }
 }
 
@@ -706,6 +834,7 @@ static void try_out(const captures_t *from, const char *text) {
                 s.pc = g_entry;
                 for (size_t i = 0; i < count; i++) if (!sets[i].unless) set_apply(&sets[i], sets[i].random ? random32() : value[i], &s);
                 if (check(&s, c, "try", false) && !g_ref_waited && g_ref.supported) spoil_returns(&s);
+                again(&s, c);
                 size_t i = 0u;
                 while (i < count && (sets[i].random || sets[i].hi - value[i] < sets[i].step)) value[i] = sets[i].lo, i++;
                 if (i == count) break;
@@ -794,6 +923,12 @@ int main(int argc, char **argv) {
     }
     sor3_edition = all.edition;
     g_wait_poll = sor3_edition == SOR3_JP ? 0x00220Au : 0x0011C0u;
+    g_frames = calloc(g_wait_max + 1u, sizeof *g_frames);
+    if (g_frames == NULL) abort();
+    for (uint32_t k = 0u; k < g_wait_max; k++) {
+        g_frames[k].wram = malloc(sizeof g_wram);
+        if (g_frames[k].wram == NULL) abort();
+    }
     sor3_late_slots = malloc(SOR3_LATE_SLOTS * SOR3_LATE_SLOT_BYTES);
     for (uint32_t k = 0; k < all.count && !g_late; k++) {
         const uint8_t *const e = all.index + 16u * k;
@@ -813,13 +948,19 @@ int main(int argc, char **argv) {
     if (callers == NULL) abort();
     for (size_t c = 0; c < own.count; c++) {
         const bool spread = followed != 0u && c * followed / own.count != (c + 1u) * followed / own.count;
-        if (!check(&own.at[c], c, "capture", true) || g_ref_waited || !g_ref.supported || g_late) continue;
+        if (!check(&own.at[c], c, "capture", true)) continue;
+        if (g_ref_waited || !g_ref.supported || g_late) {
+            again(&own.at[c], c);
+            continue;
+        }
         size_t k = 0u;
         while (k < caller_count && callers[k] != g_ref.end.pc) k++;
-        if (k < caller_count && !spread) continue;
-        if (k == caller_count) callers[caller_count++] = g_ref.end.pc;
-        find_live(&own.at[c]);
-        spoil_returns(&own.at[c]);
+        if (k == caller_count || spread) {
+            if (k == caller_count) callers[caller_count++] = g_ref.end.pc;
+            find_live(&own.at[c]);
+            spoil_returns(&own.at[c]);
+        }
+        again(&own.at[c], c);
     }
     free(callers);
     const unsigned long plain = g_total, plain_out = g_left_out;
@@ -837,9 +978,11 @@ int main(int argc, char **argv) {
     }
     good = good && g_passed + g_left_out == g_total && g_passed != 0u && g_missing_returns == 0u;
     for (size_t k = 0; k < g_return_count && !g_late; k++) {
-        if (g_return_seen[k]) continue;
-        printf("  the spec does not compare what @returns names: %s\n", reg_name(g_returns[k].reg, g_returns[k].mask));
-        good = false;
+        for (unsigned part = 0u; part < 3u; part++) {
+            if (g_return_seen[k][part] || return_part(k, part) == 0u) continue;
+            printf("  the spec does not compare what @returns names: %s\n", reg_name(g_returns[k].reg, return_part(k, part)));
+            good = false;
+        }
     }
     if (g_fault_at != 0u && g_faults == 0u) {
         printf("  no replay came to the fault at $%06X\n", (unsigned)g_fault_at);
@@ -847,6 +990,7 @@ int main(int argc, char **argv) {
     }
     printf("%s: %zu captures, %lu replays, %lu pass, %lu the original cannot run, %lu late reads in tries%s\n", argv[1], own.count, g_total, g_passed,
            g_left_out, g_try_late, good ? "" : " FAIL");
+    if (caller_count == 0u && !g_late) printf("  results not checked: no capture\n");
     FILE *const ran = fopen(argv[6], "w");
     if (ran == NULL) return 2;
     for (uint32_t pc = 0; pc < sizeof g_ran; pc++) {

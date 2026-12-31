@@ -54,6 +54,45 @@ SOR3_SPEC(001060) {
     sor3_w16(0xFFF700, sor3_be16(sor3_data(0x1008u + in->d[0], 2u)));
     return true;
 }
+/* $001200: D0 to $FFF700 and to the VDP, the wait, $FFF700 to 0. */
+SOR3_SPEC(001200) {
+    sor3_w16(0xFFF700, (uint16_t)in->d[0]);
+    sor3_dev_write(SOR3_VDP_DATA, (uint16_t)in->d[0], 2u);
+    sor3_w8(0xFFF501, 0xFFu);
+    sor_yield_frame();
+    sor3_w16(0xFFF700, 0u);
+    return true;
+}
+/* $001220: the wait, the word at $001008 to $FFF700. */
+SOR3_SPEC(001220) {
+    sor3_w8(0xFFF501, 0xFFu);
+    sor_yield_frame();
+    const uint8_t *const p = sor3_data(0x1008u, 2u);
+    sor3_w16(0xFFF700, sor3_be16(p));
+    return true;
+}
+/* $001240: D0, one more if it is not 0, to $FFF700. */
+SOR3_SPEC(001240) {
+    sor3_w16(0xFFF700, (uint16_t)(in->d[0] + ((uint16_t)in->d[0] != 0u)));
+    return true;
+}
+/* $001250: MOVEQ #5,D0, which the caller reads after a frame wait. */
+SOR3_SPEC(001250) { return true; }
+/* $001260: CLR.B $FFF700; bit 7 of $FFF701 set. */
+SOR3_SPEC(001260) {
+    sor3_w8(0xFFF700, 0u);
+    sor3_w8(0xFFF701, sor3_r8(0xFFF701) | 0x80u);
+    return true;
+}
+/* $001280: the word at $001008 to $FFF700. */
+SOR3_SPEC(001280) {
+    const uint8_t *const p = sor3_data(0x1008u, 2u);
+    (void)sor3_data(0x100Au, 2u);
+    (void)sor3_data(0x100Cu, 2u);
+    if (in->d[0] != 0u) (void)sor3_stream_size(0x1700u);
+    sor3_w16(0xFFF700, sor3_be16(p));
+    return true;
+}
 """
 
 
@@ -74,6 +113,14 @@ def cartridge(ed: str) -> bytes:
     put(0x1140, 0x4EB9, 0x001A, 0x8004, 0x21C0, 0xF700, 0x4E75)
     put(0x1060, 0x303B, 0x00A6, 0x31C0, 0xF700, 0x4E75)  # ($1008,D0.W)
     put(0x11B8, 0x50F8, 0xF501, 0x4E71, 0x4E71, 0x4A38, 0xF501, 0x66FA, 0x4E75)
+    put(0x1200, 0x31C0, 0xF700, 0x33C0, 0x00C0, 0x0000, 0x4EB8, 0x11B8)
+    put(0x120E, 0x4278, 0xF700, 0x4E75)
+    put(0x1220, 0x4EB8, 0x11B8, 0x31F8, 0x1008, 0xF700, 0x4E75)
+    put(0x1240, 0x4A40, 0x6702, 0x5240, 0x31C0, 0xF700, 0x4E75)  # TST; BEQ; ADDQ
+    put(0x1250, 0x7005, 0x4E75)
+    put(0x1260, 0x4238, 0xF700, 0x08F8, 0x0007, 0xF701, 0x4E75)
+    put(0x1280, 0x31F8, 0x1008, 0xF700, 0x4E75)
+    put(0x1808, 0x4EB8, 0x11B8, 0x31C0, 0xF702, 0x60FE)  # reads D0 after a wait
     put(0x1800, 0x31C0, 0xF702)  # a caller that reads D0: MOVE.W D0,$FFF702
     put(0x1804, 0x60FE)  # the others' caller, for ever
     return bytes(rom)
@@ -99,9 +146,11 @@ def tried(tmp_path_factory: pytest.TempPathFactory):  # type: ignore[no-untyped-
         core = spak.build(CORE, 0, [spak.Entry(ROW, 0x40, rom[ROW : ROW + 0x40])])
         whole = spak.build(11, number, [spak.Entry(0, len(core), core)])
         (tmp / "packs").write_bytes(whole)
-        (tmp / "all").write_bytes(rom.ljust(0x300000, b"\0") + b"\xff" * 4096)
+        index = bytes([0, 0x17, 0, 0, 0, 0]).ljust(4096, b"\xff")  # one stream, $1700
+        stream = struct.pack(">3I", 4, 0, 0)
+        (tmp / "all").write_bytes(rom.ljust(0x300000, b"\0") + index + stream)
         wram = bytearray(0x10000)
-        caller = 0x1800 if row == 0x1120 else 0x1804
+        caller = {0x1120: 0x1800, 0x1250: 0x1808}.get(row, 0x1804)
         wram[0xFE00:0xFE0C] = struct.pack(">3I", *[caller] * 3)
         with (tmp / "caps").open("wb") as f:
             for value in d0:
@@ -221,6 +270,66 @@ def test_waits_sound_and_data(tried) -> None:  # type: ignore[no-untyped-def]
     # ... chosen values may, and with --late every byte comes that way.
     assert "1 late reads in tries" in tried(0x1060, [0], "--try", "-", "D0.w=40")[1]
     assert tried(0x1060, [0, 0x40], "--late")[0]
+
+
+def test_each_wait_is_compared(tried) -> None:  # type: ignore[no-untyped-def]
+    assert tried(0x1200, [7])[0]
+    first = "    sor3_w16(0xFFF700, (uint16_t)in->d[0]);\n    sor3_dev_write"
+    text = tried(0x1200, [7], source=SOURCE.replace(first, "    sor3_dev_write"))[1]
+    assert "differ at frame wait 1, first $FFF701: 00, the original 07" in text
+    write = "    sor3_dev_write(SOR3_VDP_DATA, (uint16_t)in->d[0], 2u);\n"
+    late = SOURCE.replace(write, "").replace(
+        "sor_yield_frame();\n    sor3_w16(0xFFF700, 0u);",
+        f"sor_yield_frame();\n{write}    sor3_w16(0xFFF700, 0u);",
+    )
+    assert "device access 0 of 2" in tried(0x1200, [7], source=late)[1]
+    # Bytes of the cartridge held over a wait.
+    assert tried(0x1220, [0])[0]
+    get = "    const uint8_t *const p = sor3_data(0x1008u, 2u);\n"
+    wait = "    sor3_w8(0xFFF501, 0xFFu);\n    sor_yield_frame();\n"
+    held = SOURCE.replace(wait + get, get + wait)
+    assert "heap-use-after-free" in tried(0x1220, [0], source=held)[1]
+
+
+def test_both_ways_of_a_branch(tried) -> None:  # type: ignore[no-untyped-def]
+    ways = {"001242>001244", "001242>001246"}
+    assert tried(0x1240, [0])[2] & ways == {"001242>001246"}
+    assert tried(0x1240, [0, 3])[2] >= ways
+
+
+def test_a_result_held_over_a_wait(tried) -> None:  # type: ignore[no-untyped-def]
+    assert "callers read D0.b after the return" in tried(0x1250, [1])[1]
+    # Where no replay returns to a caller, that was not looked for.
+    assert "results not checked: no capture" in tried(0x1130, [7], "--waits", "0")[1]
+    assert "results not checked" not in tried(0x1130, [7])[1]
+
+
+def test_each_part_of_a_result(tried) -> None:  # type: ignore[no-untyped-def]
+    for cast, left in (("uint8_t", "D0.w"), ("uint16_t", "D0"), ("uint32_t", "")):
+        compares = SOURCE.replace(
+            "(001120) { return true; }",
+            f"(001120) {{ return ({cast})ref->end.d[0] == 5u; }}",
+        )
+        ok, text, _ = tried(0x1120, [1], "--returns", "D0", source=compares)
+        assert ok == (left == "")
+        assert ok or f"does not compare what @returns names: {left}\n" in text
+
+
+def test_a_write_of_what_was_there(tried) -> None:  # type: ignore[no-untyped-def]
+    set_bit = ("--try", "-", "FFF701.b=80")
+    assert tried(0x1260, [0], *set_bit)[0]
+    for line in (
+        "    sor3_w8(0xFFF700, 0u);\n",
+        "    sor3_w8(0xFFF701, sor3_r8(0xFFF701) | 0x80u);\n",
+    ):
+        ok, text, _ = tried(0x1260, [0], *set_bit, source=SOURCE.replace(line, ""))
+        assert not ok and "spoilt 0 frame 1: 1 bytes of work RAM differ" in text
+
+
+def test_a_streams_size_is_an_ask(tried) -> None:  # type: ignore[no-untyped-def]
+    assert tried(0x1280, [0])[0]
+    text = tried(0x1280, [0], "--try", "-", "D0.w=1")[1]
+    assert "heap-use-after-free" in text
 
 
 def test_directives() -> None:

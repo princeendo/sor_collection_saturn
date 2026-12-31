@@ -137,8 +137,10 @@ static inline uint32_t sor3_be32(const uint8_t *p) {
 #if defined(SOR3_CHECKED) && !defined(SOR3_DATA_ITSELF)
 const uint8_t *sor3_checked_data(uint32_t addr, uint32_t len);
 const uint8_t *sor3_checked_stream(uint32_t addr, uint32_t offset, uint32_t len);
+uint32_t sor3_checked_stream_size(uint32_t addr);
 #define sor3_data(addr, len) sor3_checked_data(addr, len)
 #define sor3_stream(addr, offset, len) sor3_checked_stream(addr, offset, len)
+#define sor3_stream_size(addr) sor3_checked_stream_size(addr)
 #endif
 
 /* --- the platform: provided by the build, not lifted --- */
