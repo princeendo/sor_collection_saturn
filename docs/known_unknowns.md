@@ -547,3 +547,10 @@ The play at the song's loop comes at 144 s, so without a lost life it is exclude
 ## SDK comparison follow-up
 
 [EXP-0104](../research/experiments/EXP-0104/README.md) leaves final linked size, VDP handoff, console timings and real span dispatch open. Keep the existing budget until measured.
+
+## *SoR3* itself can fault in 3.2 (M4.1e-budget, review rounds 26 and 34)
+
+A reviewer's asked-for run of the USA's 3.2 (Roo and Skate, random input; Host, repeated and traced) faults in the cartridge's own code, frame 2,856, `pc=$00CFE7`.
+The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fields go up to +`$DE`; its slot is `$80` long, so +`$CE` lies in the next slot, which writes there (`$14D6A`), and `$143BA` takes that word as the index of a jump table.
+30 further runs of 3.2 did not fault. Open: whether a game played from the start gets there.
+- **For `M4.2`:** the lifted C must keep the slots side by side as the cartridge has them, and a fault here in a comparison run is not a fault of the port by itself.

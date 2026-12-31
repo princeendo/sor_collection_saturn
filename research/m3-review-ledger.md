@@ -367,3 +367,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-budget` | 30 | `ef86aae8` (branch) | 4: the tool counts for a tag what its walk reaches in untagged routines; a few hundred instructions cannot judge the size; a lifted function can be missing from the link; the overlay's instructions have no source | 2: two rules for the instructions; three texts say that the rates fell, and only *SoR1*'s did | No | Mended; about 19 KB of High WRAM |
 | `M4.1e-budget` | 31 | `02b38cb4` (branch) | 2, on the gate | 3, on the gate: when a total decides, which functions the link must keep, what comes before the bulk lift | No | Mended, as the coordinator decided |
 | `M4.1e-budget` | 32 | `1d6d03fa` (branch) | 0 | 1: the gate's tool counts Japan's own C and not its instructions | No | One sentence in the card |
+| `M4.1e-budget` | 33 | `8112b56b` (branch) | 0 | 0 | Yes (4 in all, 1 in a row) | |
+| `M4.1e-budget` | 34 | `8112b56b` (branch) | 0 | 0 | Yes (5 in all, 2 in a row) | **Done**, full pass; A traced a fault of the cartridge in 3.2 (`docs/known_unknowns.md`) |
