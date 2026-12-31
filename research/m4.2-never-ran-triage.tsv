@@ -1,5 +1,5 @@
 entry	class	reason	callers	how
-$000200	e	runs on into it, in $004788	-	vector
+$000200	e	runs on or jumps into it, in $004788	-	vector
 $0008E4	e	called at $0008B8, in $00089A	$0008B8	call
 $000900	e	called at $0008C6, in $00089A	$0008C6	call
 $000B18	e	a vector: runs only on a fault or an interrupt not in use	-	vector
@@ -12,7 +12,7 @@ $004828	b	no code, table or taken address leads here	-	after-return
 $005D7C	b	no code, table or taken address leads here	-	after-return
 $007B48	e	called at $007A40, in $00C832	$007A40	call
 $00960E	e	called at $0486DA, in $0486AE	$007ED2 $0486DA $04871C	call
-$00A142	e	runs on into it, in $00B380	$009F2C	call
+$00A142	e	runs on or jumps into it, in $00B380	$009F2C	call
 $00A1C4	e	called at $0486DA, in $0486AE	$007ED2 $0486DA $04871C	call
 $00A7B8	e	called at $0486DA, in $0486AE	$007ED2 $0486DA $04871C	call
 $00ABEA	e	called at $0486DA, in $0486AE	$007ED2 $0486DA $04871C	call
@@ -116,7 +116,7 @@ $02257C	b	no code, table or taken address leads here	-	after-return
 $0225A8	b	no code, table or taken address leads here	-	after-return
 $0225DA	b	no code, table or taken address leads here	-	after-return
 $022F4A	b	no code, table or taken address leads here	-	after-return
-$023282	e	runs on into it, in $02ACB2	$025678 $02A46A $02A4CC	call
+$023282	e	runs on or jumps into it, in $02ACB2	$025678 $02A46A $02A4CC	call
 $024174	b	no code, table or taken address leads here	-	after-return
 $02419C	b	only $024174 leads here, which nothing reaches	$024182 $024190	call
 $024210	b	only $024174 leads here, which nothing reaches	$02417E $02418C $024198	call
@@ -158,19 +158,19 @@ $02ABFC	b	no code, table or taken address leads here	-	after-return
 $02B088	b	no code, table or taken address leads here	-	after-return
 $02B330	b	no code, table or taken address leads here	-	after-return
 $02B38E	e	called at $02A4CC, in $02A4C2	$02A4CC	call
-$02B6AA	e	runs on into it, in $02B5B6	$02A46A	call
+$02B6AA	e	runs on or jumps into it, in $02B5B6	$02A46A	call
 $02BC20	b	no code, table or taken address leads here	-	after-return
 $02BC54	b	no code, table or taken address leads here	-	after-return
 $02C1EC	b	no code, table or taken address leads here	-	after-return
 $02C608	b	no code, table or taken address leads here	-	after-return
 $02C862	b	no code, table or taken address leads here	-	after-return
 $02C982	e	called at $02B704, in $02B6FA	$02B704	call
-$02CF8A	e	runs on into it, in $02B7DA	$02B704	call
+$02CF8A	e	runs on or jumps into it, in $02B7DA	$02B704	call
 $02D07E	e	called at $02B7C2, in $02B7B8	$02B7C2	data-pointer
 $02D894	e	called at $02D386, in $02D37C	$02D386	call
 $02DAE0	b	no code, table or taken address leads here	-	after-return
 $02DFCA	b	no code, table or taken address leads here	-	after-return
-$02E41A	e	runs on into it, in $02DCF2	$02DC92	call
+$02E41A	e	runs on or jumps into it, in $02DCF2	$02DC92	call
 $02EE26	b	no code, table or taken address leads here	-	after-return
 $02EF04	b	no code, table or taken address leads here	-	after-return
 $02F28A	e	called at $02E782, in $02E778	$02E782	call
@@ -292,7 +292,7 @@ $1A9A72	s	in the sound driver	$1A9E62	call
 $1A9A78	s	in the sound driver	$1A9A02	call
 $1A9EA2	s	in the sound driver	$1A9E62	call
 $1A9EF8	s	in the sound driver	$1A9A02 $1A9E62	call
-JP $000200	e	runs on into it, in $005690	-	vector
+JP $000200	e	runs on or jumps into it, in $005690	-	vector
 JP $000716	e	called at $0006EE, in $0006D0	$0006EE	call
 JP $000732	e	called at $0006F8, in $0006D0	$0006F8	call
 JP $001040	e	called at $04908E, in $049066	$008BDA $04908E $0490CC	call
@@ -421,7 +421,7 @@ JP $023320	b	no code, table or taken address leads here	-	after-return
 JP $023352	b	no code, table or taken address leads here	-	after-return
 JP $023C68	b	no code, table or taken address leads here	-	after-return
 JP $023E90	e	called at $02F5C6, in $02F594	$02F5C6	call
-JP $023FA0	e	runs on into it, in $02C08C	$0262E6 $02B876 $02B8D8	call
+JP $023FA0	e	runs on or jumps into it, in $02C08C	$0262E6 $02B876 $02B8D8	call
 JP $024EB2	e	called at $02F00A, in $02F000	$02B876 $02B8D8 $02F00A	call
 JP $024EE2	b	no code, table or taken address leads here	-	after-return
 JP $024F0A	b	only $024EE2 leads here, which nothing reaches	$024EF0 $024EFE	call
@@ -436,7 +436,7 @@ JP $026EE6	e	called at $0262E6, in $0262DC	$0262E6	call
 JP $026F2C	e	called at $0262E6, in $0262DC	$0262E6	call
 JP $026FC8	e	called at $0262E6, in $0262DC	$0262E6	call
 JP $028042	e	called at $0279E2, in $0279D8	$0279E2	call
-JP $0281C8	e	runs on into it, in $027A3A	$0279E2	call
+JP $0281C8	e	runs on or jumps into it, in $027A3A	$0279E2	call
 JP $028238	e	called at $0279E2, in $0279D8	$0279E2	call
 JP $028290	e	called at $0279E2, in $0279D8	$0279E2	call
 JP $028328	e	in table $022EAE, in $022E7C	-	record-pointer
@@ -444,11 +444,11 @@ JP $02843E	e	called at $0284DC, in $028352	$0284DC $028504 $02852C $0285B0	call
 JP $028450	e	called at $02846E, in $028352	$02846E $028482 $0284C8 $0284F0	call
 JP $028642	e	called at $02853E, in $028352	$02853E $02857A $0285B6 $0285E8	call
 JP $028A6A	e	named at $028B5A, in $028352	-	pointer
-JP $028A80	e	runs on into it, in $028352	$0282DC	call
+JP $028A80	e	runs on or jumps into it, in $028352	$0282DC	call
 JP $028A98	e	called at $0282DC, in $0282D2	$0282DC	call
-JP $028AA8	e	runs on into it, in $028352	$0282DC	call
-JP $028B06	e	runs on into it, in $028352	$0282DC	call
-JP $028B5A	e	runs on into it, in $028352	$0282DC	call
+JP $028AA8	e	runs on or jumps into it, in $028352	$0282DC	call
+JP $028B06	e	runs on or jumps into it, in $028352	$0282DC	call
+JP $028B5A	e	runs on or jumps into it, in $028352	$0282DC	call
 JP $028CF0	e	called at $028BD2, in $028352	$028BD2 $028BFA $028CCC	call
 JP $028D10	e	called at $028CD0, in $028352	$028CD0	call
 JP $028D5E	e	called at $028C08, in $028352	$028C08	call
@@ -485,18 +485,18 @@ JP $02BFD6	b	no code, table or taken address leads here	-	after-return
 JP $02C462	b	no code, table or taken address leads here	-	after-return
 JP $02C70A	b	no code, table or taken address leads here	-	after-return
 JP $02C768	e	called at $02B8D8, in $02B8CE	$02B8D8	call
-JP $02CA84	e	runs on into it, in $02C990	$02B876	call
+JP $02CA84	e	runs on or jumps into it, in $02C990	$02B876	call
 JP $02CFFA	b	no code, table or taken address leads here	-	after-return
 JP $02D02E	b	no code, table or taken address leads here	-	after-return
 JP $02D5C2	b	no code, table or taken address leads here	-	after-return
 JP $02D9AA	b	no code, table or taken address leads here	-	after-return
 JP $02DCFC	e	called at $02CADE, in $02CAD4	$02CADE	call
-JP $02E302	e	runs on into it, in $02CBB4	$02CADE	call
+JP $02E302	e	runs on or jumps into it, in $02CBB4	$02CADE	call
 JP $02E3F6	e	called at $02CB9C, in $02CB92	$02CB9C	data-pointer
 JP $02EC0C	e	called at $02E6FE, in $02E6F4	$02E6FE	call
 JP $02EE58	b	no code, table or taken address leads here	-	after-return
 JP $02F342	b	no code, table or taken address leads here	-	after-return
-JP $02F72A	e	runs on into it, in $02F06A	$02F00A	call
+JP $02F72A	e	runs on or jumps into it, in $02F06A	$02F00A	call
 JP $030108	b	no code, table or taken address leads here	-	after-return
 JP $0301E6	b	no code, table or taken address leads here	-	after-return
 JP $030AB8	b	no code, table or taken address leads here	-	after-return

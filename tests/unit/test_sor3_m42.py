@@ -21,6 +21,7 @@ from tools.decomp.sor3_m42 import (
     neighbours,
     words_to,
 )
+from tools.decomp.sor3_tables import Slot, differences, slots
 from tools.decomp.stack_walk import Walk
 
 
@@ -253,3 +254,43 @@ def test_a_loop_that_pushes_ends() -> None:
     }
     with pytest.raises(ValueError, match="lost"):
         _walk({0x200: "584F 60FC"}, 0x200)  # pops without end
+
+
+def test_a_table_is_compared_past_an_address_that_code_names() -> None:
+    """At $10 longwords to $80, $90 (code names this place) and $80; at $20 words from
+    themselves to $80 and $90; at $30 a jump's words from $30. In b all lie $100 on, but
+    the third longword leads to $90's partner."""
+    rom = bytearray(0x200)
+    for at, words in {
+        0x10: "0000 0080 0000 0090 0000 0080",
+        0x20: "0060 006E 1111",
+        0x30: "0050 0060",
+        0x110: "0000 0180 0000 0190 0000 0190",
+        0x120: "0060 006E 1111",
+        0x130: "0050 0060",
+    }.items():
+        rom[at : at + len(bytes.fromhex(words))] = bytes.fromhex(words)
+    covered = [0x34 <= at < 0x100 for at in range(0x200)]
+    tables = [
+        {"kind": k, "base": b, "entries": ["000080", "000090"]}
+        for k, b in (("ptr32", "10"), ("tracked", "20"), ("pc16", "30"))
+    ]
+    found = slots(bytes(rom), covered, tables, {0x80, 0x90}, 0x100)
+    assert found == {
+        0x10: Slot(4, 0, 0x80),
+        0x14: Slot(4, 0, 0x90),
+        0x18: Slot(4, 0, 0x80),
+        0x20: Slot(2, 0x20, 0x80),
+        0x22: Slot(2, 0x22, 0x90),
+        0x30: Slot(2, 0x30, 0x80),
+        0x32: Slot(2, 0x30, 0x90),
+    }
+    both: Any = SimpleNamespace(
+        a=SimpleNamespace(owner={0x80: 0x80, 0x90: 0x90}),
+        b=SimpleNamespace(owner={0x180: 0x180, 0x190: 0x190}, rom=bytes(rom)),
+        code={0x80: 0x180, 0x90: 0x190},
+        pairs={0x80: 0x180, 0x90: 0x190},
+        refs={0x10: 0x110, 0x14: 0x114, 0x20: 0x120, 0x30: 0x130},
+        place=[-1] * 0x200,
+    )
+    assert differences(both, found) == [(0x18, 0x80, 0x118, 0x190)]
