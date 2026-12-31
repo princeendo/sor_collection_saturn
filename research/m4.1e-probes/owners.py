@@ -14,7 +14,7 @@ the symbol before.
 Instructions, by one rule for the three games: what a walk from an entry reaches whose
 tag is in src/GAME, and of that only what belongs to such an entry, not to a routine
 that the walk runs on into. An instruction belongs to the nearest routine at or before
-it: one that is called, a vector or tagged.
+it: one that is called, a vector, named to the graph (SoR3's stages) or tagged.
 """
 
 import re
@@ -26,6 +26,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from tools.decomp.callgraph import Graph, Routine
+from tools.decomp.sor3_m42 import EXTRA
 
 ROOT = Path(__file__).resolve().parents[2]
 START = 0x06004000
@@ -43,7 +44,7 @@ GAMES = {
 
 
 def lifted(routines: Mapping[int, Routine], tags: set[int]) -> set[int]:
-    known = {at for at, r in routines.items() if r.how in ("call", "vector")}
+    known = {at for at, r in routines.items() if r.how in ("call", "vector", "extra")}
     starts = sorted(known | tags)
     walk = {pc for at in routines.keys() & tags for pc in routines[at].insns}
     return {pc for pc in walk if starts[bisect_right(starts, pc) - 1] in tags}
@@ -54,7 +55,7 @@ def instructions(game: str) -> tuple[int, int]:
     cartridge, driver = GAMES[game]
     rom = next((ROOT / "local/inputs").glob(f"streets-of-rage-{cartridge}"))
     graph = Graph(rom.read_bytes(), game)
-    graph.build()
+    graph.build([int(at, 16) for at in EXTRA["us"]] if game == "sor3" else [])
     text = "".join(p.read_text() for p in (ROOT / "src" / game).glob("**/*.c"))
     code = lifted(graph.routines, {int(at, 16) for at in TAG.findall(text)})
     sound = sum(pc in driver for pc in code)
