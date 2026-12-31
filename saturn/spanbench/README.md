@@ -1,6 +1,6 @@
 # The span bench on a console (for the next kit)
 
-Not staged yet. It confirms on a console what Mednafen said on 2026-12-31: reading *SoR3*'s data from the slower memory is fast enough ([record](../../research/m4.2b-speed.md)).
+Not staged yet. It is to confirm on a console what Mednafen said on 2026-12-31: reading *SoR3*'s data from the slower memory is fast enough ([record](../../research/m4.2b-speed.md)).
 
 **For whoever makes the kit:** run `saturn/spanbench/build.sh` and copy the printed folder's `satiator/` to the card as `SPANBENCH`. If the source and the list are unchanged, the BIN's SHA-256 is the one in the record. If it is another, run the new image in Mednafen first and give both results. The image has addresses from a cartridge in it, so it stays off the net.
 
