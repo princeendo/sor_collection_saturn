@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from tools.decomp.callgraph import Graph
+from tools.decomp.callgraph import Graph, Routine
 from tools.decomp.m68k_decode import decode
 from tools.pack import sor3_budget, sor3_code
 from tools.pack.sor3_budget import (
@@ -738,3 +738,20 @@ def test_what_no_pack_has_is_put_in_sorts() -> None:
         "between kinds' art or frames": [1, 16],
         "others": ["050018+8", "050070+16"],
     }
+
+
+def test_a_tag_counts_its_own_instructions_and_not_the_routine_it_runs_on_into(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.syspath_prepend(
+        str(Path(__file__).parents[2] / "research/m4.1e-probes")
+    )
+    lifted = __import__("owners").lifted
+    routines = {
+        0x10: Routine(0x10, "call", {0x10, 0x12, 0x20, 0x22, 0x30}),
+        0x20: Routine(0x20, "call", {0x20, 0x22}),
+        0x22: Routine(0x22, "data-pointer", {0x22}),
+        0x30: Routine(0x30, "call", {0x30}),
+    }
+    assert lifted(routines, {0x10}) == {0x10, 0x12}
+    assert lifted(routines, {0x10, 0x20}) == {0x10, 0x12, 0x20, 0x22}

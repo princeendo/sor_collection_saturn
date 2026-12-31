@@ -712,7 +712,7 @@ HIGH = 0x060F8000 - 0x06004000  # High WRAM up to the limit of __end
 # From the images of kit SOR1-M33E, by the owner of each symbol (the record, section 6).
 WORK = 323_936  # SoR2's use of it without its image and core pack
 REST = 107_280  # of SoR2's image: what is neither its game nor its sound driver
-RATE = 8.47  # B of C per 68000 instruction of the game: SoR2's; SoR1's is 8.43
+RATE = 8.56  # B of C per 68000 instruction of the game: SoR2's; SoR1's is 8.43
 DRIVER = round(4.73 * 1_981)  # the sound driver's C, at SoR1's rate; SoR2's is 4.03
 # Instructions of the game, dead ones too: the USA's; every edition's.
 CODE = {"one": 58_246, "all": 61_666}
@@ -1900,7 +1900,7 @@ def report(out: Path) -> None:
             "and without the screens": program(RATE, n - SCREEN_CODE, tables),
             "tables in Low WRAM": program(RATE, n, 0),
             "and the list of spans in High WRAM": program(RATE, n, listed),
-            "of which nothing is left at": program(0, n, listed) * 100 // n / 100,
+            "which fits up to": program(0, n, listed) * 100 // n / 100,
         }
         for which, n in CODE.items()
     ]

@@ -4610,5 +4610,5 @@
   "4.7": ["02ABFB+1", "02ABFD+3", "02ACA1+1"],
   "7.2": ["02ABFF+2"]},
  "span_list": 12024,
- "high_wram_left": [{"code": "one", "tables in High WRAM": -25664, "and without the screens": 25478, "tables in Low WRAM": 65494, "and the list of spans in High WRAM": 53470, "of which nothing is left at": 9.38}, {"code": "all", "tables in High WRAM": -54631, "and without the screens": -3489, "tables in Low WRAM": 36527, "and the list of spans in High WRAM": 24503, "of which nothing is left at": 8.86}],
+ "high_wram_left": [{"code": "one", "tables in High WRAM": -30906, "and without the screens": 20780, "tables in Low WRAM": 60252, "and the list of spans in High WRAM": 48228, "which fits up to": 9.38}, {"code": "all", "tables in High WRAM": -60181, "and without the screens": -8496, "tables in Low WRAM": 30977, "and the list of spans in High WRAM": 18953, "which fits up to": 8.86}],
  "disc_mib": 353.0}

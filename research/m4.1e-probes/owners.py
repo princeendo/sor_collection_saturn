@@ -11,19 +11,21 @@ there, whose C defines it. A name of several files goes to the owner of the symb
 before it, if that is one of them. Bytes without a symbol (alignment, constants) go with
 the symbol before.
 
-Instructions: those of the call graph, without what only entries hold that the game's
-triage calls no code (class a) or never called (b), of which one has C. SoR3 has no
-triage; there the entries count that src/sor3 has lifted, by their tags.
+Instructions, by one rule for the three games: what a walk from an entry reaches whose
+tag is in src/GAME, and of that only what belongs to such an entry, not to a routine
+that the walk runs on into. An instruction belongs to the nearest routine at or before
+it: one that is called, a vector or tagged.
 """
 
-import csv
 import re
 import subprocess
 import sys
+from bisect import bisect_right
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from pathlib import Path
 
-from tools.decomp.callgraph import Graph
+from tools.decomp.callgraph import Graph, Routine
 
 ROOT = Path(__file__).resolve().parents[2]
 START = 0x06004000
@@ -32,29 +34,29 @@ CLONE = re.compile(r"(\.(lto_priv|constprop|isra|part|cold)(\.\d+)?|\.\d+)+$")
 LABEL = re.compile(r"^_([\w.$]+):", re.M)
 DEFINED = re.compile(r"^(?:[\w \t*]*[ \t*])?(\w+)(?:\(|\[[^\n]*=)", re.M)
 TAG = re.compile(r"@(?:routine|inside) \$([0-9A-Fa-f]{6})")
-# The cartridge, its sound driver's code, the triage.
+# The cartridge and its sound driver's code.
 GAMES = {
-    "sor1": ("world.gen", range(0x70000, 0x80000), "m3.2a-never-ran-triage.tsv"),
-    "sor2": ("2-usa.md", range(0x40000, 0x43000), "m2.2c-never-ran-triage.tsv"),
-    "sor3": ("3-usa.md", range(0x1A8000, 0x1AA000), None),
+    "sor1": ("world.gen", range(0x70000, 0x80000)),
+    "sor2": ("2-usa.md", range(0x40000, 0x43000)),
+    "sor3": ("3-usa.md", range(0x1A8000, 0x1AA000)),
 }
 
 
+def lifted(routines: Mapping[int, Routine], tags: set[int]) -> set[int]:
+    known = {at for at, r in routines.items() if r.how in ("call", "vector")}
+    starts = sorted(known | tags)
+    walk = {pc for at in routines.keys() & tags for pc in routines[at].insns}
+    return {pc for pc in walk if starts[bisect_right(starts, pc) - 1] in tags}
+
+
 def instructions(game: str) -> tuple[int, int]:
-    """Of the game and of its sound driver."""
-    cartridge, driver, triage = GAMES[game]
+    """Of the game and of its sound driver, as far as they are lifted."""
+    cartridge, driver = GAMES[game]
     rom = next((ROOT / "local/inputs").glob(f"streets-of-rage-{cartridge}"))
     graph = Graph(rom.read_bytes(), game)
     graph.build()
-    if triage:
-        with (ROOT / "research" / triage).open() as f:
-            rows = list(csv.DictReader(f, delimiter="\t"))
-        dead = {int(r["entry"][1:], 16) for r in rows if r["class"] in ("a", "b")}
-        lifted = graph.routines.keys() - dead
-    else:
-        text = "".join(p.read_text() for p in (ROOT / "src" / game).glob("**/*.c"))
-        lifted = graph.routines.keys() & {int(at, 16) for at in TAG.findall(text)}
-    code = {pc for entry in lifted for pc in graph.routines[entry].insns}
+    text = "".join(p.read_text() for p in (ROOT / "src" / game).glob("**/*.c"))
+    code = lifted(graph.routines, {int(at, 16) for at in TAG.findall(text)})
     sound = sum(pc in driver for pc in code)
     return len(code) - sound, sound
 
