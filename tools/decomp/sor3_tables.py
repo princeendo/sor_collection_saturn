@@ -73,11 +73,12 @@ def slots(
 
 
 def differences(
-    both: Alignment, here: Mapping[int, Slot]
-) -> list[tuple[int, int, int, int | None]]:
+    both: Alignment, here: Mapping[int, Slot], there: Mapping[int, Slot]
+) -> tuple[list[tuple[int, int, int, int | None]], list[tuple[int, int]]]:
     """(entry of a table, where it leads, its place in b, where that leads) for each of
     a's ``here`` that does not lead to the partner. Two places in one pair of routines
-    that have no partner of their own agree."""
+    that have no partner of their own agree. And (entry, where it leads) for each of
+    b's ``there`` that is the place of none of a's."""
     a, b, back = both.a, both.b, set(both.code.values())
     named = sorted(x for x in both.refs if x < DATA_END)
 
@@ -86,12 +87,13 @@ def differences(
         apart = v not in both.code and w not in back and y is not None
         return both.code.get(v) == w or (apart and both.pairs.get(x or 0) == y)
 
-    out = []
+    out, met = [], set[int]()
     for at, slot in sorted(here.items()):
         # Its own partner, or as far behind that of the address named before it.
         places = [both.place[at]] if both.place[at] >= 0 else []
         if i := bisect_right(named, at):
             places.append(both.refs[named[i - 1]] + at - named[i - 1])
+        met.update(places)
         found = []
         for y in places:
             base = y - (at - slot.base) if slot.base else 0
@@ -102,22 +104,27 @@ def differences(
         ):
             y, w = found[0] if found else (0, -1)
             out.append((at, slot.to, y, w if w in b.owner else None))
-    return out
+    return out, [(y, s.to) for y, s in sorted(there.items()) if y not in met]
 
 
 def compare(
-    both: Alignment, tables: Collection[Mapping[str, Any]], lift: Collection[int]
-) -> list[tuple[int, int, int, int | None]]:
-    """``differences`` for a's tables of the manifest. A table behind a jump of a
+    both: Alignment,
+    tables: Sequence[Collection[Mapping[str, Any]]],
+    lift: Sequence[Collection[int]],
+) -> tuple[list[tuple[int, int, int, int | None]], list[tuple[int, int]]]:
+    """``differences`` for the tables of both manifests. A table behind a jump of a
     routine without a partner is that routine's own."""
-    a = both.a
-    left = [
-        t
-        for t in tables
-        if t["kind"] != "pc16"
-        or any(a.owner.get(int(s, 16)) in both.pairs for s in t["sites"])
-    ]
-    return differences(both, slots(a.rom, a.graph.covered, left, lift))
+    found = []
+    paired = both.pairs.keys(), set(both.pairs.values())
+    for p, have, all_, e in zip((both.a, both.b), paired, tables, lift, strict=True):
+        left = [
+            t
+            for t in all_
+            if t["kind"] != "pc16"
+            or any(p.owner.get(int(s, 16)) in have for s in t["sites"])
+        ]
+        found.append(slots(p.rom, p.graph.covered, left, e))
+    return differences(both, *found)
 
 
 def cut(both: Alignment, starts: Collection[int]) -> tuple[set[int], int]:
