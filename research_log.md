@@ -7,7 +7,7 @@
 - *SoR3*'s songs can be rendered from any of the three cartridges, not the USA's only; three songs were tried from the other two and are the same bytes.
 - The disc with everything on it is 349.7 MiB of 700. In Mednafen, on both cart settings, the launcher starts and leaves all three programs, and the Sound Room plays the 44 samples and starts the 34 songs without an error. Nothing on the Saturn has read `US.PAK`, `JP.PAK`, `EU.PAK` or the files for late reads yet.
 - The launcher could not read the first disc with all 77 songs: Yaul's directory reader loses a record that ends exactly on a sector's end (D-164). `SOR3_PACKS=1` adds a small file that moves the records. The repair in `sat_pak.c` is `M4.1f-disc`'s.
-- Three review rounds so far. They found that the check took figures and lists from the packer or the layout; it now has its own, and looks in the cartridge for the reason of every byte that is in no pack.
+- Review: They found that the check took figures and lists from the packer or the layout; it now has its own, and looks in the cartridge for the reason of every byte that is in no pack.
 - Next: the review rounds.
 
 ## 2026-12-30 — M4.1e-budget, round 28: the new checks tried (Host)
