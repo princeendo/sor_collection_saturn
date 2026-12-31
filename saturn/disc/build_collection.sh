@@ -146,6 +146,12 @@ if [ "$SOR1_SLICE" = 1 ] && [ -z "${SOR1_PACKS-}" ] && ! ls "${AUDIO_DIR:-/nonex
     echo "the native SOR1.BIN needs its packs: SOR1_PACKS=1 or AUDIO_DIR with SOR1/*.PAK (SOR1_SLICE=0: the stub)" >&2
     exit 1
 fi
+if [ -n "${IMAGE_PAD-}" ]; then
+    case "${IMAGE_PAD_GAME:=sor3}:$SOR1_SLICE:${SOR2_SLICE:-0}" in
+    sor3:* | sor1:0:* | sor2:*:0) ;;
+    *) echo "IMAGE_PAD pads a stub: IMAGE_PAD_GAME is sor3, sor1 with SOR1_SLICE=0 or sor2 with SOR2_SLICE=0" >&2; exit 1 ;;
+    esac
+fi
 
 source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 repo_dir=$(CDPATH='' cd -- "$source_dir/../.." && pwd)

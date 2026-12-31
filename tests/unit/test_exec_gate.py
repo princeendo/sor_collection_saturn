@@ -76,7 +76,9 @@ def test_every_place_holds_the_same_limits() -> None:
     assert link in text("saturn/disc/footprint.x")
     make = text("saturn/disc/Makefile")
     assert make.count("__exec_max=") == 1
-    assert "__exec_max=847872" in make.split("ifeq ($(TARGET),sor3)")[1]
+    before_script = make.split("-T,footprint.x")[0]  # DEFINED sees no later symbol
+    sor3 = before_script.split("ifeq ($(TARGET),sor3)")[1].split("\nelse\n")
+    assert len(sor3) == 2 and "SH_LDFLAGS += -Wl,--defsym=__exec_max=847872" in sor3[0]
     build = text("saturn/disc/build_collection.sh")
     assert "max=409600\n" in build
     assert '[ "$target" != sor3 ] || max=847872\n' in build
@@ -299,8 +301,15 @@ def test_fault_check_asks_for_the_game_that_was_started() -> None:
 def test_sor3_must_have_found_its_own_image_whole() -> None:
     own = "SoR3's image in High WRAM equals the disc's file at every start"
     d = _recorded_diag("switch-none")
-    for checks, bad, want in ((1, 0, []), (0, 0, [own]), (1, 1, [own])):
-        run = {"self_checks": checks, "self_bad": bad, "self_bytes": 9, "self_crc": 1}
+    for starts, bad, want in (
+        ((1, 1, 1), 0, []),
+        ((0, 0, 1), 0, []),  # native games do not check themselves
+        ((1, 1, 0), 0, [own]),  # the other stubs' checks are not SoR3's
+        ((0, 0, 2), 0, [own]),
+        ((1, 1, 1), 1, [own]),
+    ):
+        run = {f"self_sor{n}": k for n, k in enumerate(starts, 1)}
+        run |= {"self_bad": bad, "self_bytes": 9, "self_crc": 1}
         got = exec_gate.check_switch(d | run, "none")
         assert [name for name, ok, _ in got if not ok] == want
 

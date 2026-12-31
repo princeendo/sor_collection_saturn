@@ -52,7 +52,8 @@ static sor_fiber_t s_fiber;
 #define GAME_FRAME (*(volatile uint32_t *)(void *)&g_wram[0])
 
 #ifdef SOR_IMAGE_PAD
-/* A large image: words that all differ (a generator of period 2^32), at its very end. */
+/* A large image: words that all differ (a generator of period 2^32), last but for
+ * Yaul's few uncached functions and the fill to 16 B. */
 #define PAD_STR_(x) #x
 #define PAD_STR(x) PAD_STR_(x)
 __asm__(".section .uncached.image_pad,\"ax\",@progbits\n\t.align 2\n\t.global _k_image_pad\n_k_image_pad:\n"
@@ -81,7 +82,7 @@ self_check(void)
     __asm__("" : "+r"(image)); /* a fixed address, not an object GCC can size */
     d->self_bytes = me->byte_size;
     d->self_crc = sat_crc32(image, me->byte_size);
-    d->self_checks++;
+    (&d->self_sor1)[SOR_GAME_ID - 1]++;
     d->self_bad += d->self_crc != me->crc32;
 }
 

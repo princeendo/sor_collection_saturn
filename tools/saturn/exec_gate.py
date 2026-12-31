@@ -391,9 +391,10 @@ def _own_image(d: dict[str, int]) -> Check:
     """M4.2a: SoR3 (a stub until M4.3) reads its own image back at each start."""
     return (
         "SoR3's image in High WRAM equals the disc's file at every start",
-        d["self_checks"] >= d["boots_sor3"] > 0 and d["self_bad"] == 0,
-        f"{d['self_bad']} bad of {d['self_checks']}, last {d['self_bytes']} B "
-        f"crc32 {d['self_crc']:08x}",
+        d["self_sor3"] == d["boots_sor3"] > 0 and d["self_bad"] == 0,
+        f"{d['self_bad']} bad, checks by stubs "
+        f"{d['self_sor1']}/{d['self_sor2']}/{d['self_sor3']}, "
+        f"last {d['self_bytes']} B crc32 {d['self_crc']:08x}",
     )
 
 
@@ -418,7 +419,7 @@ def check_switch(
             f"launcher {d['boots_launcher']}, switches {d['switches']}",
         ),
         # The records of M0.2 do not have these fields.
-        *([_own_image(d)] if "self_checks" in d else []),
+        *([_own_image(d)] if "self_sor3" in d else []),
         (
             "every switch CRC-checked, no failure or retry",
             (d["crc_fails"], d["retry_screens"], d["shelf_failures"]) == (0, 0, 0)

@@ -177,7 +177,9 @@ typedef struct {
     uint32_t loading_shown;       /* by the launcher, before a switch */
     uint32_t loading_kept;        /* by a game, after it, with RAMCTL as the picture has it */
     /* M4.2a: a stub game's CRC-32 of its own image in High WRAM, before anything runs in it */
-    uint32_t self_checks;
+    uint32_t self_sor1;
+    uint32_t self_sor2;
+    uint32_t self_sor3;
     uint32_t self_bad;            /* ... unlike MANIFEST.BIN's */
     uint32_t self_bytes;          /* of the last */
     uint32_t self_crc;

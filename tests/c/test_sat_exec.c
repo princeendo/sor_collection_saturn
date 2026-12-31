@@ -44,7 +44,7 @@ __asm__(".globl _exec_switch_stub\n_exec_switch_stub:\n.globl _exec_switch_stub_
 static uint8_t g_disc[SOR3_MAX + 4096];
 static uint8_t g_before[LOW];
 static jmp_buf g_jump;
-static uint32_t g_reads, g_jumps, g_presses, g_teardowns;
+static uint32_t g_reads, g_jumps, g_presses, g_teardowns, g_leave; /* g_leave: the retry screen ends the run */
 static uint32_t g_cut_reads, g_old_reads, g_wrong_reads; /* the next reads that end early; keep an old last sector; have one other bit */
 
 static void stub_model(uint32_t size, uintptr_t from) {
@@ -92,6 +92,7 @@ void scu_ihr_guard(void) {}
 void sat_hw_teardown(void) { g_teardowns++; }
 void sat_pad_poll(sat_pad_state_t *s, sat_pad_script_cursor_t *c, const uint8_t p[2], const uint8_t m[2][8]) {
     (void)c, (void)p, (void)m;
+    if (g_leave != 0u) longjmp(g_jump, 2);
     s->pressed[0] = SAT_BTN_A;
     g_presses++;
 }
@@ -187,6 +188,16 @@ int main(void) {
     started(EXEC_TARGET_LAUNCHER, OLD_STAGE, 200001u);
     assert(g_reads == 7u && g_presses == 2u);
     assert(sat_diag()->last_from == EXEC_TARGET_SOR3 && sat_diag()->retry_screens == 2u);
+
+    /* The launcher's own limit: started at 400 KiB, refused one byte over with no read. */
+    setup(EXEC_TARGET_LAUNCHER, OLD_MAX);
+    if (setjmp(g_jump) == 0) sat_exec_return_to_launcher();
+    started(EXEC_TARGET_LAUNCHER, OLD_STAGE, OLD_MAX);
+    setup(EXEC_TARGET_LAUNCHER, OLD_MAX + 1u);
+    g_leave = 1u;
+    if (setjmp(g_jump) == 0) sat_exec_return_to_launcher();
+    assert(sat_diag()->retry_screens == 1u && g_reads == 0u && g_jumps == 0u && g_teardowns == 0u);
+    rest_kept(0u, 0u);
     puts("sat_exec OK");
     return 0;
 }
