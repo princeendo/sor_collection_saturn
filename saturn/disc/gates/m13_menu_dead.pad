@@ -1,0 +1,4 @@
+# M1.3-polish: the disc brings nothing for a while under the menu song (exec_gate --flow menu-dead
+# --wav; PAD_SHELF=1). Nothing is pressed: the shelf goes silent, holds its 60 frames, and the song
+# comes back by itself. Build with EXTRA_CFLAGS_ALL=-DSAT_CD_TEST; EXP-0103's fault.py writes the fault.
+2400:-

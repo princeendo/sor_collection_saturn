@@ -132,8 +132,13 @@ def test_mdrt_sources_avoid_stdio_and_heap_allocation() -> None:
                 *SOR1_FX_MASK,
             ),
         ),
+        (
+            "tests/c/test_sat_audio_stream.c",
+            ("src/audio/ym_scsp.c", "src/common/sat_crc32.c"),
+        ),
         ("tests/c/test_sat_hw_frt.c", ()),
         ("tests/c/test_sat_cd.c", ()),
+        ("tests/c/test_sat_loading_bar.c", ()),
         ("tests/c/test_sat_pak.c", ("src/common/sat_pak_table.c",)),
         ("tests/c/test_ov_text.c", ("src/common/sor_game_mem.c",)),
         (

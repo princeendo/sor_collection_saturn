@@ -8,7 +8,6 @@
 #include "jukebox_model.h"
 #include "sat_audio.h"
 #include "sat_diag.h"
-#include "sat_hw.h"
 #include "sat_pad.h"
 #include "sat_pak.h"
 #include "sat_video.h"
@@ -201,6 +200,7 @@ ui_jukebox_open(const uint8_t *manifest, uint32_t size)
 {
     static sat_spak_t catalog;
     sat_diag_t *const d = sat_diag();
+    d->menu_busy += sat_audio_bgm_state() != SAT_BGM_OFF; /* the reads below need the drive */
     if (!s_listed) {
         const uint32_t n = load("GALLERY/SNDROOM.PAK", s_catalog, sizeof(s_catalog));
         room_init(&s_room, manifest, size, sat_spak_open(&catalog, s_catalog, n) == SAT_SPAK_OK ? &catalog : NULL);
@@ -411,7 +411,8 @@ ui_jukebox_frame(uint16_t pressed, bool leave)
         t0 = cpu_frt_count_get();
     }
     if ((what & ROOM_DO_LEAVE) != 0u) {
-        (void)sat_hw_sound_start(NULL, 0u); /* the launcher's idle program, as at boot */
+        (void)sat_audio_init(NULL); /* the shelf's song: Streamed, no effects */
+        (void)sat_audio_set_mode(SAT_AUDIO_STREAMED, NULL);
         d->room_leaves++;
         s_level[0] = s_level[1] = 0u;
         told.there = false;

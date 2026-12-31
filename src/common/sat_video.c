@@ -3,6 +3,8 @@
 #include <stdarg.h>
 #include <string.h>
 
+#include "sat_loading.h"
+
 #define BACKDROP_ADDR VDP2_VRAM_ADDR(3, 0x01FFFE)
 #define VDP1_PTMR     0x25D00004UL
 #define VDP1_EDSR     0x25D00010UL
@@ -28,7 +30,8 @@ static volatile uint16_t s_vin_ticks; /* timer when the last commit's VBlank cam
 #endif
 static vdp1_cmdt_t s_base[3] __aligned(32);
 static bool s_text;
-static vdp2_registers_t s_text_regs; /* VDP2 as the first sat_video_text_init left it */
+static vdp2_registers_t s_text_regs; /* VDP2 as the first sat_video_init left it, or the first sat_video_text_init */
+static bool s_kept;
 static bool s_v1_at_commit; /* Yaul's variable interval: plot at the commit */
 static bool s_v1_swap_due;  /* the plot had ended at the last VBlank-in: its frame change comes at the next VBlank-out */
 
@@ -210,8 +213,8 @@ blank_long_commit(void)
 }
 #endif
 
-static void
-on_vblank_in(void *context)
+void
+sat_video_on_vblank_in(void *context)
 {
     (void)context;
 #if defined(SOR_GAME_ID) && SOR_GAME_ID == 1
@@ -265,10 +268,12 @@ sat_video_init(void)
 
     s_queue_count = 0u;
     s_commit_ready = false;
-    vdp_sync_vblank_in_set(on_vblank_in, NULL);
+    vdp_sync_vblank_in_set(sat_video_on_vblank_in, NULL);
     scu_ic_ihr_set(SCU_IC_INTERRUPT_SPRITE_END, on_v1_end);
     scu_ic_mask_chg(~SCU_IC_MASK_SPRITE_END, SCU_IC_MASK_NONE);
     vdp2_tvmd_display_set();
+    if (!s_kept) s_text_regs = *vdp2_regs_get();
+    s_kept = true;
 }
 
 bool
@@ -410,9 +415,16 @@ sat_video_text_init(void)
     s_text = true;
 }
 
+const vdp2_registers_t *
+sat_video_first_regs(void)
+{
+    return &s_text_regs;
+}
+
 void
 sat_video_text_again(void)
 {
+    sat_loading_cancel();
     *vdp2_regs_get() = s_text_regs;
     vdp2_scrn_display_clear();
     sat_video_init();
@@ -443,11 +455,17 @@ sat_video_text_printf(const char *fmt, ...)
 }
 
 void
-sat_video_mask(void)
+sat_video_plot_stop(void)
 {
     vdp1_sync_wait();
     MEMORY_WRITE(16, VDP1_PTMR, 0u);      /* plot trigger off */
     scu_ic_mask_chg(SCU_IC_MASK_ALL, SCU_IC_MASK_SPRITE_END); /* the next executable has no handler here */
+}
+
+void
+sat_video_mask(void)
+{
+    sat_video_plot_stop();
     vdp2_tvmd_display_clear();            /* the shadow too, so a sync keeps it off */
     MEMORY_WRITE(16, VDP2_TVMD, 0u);      /* display off now */
 }

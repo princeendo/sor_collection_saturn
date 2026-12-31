@@ -69,7 +69,7 @@ typedef struct {
     uint32_t pos;
     /* SH-2 side */
     uint32_t fifo_min;        /* least FIFO fill seen after priming (bytes) */
-    uint32_t cd_restarts;     /* CD play commands issued (one per pass) */
+    uint32_t cd_restarts;     /* CD play commands issued (one per pass, pack read and retry) */
     uint32_t sectors;         /* sectors moved from the CD block */
     uint32_t max_frame_sectors;
     uint32_t cd_errors;
@@ -105,13 +105,15 @@ bool sat_audio_bgm_play(const char *path, uint32_t *guard_changed);
  * header and loop head, copies the head into Sound RAM in pieces and
  * primes the FIFO, then starts the program (about 20 frames in all, most
  * of them the CD's seek). False: not in Streamed mode, or no such file.
+ * A play that the CD refuses, or that brings no sectors, is tried again, here and
+ * under the playing song, until the song is stopped.
  */
 bool sat_audio_bgm_start(const char *path);
 typedef enum {
     SAT_BGM_OFF,
     SAT_BGM_STARTING, /* sat_audio_bgm_start's steps under way */
     SAT_BGM_PLAYING,
-    SAT_BGM_FAILED,   /* the last start found a bad header or head, or a CD error */
+    SAT_BGM_FAILED,   /* the last start found a bad header or head */
 } sat_audio_bgm_state_t;
 sat_audio_bgm_state_t sat_audio_bgm_state(void);
 void sat_audio_bgm_stop(void);
@@ -140,6 +142,11 @@ void sat_audio_pak_cancel(void);
 /* The least stream ring + FIFO bytes seen while a pack held the CD. */
 uint32_t sat_audio_pak_buffer_min(void);
 void sat_audio_status(sat_audio_status_t *out);
+/* What went wrong with the disc and the music since the program's start, in at most 20 characters for a
+ * pause menu; NULL: nothing. "R2 S1 8N 0100 0041": the music's play was tried again twice, the music
+ * was silent once for want of data, and the first CD fault: its step (sat_cd.h; N: without the filter's range),
+ * the block's answer and its flags. Or that the sound CPU stood still for half a second. */
+const char *sat_audio_fault_line(void);
 
 /* Key SFX `id` on the next SFX slot; pan -1 left, 0 centre, 1 right. */
 bool sat_audio_sfx_play(unsigned id, int pan);

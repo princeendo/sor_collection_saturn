@@ -68,6 +68,9 @@ bool sat_audio_set_mode(sat_audio_mode_t mode, sat_audio_mode_report_t *report) 
     return mode == SAT_AUDIO_STREAMED;
 }
 void sor1_sat_load_sync(void) {}
+static uint32_t g_bar_all, g_bar_read; /* the loading screen's: what will be read, and what was */
+void sat_loading_take(uint32_t bytes) { g_bar_all = bytes, g_bar_read = 0u; }
+void sat_loading_read(uint32_t bytes) { g_bar_read += bytes; }
 const char *sor1_sat_song_path(uint8_t song) { return song == 0x84u ? "AUDIO/S1_84.ADP" : "AUDIO/S1_xx.ADP"; }
 const uint8_t *sor1_fault(uint32_t addr, uint32_t len) {
     (void)addr;
@@ -93,6 +96,7 @@ static void refused(unsigned pack, sor1_pack_fault_t why) {
 int main(void) {
     make();
     assert(load() && sor1_sat_load_stats()->packs == SOR1_PACKS && sor1_sat_load_stats()->fault == SOR1_PACK_GOOD);
+    assert(g_bar_all == (SOR1_PACKS - 1u) * PACK + SAT_BAR_BANK(PACK) && g_bar_read == g_bar_all);
     assert(sor1_data(0x1000u, 4u) == g_at[0] + 48 && sor1_data(0x2000u, 4u) == g_at[1] + 48);
     for (unsigned k = 0; k < SOR1_PACKS; k++) {
         g_missing[k] = true;

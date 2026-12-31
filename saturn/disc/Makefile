@@ -3,10 +3,13 @@
 # work directory by the script (flat), as the diagnostic builds do.
 include $(YAUL_INSTALL_ROOT)/share/pre.common.mk
 
-COMMON_SRCS := sat_crc32.c sat_hw.c sat_video.c sat_pad.c sat_cd.c sat_pak.c sat_pak_table.c sat_spak.c sat_bup.c sat_save.c \
+COMMON_SRCS := sat_crc32.c sat_hw.c sat_video.c sat_loading.c sat_pad.c sat_cd.c sat_pak.c sat_pak_table.c sat_spak.c sat_bup.c sat_save.c \
 	sat_exec.c sat_heap.c exec_switch.sx
 # Games: dual-mode audio (M0.3); ym_scsp.c is the Synthesized backend (§4.2).
 GAME_SRCS := sat_audio.c ym_scsp.c sat_sound_provider.c
+# The native games keep the launcher's loading screen up (sat_vdp_boot.c): Yaul's own
+# vdp_init.o, which clears all VDP memory, under other names and without its LTO copy.
+VDP_BOOT_OBJ := $(SH_BUILD_PATH)/yaul-vdp_init.o
 
 ifeq ($(TARGET),launcher)
 SH_PROGRAM := LAUNCHER
@@ -31,7 +34,8 @@ SH_SRCS := sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(filter-out sor1_b09.c,$
 SH_CFLAGS += -DSOR_GAME_ID=1 -DSOR1_SLICE -DSOR1_RENDER -DSOR2_SAT_IO_NO_BOUNDARY -DSAT_AUDIO_FX_FM_MASK=0xCu \
 	-DSAT_VIDEO_WHILE_PLOTTING=sor1_sat_sound_work \
 	-DSAT_AUDIO_FRAME_SECTOR_LIMIT=1u -DSAT_AUDIO_FRAME_FIFO_BYTES=2048u
-SH_LDFLAGS += $(NOLTO_OBJS) -Wl,--wrap=sor1_pads_read
+SH_LDFLAGS += $(NOLTO_OBJS) $(VDP_BOOT_OBJ) -Wl,--wrap=sor1_pads_read
+SH_SRCS += sat_vdp_boot.c
 SH_CFLAGS += -DSAT_CD_NOTE_PLAY=sor1_sat_load_note_read # counts the starts of a disc read
 else
 SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_SRCS) $(COMMON_SRCS)
@@ -62,7 +66,8 @@ NOLTO_OBJS := $(addprefix $(SH_BUILD_PATH)/nolto-,$(SOR2_PAD_SRCS:.c=.o))
 SH_SRCS := sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(filter-out $(SOR2_PAD_SRCS),$(SOR2_SRCS)) \
 	$(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=2 -DSAT_AUDIO_FRAME_SECTOR_LIMIT=1u -DSAT_AUDIO_FRAME_FIFO_BYTES=2048u
-SH_LDFLAGS += $(NOLTO_OBJS) -Wl,--wrap=sor2_read_pads_z80_off -Wl,--wrap=sor2_pad_frame
+SH_LDFLAGS += $(NOLTO_OBJS) $(VDP_BOOT_OBJ) -Wl,--wrap=sor2_read_pads_z80_off -Wl,--wrap=sor2_pad_frame
+SH_SRCS += sat_vdp_boot.c
 else
 # The M0 stub game (the M0.2/M0.3/M2.1b gates' SOR2.BIN); the lifted code
 # is linked but unreached.
@@ -111,5 +116,12 @@ $(SH_BUILD_PATH)/nolto-%.o: %.c
 	@mkdir -p $(dir $@)
 	$(SH_CC) $(SH_CFLAGS) $(foreach specs,$(SH_SPECS),-specs=$(specs)) -fno-lto -c -o $@ $<
 
-$(SH_BUILD_PATH)/$(SH_PROGRAM).elf: $(NOLTO_OBJS)
+$(VDP_BOOT_OBJ):
+	@mkdir -p $(dir $@)
+	cd $(dir $@) && $(SH_AR) x $(YAUL_INSTALL_ROOT)/$(YAUL_ARCH_SH_PREFIX)/lib/libyaul.a vdp_init.o
+	$(SH_OBJCOPY) -R '.gnu.lto_*' -R '.gnu.debuglto_*' --redefine-sym ___vdp_init=_vdp_init_yaul \
+		--redefine-sym _cpu_dmac_memset=_vdp_init_clear $(dir $@)vdp_init.o $@
+	rm $(dir $@)vdp_init.o
+
+$(SH_BUILD_PATH)/$(SH_PROGRAM).elf: $(NOLTO_OBJS) $(VDP_BOOT_OBJ)
 endif

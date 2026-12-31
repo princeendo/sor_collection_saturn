@@ -1,0 +1,30 @@
+# M1.3-polish: the menu song and the loading screen (PAD_SHELF=1; a disc with SoR1's and
+# SoR2's packs and songs). The song starts by itself, Y stops and starts it, the Sound Room
+# and two launches interrupt it, and it is back each time. Then Y turns it off, and it is
+# still off after another game (exec_gate --flow menu).
+300:-         # the shelf settles, the song plays
+2:Y 60:-      # off
+2:Y 120:-     # on
+2:D 10:-
+2:A 60:-      # the Sound Room
+2:A 90:-      # a song there
+2:B 120:-     # out: the menu song again
+2:U 10:-
+2:A 40:-      # SoR1's launch card
+2:S           # play
+600:-         # SoR1 loads and runs
+40:SM         # soft return
+180:-         # the menu song again
+2:R 60:-      # SoR2
+2:A 40:-
+2:S
+600:-
+40:SM
+240:-
+2:Y 90:-      # off, for good
+2:L 60:-
+2:A 40:-
+2:S           # SoR1 again
+300:-
+40:SM
+240:-         # silent
