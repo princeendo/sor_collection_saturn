@@ -12,7 +12,7 @@
 - Review round 4 (three small issues, all confirmed): a sixth table read past its end (`$02D5CC`), one more call of Japan's `$028DE0`, 59 and not 60 waits shown in Japan. The queue is the same file.
 - Review round 5 was clean. Round 6 (three issues, all confirmed): the tables that lead to code are now compared whole (`sor3_tables.py`): kind `$76` has another handler in Japan, as `$68` has. 27 rows got the mark `cut`: a data table that was not compared to its end. New: Japan's player states `$44` and `$56` lead astray, and six rows of Japan's (391 instructions) hang on a list that nothing names. Europe's untested values are listed.
 - Review round 7 (two small issues, both confirmed): the comparison of the tables now also goes from Japan's side: 31 entries are Japan's alone, and three rows have a longer table there (`$013960` leads to 13 targets more). The queue is the same file.
-- Review rounds 8 and 9 (four small issues, all confirmed, texts only): `callers` does not show who jumps into a row (look in `tails`), four more `JMP (A6)` with their ways back, and Japan's six doubtful rows are lifted in their batches like the others. The queue is the same file.
+- Review rounds 8 to 10 (seven small issues, all confirmed, texts only): an instruction counts for the nearest entry before it among those whose code reaches it; `callers` does not show who jumps into a row (look in `tails`), four more `JMP (A6)` with their ways back, and Japan's six doubtful rows are lifted in their batches like the others. The queue is the same file.
 - Next: two reviewers; then `M4.2d-harness`.
 
 ## 2026-12-31 — M4.2a-image: room for *SoR3*'s larger program (Host, Emulator)

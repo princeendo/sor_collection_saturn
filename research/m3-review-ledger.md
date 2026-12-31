@@ -405,3 +405,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.2c-queue` | 7 | `cd4703f0` (branch) | 1 | 1 | No | Mended: the tables are compared from Japan's side too; four entries of the options screen named. The queue did not change |
 | `M4.2c-queue` | 8 | `20a03cc9` (branch, `main` merged in) | 0 | 1: this ledger gave round 6 a mend of round 3 | No | Mended |
 | `M4.2c-queue` | 9 | `dcbe8409` (branch) | 2: `callers` leaves out who jumps in; four `JMP (A6)` not named | 1: "lift the six last" against the queue | No | Mended in the record; the queue is the same file |
+| `M4.2c-queue` | 10 | `1b4e0574` (branch) | 0 | 3: `$01CC6C` in the wrong row, six and not five ways back in wave 9, the rule for whom an instruction counts | No | Mended, rows read from the manifest |
