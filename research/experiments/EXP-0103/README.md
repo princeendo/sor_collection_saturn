@@ -3,6 +3,7 @@
 - **Date** 2026-12-27
 - **Task** M3.3-stream (Colin: "On SoR2, the audio cut out in the first level", with a 4.5 s video)
 - **Evidence** Hardware for the symptom (one console, one clip); Host tests and Emulator for the repair. **The cause on the console is not known.**
+- **Console, 2026-12-30** (Hardware, `SOR1-M33E` by context): Colin: "SoR2 Stage 1 music plays fine now too." The block takes the pause before each read, for the games start. One report; whether a fault came up and was mended unheard is not known.
 
 ## Symptom (tier: Hardware)
 

@@ -3,7 +3,8 @@
 ## 2026-12-30 — M3.3-hardware: Colin accepts *SoR1* on the console (Hardware)
 
 - Colin: "SOR1 can finish fully with no issues. The audio, whether streamed or synth, works fine." `M3.3-hardware` and the roll-up `M3.3` are Done ([record](research/m3.3-hardware-signoff.md), which also lists what he did not report).
-- Still open on the console: *SoR2*'s Stage 1 music on `SOR1-M33E`. *SoR3* stays paused.
+- Later the same day: "SoR2 Stage 1 music plays fine now too." So a console takes the drive pause before each read. The cause of the earlier silence stays unknown.
+- Colin lifted *SoR3*'s pause. Next: `M4.1e-budget`, the planted mistakes and review round 28.
 
 ## 2026-12-28 — B3 compiler and SDK screen
 

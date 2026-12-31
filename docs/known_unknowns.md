@@ -496,7 +496,7 @@ On floor 0 stands door 9, at 904, behind such a stop too.
 
 ## Whether a console's CD block takes the pause that every read now begins with (M3.3-stream, 2026-12-28)
 
-**Open.** Since `M3.3-stream` every play begins with a pause of the drive (`0x11FF`, `0xFFFF`), and a play whose pause is refused fails ([EXP-0103](../research/experiments/EXP-0103/README.md), D-167). All reads go through it: directories,
+**Settled for one console (Hardware, 2026-12-30): the block takes the pause; on Colin's Saturn the games start and play from `SOR1-M33E`.** Since `M3.3-stream` every play begins with a pause of the drive (`0x11FF`, `0xFFFF`), and a play whose pause is refused fails ([EXP-0103](../research/experiments/EXP-0103/README.md), D-167). All reads go through it: directories,
 files, packs, music. The kits that read on Colin's console sent that command only in a try without the filter's range, and no run is known to have needed one. A block that refuses only the pause would read nothing, and no game would
 start: in the Host model a whole read then fails after four tries in 2.1 s, `CD read failed: 0 FF00 0041`. There is no sign of such a block; Mednafen's takes the pause.
 

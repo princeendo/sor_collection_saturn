@@ -3,14 +3,13 @@
 ## Current State — Native Collection Execution Plan (2026-12-12)
 
 **Start here:** Read [docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md) before writing code.
-**SDK comparison, 2026-12-28.** [B3 first pass](research/experiments/EXP-0104/README.md) keeps Yaul -O2. Janus failed five units. Keep Chevoz for isolated probes. Linked scenes and console timings remain open. SoR3 stays paused.
+**SDK comparison, 2026-12-28.** [B3 first pass](research/experiments/EXP-0104/README.md) keeps Yaul -O2. Janus failed five units. Keep Chevoz for isolated probes. Linked scenes and console timings remain open.
 
 
 **2026-12-28 planning handoff.** [Stock Saturn execution checklist](docs/superpowers/plans/2026-12-28-sor3-stock-saturn.md) covers the SDK comparison, budget round 28, packs, native link and console validation. Start with B1 on the budget branch when work resumes.
 
-**Paused 2026-12-27 (Colin): no new *SoR3* work until he says so.** He is looking into SDKs that may improve performance, and wants to
-follow those before *SoR3*'s development goes deep. `M3.3-stream` (the streamed music recovers after a disc fault) and
-`M1.3-polish` (menu music, loading screen) are on `main`; the console kit `SOR1-M33E` has both. Work stops here until Colin says so.
+**Resumed 2026-12-30 (Colin: "Go ahead and start on SoR3").** The pause of 2026-12-27 is over. The SDK screen
+([EXP-0104](research/experiments/EXP-0104/README.md)) keeps Yaul at `-O2`, so the budget's figures stand. Order: budget, packs, songs, disc, then `M4.2`.
 *SoR3*'s open work is on branches, not on `main`; their rows and records there are newer than the rows below:
 - `m41-budget`: `M4.1e-budget`, round 27's points mended and the code swept for missing data; round 28 to come. The top of its record has the next step and which
   figures an SDK can change. It merges first.
@@ -19,7 +18,7 @@ follow those before *SoR3*'s development goes deep. `M3.3-stream` (the streamed 
   `local/m41-audio/streams` by those in `build/m41g-streams/new/AUDIO` on Colin's Mac (then renew the homelab's `shared-local/`).
 - `m41-disc`: `M4.1f-disc`, review gate met; merges after the packs.
 
-**Update 2026-12-30:** Colin accepted *SoR1* on his console: "SOR1 can finish fully with no issues. The audio, whether streamed or synth, works fine." `M3.3-hardware` and `M3.3` are Done ([record](research/m3.3-hardware-signoff.md)). *SoR2*'s Stage 1 music on the new kit is not reported yet (`M2.3-hardware`). *SoR3* stays paused.
+**Update 2026-12-30:** Colin accepted *SoR1* on his console: "SOR1 can finish fully with no issues. The audio, whether streamed or synth, works fine." `M3.3-hardware` and `M3.3` are Done ([record](research/m3.3-hardware-signoff.md)). Of *SoR2* he said: "SoR2 Stage 1 music plays fine now too." (`M2.3-hardware` stays his to close).
 
 **Update 2026-12-26:** *SoR1* runs natively from its title to both endings in Mednafen (`M3.3-emulator` Done). `M3.3-hardware` was then Ready for sign-off:
 Colin's console run from `build/hardware-m33e-sor1/README.txt` (`SOR1-M33E`, staged 2026-12-28). On an earlier kit, `SOR1-M33B`, he played *SoR2* through with no slowdown (4 MiB cartridge) and *SoR1* up to just before the final boss. *SoR3* has begun (`M4.1a-ref`, `M4.1b-editions`), as Colin asked on 2026-12-25.
