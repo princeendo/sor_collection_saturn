@@ -1,6 +1,7 @@
 /*
  * @try D0.w=0..3
- * @try D0.w=? x100
+ * @try D0.w=17
+ * @try D0.w=4A..78/2E
  * @mutant n = (int16_t) => n = (uint16_t)
  * @mutant n = (int16_t) => n = (uint8_t)
  * @mutant += 6u) { => += 4u) {

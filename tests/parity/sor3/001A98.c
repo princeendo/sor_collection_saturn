@@ -11,7 +11,7 @@
  * @try A0+12.l!=0 A0+2.w=240..2C0/40 A0+1E.b=10..18/8 A0+5B.b=0..1
  * @try A0+12.l!=0 A0+2.w=FF00..FF08/8 A0+1E.b=10
  * @try A0+12.l!=0 A0+2.w=100 A0+6.w=FE00..FF00/40 A0+1E.b=10 A0+5B.b=0
- * @try A0+12.l!=0 A0+1C.w=FF00..FFFE/2 A0+1E.b=10
+ * @try A0+12.l!=0 A0+12.l+=1000 A0+1C.w+=F000 A0+1E.b=10
  * @try A0+12.l!=0 A0+1E.b=0..F
  * @mutant (int16_t)y > 0x200 => y > 0x200
  * @mutant (uint32_t)(int16_t)sor3_r16(object + 0x1Cu) => sor3_r16(object + 0x1Cu)

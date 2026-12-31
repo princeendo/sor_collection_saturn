@@ -298,6 +298,9 @@ def test_each_wait_is_compared(tried) -> None:  # type: ignore[no-untyped-def]
 
 
 def test_both_ways_of_a_branch(tried) -> None:  # type: ignore[no-untyped-def]
+    # Added to what is there: 1 - 1.
+    less = tried(0x1240, [1], "--try", "-", "D0.w+=FFFF")
+    assert less[0] and "001242>001246" in less[2]
     ways = {"001242>001244", "001242>001246"}
     assert tried(0x1240, [0])[2] & ways == {"001242>001246"}
     assert tried(0x1240, [0, 3])[2] >= ways

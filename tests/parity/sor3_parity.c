@@ -711,7 +711,8 @@ static uint32_t random32(void) {
 
 /* One value of a --try: TARGET.SIZE=VALUE, all hexadecimal. TARGET is D3, A0, FFF705 or
  * A0+4E (work RAM where A0 points); SIZE b, w or l. VALUE is a number, LO..HI or LO..HI/STEP
- * (each value in turn, with each of the others), or ? (random). TARGET.SIZE!=VALUE leaves out the
+ * (each value in turn, with each of the others), or ? (random). TARGET.SIZE+=VALUE adds to what is
+ * there, so that a pointer into the cartridge can move in every edition. TARGET.SIZE!=VALUE leaves out the
  * states in which it has that value (before the others are set). */
 typedef struct {
     int reg;         /* 0-15, -1 none: work RAM at `at`, plus register `base` if not -1 */
@@ -719,7 +720,7 @@ typedef struct {
     uint32_t at;
     unsigned size;
     uint32_t lo, hi, step;
-    bool random, unless;
+    bool random, unless, add;
 } set_t;
 
 static set_t set_parse(const char *s, size_t n) {
@@ -730,7 +731,8 @@ static set_t set_parse(const char *s, size_t n) {
     char *eq = strchr(text, '=');
     set_t v = {.reg = -1, .base = -1, .step = 1u};
     v.unless = eq != NULL && eq != text && eq[-1] == '!';
-    if (v.unless) memmove(eq - 1, eq, strlen(eq) + 1u), eq--;
+    v.add = eq != NULL && eq != text && eq[-1] == '+';
+    if (v.unless || v.add) memmove(eq - 1, eq, strlen(eq) + 1u), eq--;
     if (eq == NULL || eq - text < 3 || eq[-2] != '.') goto bad;
     v.size = eq[-1] == 'b' ? 1u : eq[-1] == 'w' ? 2u : eq[-1] == 'l' ? 4u : 0u;
     if (v.size == 0u) goto bad;
@@ -766,7 +768,16 @@ bad:
     exit(2);
 }
 
+static uint32_t get_value(const set_t *v, const replay_state_t *s) {
+    if (v->reg >= 0) return reg_get(s, (unsigned)v->reg) & (0xFFFFFFFFu >> (32u - 8u * v->size));
+    const uint32_t at = v->at + (v->base < 0 ? 0u : reg_get(s, (unsigned)v->base));
+    uint32_t is = 0u;
+    for (unsigned i = 0; i < v->size; i++) is = is << 8 | s->wram[(at + i) & 0xFFFFu];
+    return is;
+}
+
 static void set_apply(const set_t *v, uint32_t value, replay_state_t *s) {
+    if (v->add) value += get_value(v, s);
     if (v->reg >= 0) {
         uint32_t *const r = v->reg < 8 ? &s->d[v->reg] : &s->a[v->reg - 8];
         const uint32_t mask = v->size == 4u ? 0xFFFFFFFFu : v->size == 2u ? 0xFFFFu : 0xFFu;
@@ -775,14 +786,6 @@ static void set_apply(const set_t *v, uint32_t value, replay_state_t *s) {
     }
     const uint32_t at = v->at + (v->base < 0 ? 0u : v->base < 8 ? s->d[v->base] : s->a[v->base - 8]);
     for (unsigned i = 0; i < v->size; i++) s->wram[(at + i) & 0xFFFFu] = (uint8_t)(value >> 8u * (v->size - 1u - i));
-}
-
-static bool has_value(const set_t *v, const replay_state_t *s) {
-    if (v->reg >= 0) return ((reg_get(s, (unsigned)v->reg) ^ v->lo) & (0xFFFFFFFFu >> (32u - 8u * v->size))) == 0u;
-    const uint32_t at = v->at + (v->base < 0 ? 0u : reg_get(s, (unsigned)v->base));
-    uint32_t is = 0u;
-    for (unsigned i = 0; i < v->size; i++) is = is << 8 | s->wram[(at + i) & 0xFFFFu];
-    return is == v->lo;
 }
 
 typedef struct {
@@ -819,7 +822,7 @@ static void try_out(const captures_t *from, const char *text) {
     size_t fits = 0u;
     for (size_t c = 0; c < from->count; c++) {
         bool out = false;
-        for (size_t i = 0; i < count; i++) out = out || (sets[i].unless && has_value(&sets[i], &from->at[c]));
+        for (size_t i = 0; i < count; i++) out = out || (sets[i].unless && get_value(&sets[i], &from->at[c]) == sets[i].lo);
         if (!out) fit[fits++] = &from->at[c];
     }
     const size_t most = fits < TRY_CAPTURES ? fits : TRY_CAPTURES;

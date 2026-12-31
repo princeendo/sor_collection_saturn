@@ -4,8 +4,8 @@ instruction of the queue's rows that the file has tags of (M4.2).
     ./invenv.sh python -m tools.saturn.sor3_size FOLDER
 
 LTO merges all files, so a symbol of the program goes to the file whose assembly has its
-label; one that was inlined away is part of the symbol that has it. A tagged routine that
-has no symbol is named: a lifted caller must have it inlined.
+label; one that was inlined away is part of the symbol that has it. A tagged routine
+that has no symbol is named: a lifted caller must have it inlined.
 """
 
 import re
