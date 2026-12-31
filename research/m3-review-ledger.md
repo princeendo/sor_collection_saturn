@@ -403,4 +403,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.2c-queue` | 5 | `b2941ec8` (branch) | 0 | 0 | Yes (1 in all) | Nothing to mend |
 | `M4.2c-queue` | 6 | `b2941ec8` (branch) | 1 | 2 | No | Mended: kind `$76` and tables cut at a name (mark `cut`); which runs the scripts' hashes belong to; Europe's untested values |
 | `M4.2c-queue` | 7 | `cd4703f0` (branch) | 1 | 1 | No | Mended: the tables are compared from Japan's side too; four entries of the options screen named. The queue did not change |
-| `M4.2c-queue` | 8 | `20a03cc9` (branch, `main` merged in) | 0 | 1: this ledger gave round 6 a mend of round 3 | No | |
+| `M4.2c-queue` | 8 | `20a03cc9` (branch, `main` merged in) | 0 | 1: this ledger gave round 6 a mend of round 3 | No | Mended |
+| `M4.2c-queue` | 9 | `dcbe8409` (branch) | 2: `callers` leaves out who jumps in; four `JMP (A6)` not named | 1: "lift the six last" against the queue | No | Mended in the record; the queue is the same file |
