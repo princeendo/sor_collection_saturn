@@ -87,6 +87,17 @@ for Mednafen's full cache emulation. See
 [EXP-0035](../research/experiments/EXP-0035/hwcost.md) for the rows,
 hashes and emulator results.
 
+## Span bench
+
+```sh
+./saturn/spanbench/build.sh
+```
+
+This times *SoR3*'s search in its list of spans and a line of Low WRAM. The
+list is made at the build from `tools/pack/sor3_layout.json` and is not in
+git. Run it with `tools/saturn/run_bench.sh` as in the
+[record](../research/m4.2b-speed.md).
+
 ## Converting ISO/CUE to MODE1/2352 BIN/CUE
 
 Yaul emits `MODE1/2048` `.iso`/`.cue` pairs. ODEs such as the Satiator

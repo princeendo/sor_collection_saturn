@@ -1,0 +1,239 @@
+"""The span bench (M4.2b, saturn/spanbench): its list, and what its prices mean.
+
+    ./invenv.sh python -m tools.saturn.spanbench list OUT.h   # for the build
+    ./invenv.sh python -m tools.saturn.spanbench lines BUILD/saturn-spanbench.dis
+    ./invenv.sh python -m tools.saturn.spanbench table S L    # measured cycles
+
+`list` writes the list of the uncompressed spans of the place with the longest
+one, from tools/pack/sor3_layout.json, and the starts whose search takes the most
+steps. `table` puts the two prices, rounded to whole cycles, into the formula of
+the M4.2 card in docs/agent_execution_plan.md and compares each share of a frame
+with the share at the limits; it exits 1 at a miss. The setup and the result are
+in research/m4.2b-speed.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+from bisect import bisect_left
+from collections.abc import Iterable, Mapping, Sequence
+from fractions import Fraction
+from pathlib import Path
+from typing import Any
+
+from tools.pack.sor3_budget import Span, shape_of, span_list
+
+ROOT = Path(__file__).resolve().parents[2]
+LAYOUT = ROOT / "tools/pack/sor3_layout.json"
+BUDGET = ROOT / "research/m4.1e-sor3-budget.json"
+# The largest list, as the card names it: 4.7, Japan, Axel and Blaze, with the songs.
+EDITION, PLACE, PLAYERS, SPANS, TARGETS, STEPS = "jp", "4.7", ("6", "8"), 1002, 114, 6
+ENTRY = 12  # bytes in the list for a span
+PAGE = 12  # bits
+LINE = 16  # bytes in a line of the cache
+FRAME = 447_900  # SH-2 cycles of a frame of play
+LIMIT_S, LIMIT_L = 258, 50
+CAREFUL_S = 234  # over it a console 10% slower than the emulator would miss
+ART_COPY = "3.2"  # its lines are left out of the most: it copies art there
+# In "reads": the sum of a frame's lines, with the driver's; behind it the most lines
+# in one frame, the sum of the searches and the most searches.
+MODES = {"Streamed": 15, "Synthesized": 21}
+
+
+def spans_of(layout: Mapping[str, Any]) -> list[Span]:
+    """The list as the budget's crowd() makes it."""
+    edition = layout["editions"][EDITION]
+    place = edition["places"][PLACE]
+    kinds = {*place["kinds"], *PLAYERS}
+    own = [
+        *edition["core"],
+        *edition["songs"],
+        *place["other_art"],
+        *place["data"],
+    ]
+    tables = [
+        shape_of([*t["art"], *t["animations"]])
+        for key, t in edition["kinds"].items()
+        if kinds & set(key.split())
+    ]
+    return span_list([shape_of(own), *tables])
+
+
+def search(starts: Sequence[int], address: int) -> tuple[int, int, list[int]]:
+    """The entries that a lookup of this address may halve, from the one before the
+    page's first to the page's last, and those that it reads, halving them as
+    sat_spak_lookup_range does."""
+    page = address >> PAGE
+    first = max(bisect_left(starts, page << PAGE) - 1, 0)
+    end = bisect_left(starts, (page + 1) << PAGE)
+    low, high, read = first, end, []
+    while low < high:
+        middle = (low + high) >> 1
+        read.append(middle)
+        if starts[middle] <= address:
+            low = middle + 1
+        else:
+            high = middle
+    return first, end, read
+
+
+def longest(starts: Sequence[int]) -> tuple[int, list[tuple[int, int, int]]]:
+    """The most steps, and each start that needs them, its entries' first and end."""
+    found = [(a, *search(starts, a)) for a in starts]
+    most = max(len(read) for *_, read in found)
+    return most, [(a, i, n) for a, i, n, read in found if len(read) == most]
+
+
+def lines_read(starts: Sequence[int], address: int) -> int:
+    """Cache lines of the list, on a line's start, that a search for a start reads:
+    the address of each entry halved, and all of the one found."""
+    *_, read = search(starts, address)
+    at = bisect_left(starts, address) * ENTRY
+    return len(
+        {i * ENTRY // LINE for i in read} | {(at + k) // LINE for k in (0, 4, 8)}
+    )
+
+
+def header(spans: Sequence[Span]) -> str:
+    """spans.h. A span's third word is an address in Low WRAM, one span behind the
+    other: not where the packs will have it. The lookup returns it and reads nothing
+    there."""
+    starts = [a for a, _ in spans]
+    steps, targets = longest(starts)
+    entries, where = [], 0x00200000
+    for a, b in spans:
+        entries.append(
+            f"    {{ 0x{a:06X}u, {b - a}u, (const uint8_t *)0x{where:08X} }},"
+        )
+        where += b - a
+    wanted = [
+        f"    {{ 0x{a:06X}u, &k_spans[{i}], {(n - i) * ENTRY + LINE - 1}u }},"
+        for a, i, n in targets
+    ]
+    body = "\n".join(
+        [
+            f"enum {{ SPANS = {len(spans)}, TARGETS = {len(targets)}, "
+            f"STEPS = {steps} }};",
+            f"static const sor3_span_t k_spans[SPANS] __aligned({LINE}) = {{",
+            *entries,
+            "};",
+            "static const target_t k_targets[TARGETS] = {",
+            *wanted,
+            "};",
+        ]
+    )
+    name = hashlib.sha256(body.encode()).hexdigest()[:16].upper()
+    return (
+        "/* Generated by tools/saturn/spanbench.py. Extracted data: never commit. */\n"
+        f'#define SPANS_ID "{name}"\n{body}\n'
+    )
+
+
+def code_lines(disassembly: str, name: str) -> tuple[int, int]:
+    """Bytes of a function with its constants, and the cache lines that they lie in."""
+    found = re.search(
+        rf"^([0-9a-f]+) <{re.escape(name)}>:\n((?:.*\S.*\n)+)", disassembly, re.M
+    )
+    if not found:
+        raise SystemExit(f"{name}: not in the disassembly")
+    start = int(found[1], 16)
+    last = re.findall(r"^\s*([0-9a-f]+):\t((?:[0-9a-f]{2} )+)", found[2], re.M)[-1]
+    end = int(last[0], 16) + len(last[1].split())
+    return end - start, (end - 1) // LINE - start // LINE + 1
+
+
+def counts(places: Mapping[str, Any], at: int) -> tuple[Fraction, Fraction, int, int]:
+    """Searches and lines a frame, then the most searches and the most lines."""
+    rows = {k: v["reads"] for k, v in places.items() if "reads" in v}
+    frames = sum(r[0] for r in rows.values())
+    return (
+        Fraction(sum(r[at + 2] for r in rows.values()), frames),
+        Fraction(sum(r[at] for r in rows.values()), frames),
+        max(r[at + 3] for r in rows.values()),
+        max(r[at + 1] for k, r in rows.items() if k != ART_COPY),
+    )
+
+
+def share(
+    searches: Fraction | int, lines: Fraction | int, s: int, line: int
+) -> Fraction:
+    return (searches * Fraction(s) + lines * Fraction(line)) / FRAME
+
+
+def table(budget: Mapping[str, Any], s: int, line: int) -> tuple[list[str], bool]:
+    """The card's table at these prices, and whether no share is over the limits'."""
+    names = {"us": "USA", "jp": "Japan", "eu": "Europe"}
+    limit, now = f"{LIMIT_S} and {LIMIT_L}", f"{s} and {line}"
+    out = [
+        f"| Edition, audio mode | Searches, lines a frame | Average at {limit} | "
+        f"at {now} | Most searches, lines | Worst at {limit} | at {now} | |",
+        "| --- | --- | ---: | ---: | --- | ---: | ---: | --- |",
+    ]
+    good = True
+    for edition, name in names.items():
+        for mode, at in MODES.items():
+            searches, lines, most, most_lines = counts(
+                budget["editions"][edition]["places"], at
+            )
+            pairs = ((searches, lines), (most, most_lines))
+            limits = [share(a, b, LIMIT_S, LIMIT_L) for a, b in pairs]
+            here = [share(a, b, s, line) for a, b in pairs]
+            passed = all(x <= y for x, y in zip(here, limits, strict=True))
+            good &= passed
+            out.append(
+                f"| {name}, `{mode}` | {float(searches):.1f}, {float(lines):.1f} | "
+                f"{float(limits[0]):.1%} | {float(here[0]):.2%} | "
+                f"{most}, {most_lines} | {float(limits[1]):.1%} | "
+                f"{float(here[1]):.2%} | {'pass' if passed else 'MISS'} |"
+            )
+    return out, good
+
+
+def whole(cycles: str) -> int:
+    """Rounded to whole cycles, a half upwards."""
+    return int(Fraction(cycles) + Fraction(1, 2))
+
+
+def main(argv: Iterable[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("list").add_argument("out", type=Path)
+    commands.add_parser("lines").add_argument("disassembly", type=Path)
+    prices = commands.add_parser("table")
+    prices.add_argument("s")
+    prices.add_argument("line", metavar="l")
+    args = parser.parse_args(None if argv is None else list(argv))
+    if args.command == "list":
+        spans = spans_of(json.loads(LAYOUT.read_text()))
+        starts = [a for a, _ in spans]
+        steps, targets = longest(starts)
+        if (len(spans), len(targets), steps) != (SPANS, TARGETS, STEPS):
+            raise SystemExit(
+                f"{len(spans)} spans, {len(targets)} of {steps} steps: not the card's"
+            )
+        lines = sum(lines_read(starts, a) for a, *_ in targets)
+        args.out.write_text(header(spans))
+        print(
+            f"{len(spans)} spans; {len(targets)} starts of {steps} steps in "
+            f"{len({a >> PAGE for a, *_ in targets})} pages, "
+            f"{lines / len(targets):.2f} lines of the list each"
+        )
+        return 0
+    if args.command == "lines":
+        size, lines = code_lines(args.disassembly.read_text(), "_sor3_data")
+        print(f"_sor3_data: {size} B with its constants, in {lines} lines")
+        return 0
+    s, line = whole(args.s), whole(args.line)
+    rows, good = table(json.loads(BUDGET.read_text()), s, line)
+    print("\n".join(rows))
+    print(f"\nS = {s}, L = {line}: {'pass' if good else 'MISS'}")
+    if s > CAREFUL_S:
+        print(f"S is over {CAREFUL_S}: a console 10% slower would miss")
+    return 0 if good else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

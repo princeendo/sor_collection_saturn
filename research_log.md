@@ -1,5 +1,12 @@
 # Research Log
 
+## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)
+
+- [Record](research/m4.2b-speed.md). One longest search with a cold list costs 232.70 cycles (limit 258), a line of Low WRAM 49.00 more than one of High WRAM (limit 50). The first run decided. Of a frame that is 3.5 to 4.0% on average and at most 17.6% (Modelled from the budget's counts); no share is over its limit, so the lift need not stop for speed.
+- `saturn/spanbench/` holds the bench, `tools/saturn/spanbench.py` makes its list and the table. It is ready for the next console kit. A first image was not run: link-time optimization had moved Yaul's purge into the cached loop (D-170).
+- The pass holds for this search only, over one aligned list of 12 B entries. Two reviewers timed *SoR2*'s `sat_spak_lookup_range` in the same bench: 404 cycles, 381 to 390 inline, a clear miss. The `M4.2` card now forbids it for the lifted code.
+- Open: a console, and cold code ([known unknowns](docs/known_unknowns.md)).
+
 ## 2026-12-31 — M4.1g-songs: `main` with the packs and the disc merged in (Saturn emulator)
 
 - [Record](research/m4.1g-sor3-songs.md), section 2. Review round 3 was clean. The player, its driver and the streams did not change with the merge; `sat_pak.c` did, but only in how it lists directories. `S3_12` and `S3_1C` run again on it pass on both cart settings.
