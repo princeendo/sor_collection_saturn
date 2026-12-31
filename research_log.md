@@ -1,5 +1,11 @@
 # Research Log
 
+## 2026-12-31 — M2.3-demo-halt: *SoR2* stopped at its own demo (Host, Emulator)
+
+- [Record](research/m2.3-demo-halt.md), D-173. Launched and left alone, `SOR2.BIN` halted at frame 5,195: the demo names its player, Axel, and sends his tiles in the same frame, and the residency rule answered the miss with a read over the next frames. It now reads at once.
+- Every edition had it, both sound modes, both cart settings; also the demo after a game over in Stage 1 without Axel. The host run had not seen it because it brought the packs up to date before the VBlank handler, the Saturn after it. It has the Saturn's order now, and three demo routes.
+- The demo then equals the reference on the host at every tick, and in Mednafen in picture and work RAM. Open: a console, and a new kit (the program has had the fault since 2026-12-09).
+
 ## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)
 
 - [Record](research/m4.2b-speed.md). One longest search with a cold list costs 232.70 cycles (limit 258), a line of Low WRAM 49.00 more than one of High WRAM (limit 50). The first run decided. Of a frame that is 3.5 to 4.0% on average and at most 17.6% (Modelled from the budget's counts); no share is over its limit, so the lift need not stop for speed.

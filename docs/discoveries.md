@@ -2331,3 +2331,11 @@ Both GCC 14 header configurations produced the same -O2 pack probe image.
 **Confirmed (Host: disassembly of two builds with the pinned Yaul).** `cpu_cache_area_purge` is marked `__uncached_function` and lies at `0x2602A0B6` in the bench's image, so that it runs past the cache. Called directly, it was copied into the caller at `0x06004A0C` instead, and ran from the cache there: the mark is a section, and a copy in the caller does not keep it.
 A call through a `volatile` pointer keeps it uncached (`k_purge` in `saturn/spanbench/main.c`). Code that relies on such a function running uncached must look at the disassembly. Whether the finished games have such copies was not looked at.
 **Confirmed (Saturn emulator, full cache emulation).** The function does clear the lines it is given: 114 searches in a purged list cost 34.7 cycles more each than in a warm one, 6.6 for each line read. Record: [m4.2b-speed.md](../research/m4.2b-speed.md).
+
+## D-173 — *SoR2*'s demo changes a player's character in a stage that is under way, and the packs came too late (M2.3-demo-halt, 2026-12-31)
+
+**Confirmed (Host and Saturn emulator).** The attract demo's mode begins with both players' work RAM clear, so the residency rule loads Stage 1 and Max (kind 0). Three ticks later the set-up (`$005E74`) names Axel, and the VBlank handler of the same frame sends 1,056 B of his art from `$084CD0`.
+The rule took the change for a join in the middle of a stage and answered the miss with a read over frames, so the read found nothing: `no pack $084CD0`, the halt screen, at frame 5,195 of a game that nobody touches. All editions, both sound modes, with and without the cartridge, since `507cc055` (2026-12-09).
+A demo passes if Axel is still loaded from a game before, or if that game ended past Stage 1.
+**Repaired:** on a miss nothing is read over frames. **Rule for the next game:** a host model must bring its packs up to date where the Saturn does, after the VBlank handler; one step earlier hid this. *SoR1* reads all its packs at boot and does not have the fault.
+**Not covered:** a console. Record: [m2.3-demo-halt.md](../research/m2.3-demo-halt.md).

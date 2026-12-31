@@ -181,7 +181,8 @@ Other phases, from the other routes:
   the display is off. The demo writes the players' kinds 3 ticks after its
   mode. A hook at the mode change would read `P_MAX` (kind 0) for nothing
   (157,696 B in this replay). The hook must run after the demo set-up
-  writes the kinds (`$0060D6`).
+  writes the kinds (`$0060D6`). (`M2.3-load` ran it at the mode change, and
+  the game halted there: [m2.3-demo-halt.md](m2.3-demo-halt.md), 2026-12-31.)
 - **Mid-stage join** (`p2-join`): player 2 presses Start at 2161, and the
   picker opens on Blaze, already in slot 2. The cursor moves to Skate at
   2273, and the first Skate art read is at 2340: **67 ticks**, all in live

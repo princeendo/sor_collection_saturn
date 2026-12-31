@@ -76,8 +76,8 @@ static void boot(void) {
 }
 
 /* The demo as the frames have it: its mode with the players cleared, the
- * update, then its set-up (Axel and Max, $0060D6) and in the same frame the
- * handler's DMAs, before the next update. */
+ * update, then its set-up (Axel; player 2's kind stays 0, Max, and is out of the
+ * game) and in the same frame the handler's DMA, before the next update. */
 static void demo(const char *what) {
     state(MODE_TITLE, 0, 0, 0, 0, 0);
     (void)sor2_res_update();
@@ -85,7 +85,6 @@ static void demo(const char *what) {
     (void)sor2_res_update();
     state(MODE_DEMO, 0, 2, 0x32, 0, 0);
     art(AXEL, what);
-    art(MAX, what);
     (void)sor2_res_update();
 }
 
