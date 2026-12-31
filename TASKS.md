@@ -1,5 +1,9 @@
 # Research and Development Tasks
 
+**2026-12-31 Saturn toolchain.** [Full development disc](docs/building.md#full-development-disc)
+built on Apple Silicon and reached the launcher in stock-memory Mednafen.
+SoR3 remains a stub. No change to gameplay or hardware acceptance gates.
+
 **2026-12-31 host validation.** Resolved the [macOS sanitizer startup timeout](docs/project_checks.md#macos-sanitizer-startup-timeout)
 in the project environment. All 1,113 tests passed with LLVM 23.1.8 and ymfm.
 

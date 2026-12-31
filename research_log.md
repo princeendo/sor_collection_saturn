@@ -1,5 +1,34 @@
 # Research Log
 
+## 2026-12-31 — Apple Silicon collection build (Host and Saturn emulator)
+
+At dcd6f53e on macOS 26.5.2 arm64, followed [the build steps](docs/building.md)
+with Colima 0.10.3 VZ/Rosetta, Docker Engine 29.5.2, pinned Yaul 1.0.0
+GCC 11.2.0 and container xorriso 1.5.4. Doctor passed. A direct -m2 -mb
+probe produced a big-endian SuperH object. Boot diagnostic matched EXP-0003.
+All six inputs, artwork and existing 77 streams came from verified private
+inputs. No fresh music render. The three pack flags and AUDIO_DIR enabled
+the complete development image. SoR3 pack readback passed for US, JP and EU.
+
+Host xorriso 1.5.8.pl02 extracted the 366,704,640-byte ISO. Its tree matched
+staging. Checked both manifest CRCs, sizes and CRCs for all four programs
+and 140 assets, eight present editions and five playable flags. Both SHA-256
+lists, raw sector verification and all 179,055 ISO payload comparisons passed.
+ISO SHA-256 `48c03430c779d73a3f5d5e44db37a202ae5fa27cf62da1cc6e838522f540eb95`.
+Kept images, staged disc, maps and logs. Removed readback, compilation scratch
+and verified duplicate pack trees. Rechecked both checksum lists.
+
+Warnings remain. Host sn76489.o targets macOS 26.0 while linked for 15.5.
+GCC reports possible fallthrough in sor1_b54, signedness in sor2_draw and
+sor2_item_pass and unused constants in sor2_sat_main. The linker reports
+backward movement before .bss. The script places .uncached at a high alias.
+llvm-readelf -l showed ordered, non-overlapping physical LOAD segments for
+all four ELFs within High WRAM. SoR2 ended highest at 0x060f7a40.
+
+Mednafen 1.32.1, muted run_bench.sh, -ss.cart none, NA region, 24 wall
+seconds: final frame showed the launcher shelf with SoR1 USA selected and
+SoR3 locked. This checks boot only. No gameplay, timing or hardware claim.
+
 ## 2026-12-31 — Sanitizer startup and complete host suite (Host)
 
 macOS 26.5.2 arm64, Python 3.12.7, pytest 9.2.0. Apple Clang 17's
