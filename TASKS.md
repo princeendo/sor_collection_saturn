@@ -20,6 +20,11 @@ Keep the active SoR3 packs, reference runs and hardware kits intact.
 - `M4.1g-songs` is Done and on `main` since 2026-12-31 (5 review rounds): all 34 songs pass in Mednafen on both cart settings. Nobody has listened to them. With it `M4.1` is Done.
 - `M4.1f-disc` is Done and on `main` since 2026-12-31 (12 review rounds): discs with 45 songs or more need no filler, and Japan's cartridge alone has its samples.
 
+**Paused 2026-12-31, 12:40 CST, at the weekly usage limit; goes on after the reset (2027-01-01, 13:00 CST).** Next, in this order:
+1. `M2.3-demo-halt` (branch `sor2-demo-halt`): round 1's five findings are mended at `8c190711`; run round 2 with the same two reviewers. Then merge, and build a new *SoR2* console kit.
+2. `M4.2d-harness` (branch `m42-harness`, `f2aac308`): round 2's ten findings, in the untracked `local/m42d-keep/round2-issues.md`, go to the author; then round 3.
+3. At the harness's close: a task for the Nemesis code table (`$FFF800`), which must be done before batch 24 of the lift.
+
 **Update 2026-12-30:** Colin accepted *SoR1* on his console: "SOR1 can finish fully with no issues. The audio, whether streamed or synth, works fine." `M3.3-hardware` and `M3.3` are Done ([record](research/m3.3-hardware-signoff.md)). Of *SoR2* he said: "SoR2 Stage 1 music plays fine now too." (`M2.3-hardware` stays his to close).
 
 **Update 2026-12-26:** *SoR1* runs natively from its title to both endings in Mednafen (`M3.3-emulator` Done). `M3.3-hardware` was then Ready for sign-off:
