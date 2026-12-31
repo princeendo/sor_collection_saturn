@@ -51,6 +51,40 @@ static sor_fiber_t s_fiber;
 /* The game's frame counter lives in the Genesis work RAM image. */
 #define GAME_FRAME (*(volatile uint32_t *)(void *)&g_wram[0])
 
+#ifdef SOR_IMAGE_PAD
+/* A large image: words that all differ (a generator of period 2^32), at its very end. */
+#define PAD_STR_(x) #x
+#define PAD_STR(x) PAD_STR_(x)
+__asm__(".section .uncached.image_pad,\"ax\",@progbits\n\t.align 2\n\t.global _k_image_pad\n_k_image_pad:\n"
+    "\t.set image_pad_x, 1\n\t.rept (" PAD_STR(SOR_IMAGE_PAD) ") / 4\n"
+    "\t.set image_pad_x, (image_pad_x * 1664525 + 1013904223) & 0xFFFFFFFF\n\t.long image_pad_x\n\t.endr\n"
+    "\t.previous\n");
+extern const uint8_t k_image_pad[];
+#endif
+
+/* The image as the switch copied it: read past the cache, against the manifest's CRC. The start
+ * code calls what lies in .ctor (sor.x) after it clears .bss and before Yaul's own start, which
+ * writes .data. */
+__attribute__((section(".ctor"), used)) static void
+self_check(void)
+{
+    const boot_handoff_t *const h = sat_exec_handoff();
+    sat_diag_t *const d = sat_diag();
+#ifdef SOR_IMAGE_PAD
+    __asm__ volatile("" : : "r"(k_image_pad)); /* kept by the linker */
+#endif
+    if (d->magic != SAT_DIAG_MAGIC || !boot_handoff_valid(h) || h->target != SOR_GAME_ID) {
+        return;
+    }
+    const exec_file_loc_t *const me = &h->bins[SOR_GAME_ID];
+    const uint8_t *image = (const uint8_t *)(SAT_EXEC_LOAD_ADDR | SAT_UNCACHED);
+    __asm__("" : "+r"(image)); /* a fixed address, not an object GCC can size */
+    d->self_bytes = me->byte_size;
+    d->self_crc = sat_crc32(image, me->byte_size);
+    d->self_checks++;
+    d->self_bad += d->self_crc != me->crc32;
+}
+
 void
 user_init(void)
 {

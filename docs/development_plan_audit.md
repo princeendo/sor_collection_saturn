@@ -77,7 +77,7 @@ Distinguishing **Verified facts** (directly inspected/run at `1042f08`), **Recor
   - *SoR2* offline packing & stream rendering: `tools.pack.pack_sor2`, `tools.pack.render_bgm_streams`.
   - Static enumeration, coverage & queue generation: `tools.decomp.callgraph`, `tools.decomp.verify_coverage`, `tools.decomp.sor2_m22b`, `tools.decomp.sor2_m22c`.
   - Host ASan/UBSan subroutine parity & integrated tick-exact runner: `tests/parity/sor2_parity.sh`, `tests/parity/sor2_native_run.sh`.
-  - Saturn Docker Yaul ISO/BIN builder: `saturn/disc/build_collection.sh` (`footprint.x` enforces `__end <= 0x060F8000` and BIN `<= 400 KiB`, plus symbol/map scan banning 68000 runtime objects).
+  - Saturn Docker Yaul ISO/BIN builder: `saturn/disc/build_collection.sh` (`footprint.x` enforces `__end <= 0x060F8000` and BIN `<= 400 KiB`, `SOR3.BIN` `<= 847,872 B` since `M4.2a-image`, plus symbol/map scan banning 68000 runtime objects).
   - Unattended muted Mednafen gates: `tools/saturn/exec_gate.py`, `tools/saturn/audio_gate.py`, `tools/saturn/sor2_slice_run.sh`, `tools/saturn/sor2_stage1_pictures.sh` (`-ss.dbg_cem full`, `-sound.volume 0`).
 - **Task conventions (`TASKS.md`):**
   - Stable IDs: `ENV/SDK/EMU/REF/HW/SYS/REG-*` (retained foundation), `INV-001`..`005` (bounded investigations), `TOOL-001` (tooling gate), `M0.*`–`M4.*` and `REL-001-*` (active `v1` milestones and assignable child tasks), `STRETCH-001`..`003` (post-`v1`).

@@ -4,7 +4,8 @@
  * interrupt masked: no High WRAM reference, no CD access, only PC-relative
  * constants, so it runs wherever it is copied.
  *
- *   r4 = bytes of the staged image at 0x20250000 (rounded up to words)
+ *   r4 = bytes of the staged image (rounded up to words)
+ *   r5 = the staged image, cache-through
  *
  * R15 = 0x002FEE00; copy to 0x26004000 (cache-through); purge and
  * re-enable the SH-2 cache (CCR, four-way); R15 = 0x06004000; jump there.
@@ -15,13 +16,12 @@
         .global _exec_switch_stub_end
 _exec_switch_stub:
         mov.l   .Lstack, r15
-        mov.l   .Lsrc, r1
         mov.l   .Ldst, r2
         add     #3, r4
         shlr2   r4
         tst     r4, r4
         bt      2f
-1:      mov.l   @r1+, r0
+1:      mov.l   @r5+, r0
         mov.l   r0, @r2
         dt      r4
         bf/s    1b
@@ -39,7 +39,6 @@ _exec_switch_stub:
         nop
         .align  2
 .Lstack: .long  0x002FEE00
-.Lsrc:   .long  0x20250000
 .Ldst:   .long  0x26004000
 .Lccr:   .long  0xFFFFFE92
 .Lentry: .long  0x06004000

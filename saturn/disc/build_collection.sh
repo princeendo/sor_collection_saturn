@@ -17,6 +17,10 @@
 #                        Backup RAM until SOR_COLL_01 no longer fits (2)
 #   FOOTPRINT_OVERFLOW=n add an n-byte .bss array to SOR2.BIN; the link must
 #                        fail (negative test of footprint.x)
+#   IMAGE_PAD=n          n bytes of a checkable pattern in the image of the stub
+#                        IMAGE_PAD_GAME (sor1, sor2 or sor3, the default), SOR1's
+#                        and SOR3's without their 416 KiB g_core_pak (M4.2a). A
+#                        stub checks its own image at its start (sat_diag self_*)
 #   EXTRA_CFLAGS_ALL=... extra compiler flags for every executable (experiments);
 #                        -DSAT_BOOT_TRACE: boot stage colours for a console
 #                        diagnosis; -DSAT_CD_DIRTY_TEST: a misrouted CD filter
@@ -298,6 +302,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env MAKE_ISO_XORRISO=/xorriso-fixed-dates.sh \
     --env FAULT_LAUNCHER="${FAULT_LAUNCHER-}" --env FAULT_GAME="${FAULT_GAME-}" \
     --env BUP_SEED="${BUP_SEED-}" --env SOR2_EDITION="${SOR2_EDITION-}" --env SOR1_EDITION="${SOR1_EDITION-}" --env PAD_PROFILE="${PAD_PROFILE-}" --env PAD_SHELF="${PAD_SHELF-}" --env START_STAGE="${START_STAGE-}" --env VIDEO_HZ="${VIDEO_HZ-}" --env FOOTPRINT_OVERFLOW="${FOOTPRINT_OVERFLOW-}" \
+    --env IMAGE_PAD="${IMAGE_PAD-}" --env IMAGE_PAD_GAME="${IMAGE_PAD_GAME:-sor3}" \
     --env LINK_LAYOUT="${LINK_LAYOUT:-sor}" --env EXTRA_CFLAGS_ALL="${EXTRA_CFLAGS_ALL-}" \
     --env AUDIO_TRACK="${AUDIO_TRACK:-S2_00.ADP}" --env AUDIO_BENCH="${AUDIO_BENCH-}" \
     --env AUDIO_FAULT_HEAD="${AUDIO_FAULT_HEAD-}" --env PAK_CHECK="${PAK_CHECK-}" --env PACK_GAME="${PACK_GAME:-2}" \
@@ -356,6 +361,9 @@ docker run --rm --platform=linux/amd64 --network=none \
                     if [ "$target" = sor2 ] && [ -n "$FOOTPRINT_OVERFLOW" ]; then
                         flags="$flags -DSOR_FOOTPRINT_OVERFLOW_TEST=$FOOTPRINT_OVERFLOW"
                     fi
+                    if [ "$target" = "$IMAGE_PAD_GAME" ] && [ -n "$IMAGE_PAD" ]; then
+                        flags="$flags -DSOR_IMAGE_PAD=$IMAGE_PAD"
+                    fi
                     if [ "$target" = sor2 ] && [ -n "$SOR2_SLICE" ]; then
                         flags="$flags $SOR2_FLAGS"
                         if [ -f /work/gen/sor2_route.inc ]; then
@@ -376,8 +384,10 @@ docker run --rm --platform=linux/amd64 --network=none \
                 LINK_LAYOUT=$LINK_LAYOUT EXTRA_CFLAGS="$flags" SOR2_SLICE="${SOR2_SLICE:-0}" SOR1_SLICE="$SOR1_SLICE" \
                 /work/obj/$target/$program.bin
             size=$(wc -c < /work/obj/$target/$program.bin)
-            if [ "$size" -gt 409600 ]; then
-                echo "footprint: $program.bin is $size bytes, over 400 KiB (master plan 3.2)" >&2
+            max=409600
+            [ "$target" != sor3 ] || max=847872
+            if [ "$size" -gt "$max" ]; then
+                echo "footprint: $program.bin is $size bytes, over $max (master plan 3.2)" >&2
                 exit 1
             fi
         done

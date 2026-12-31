@@ -387,12 +387,25 @@ def _common(d: dict[str, int]) -> list[Check]:
     ]
 
 
-def check_switch(d: dict[str, int], cart: str) -> list[Check]:
+def _own_image(d: dict[str, int]) -> Check:
+    """M4.2a: SoR3 (a stub until M4.3) reads its own image back at each start."""
+    return (
+        "SoR3's image in High WRAM equals the disc's file at every start",
+        d["self_checks"] >= d["boots_sor3"] > 0 and d["self_bad"] == 0,
+        f"{d['self_bad']} bad of {d['self_checks']}, last {d['self_bytes']} B "
+        f"crc32 {d['self_crc']:08x}",
+    )
+
+
+def check_switch(
+    d: dict[str, int], cart: str, starts: tuple[int, int, int] = (1, 1, 1)
+) -> list[Check]:
     want_mb = 4 if cart == "extram4" else 0
     return [
         *_common(d),
         (
-            "three games launched and returned",
+            "three games launched and returned"
+            + ("" if starts == (1, 1, 1) else f", {starts} times"),
             (
                 d["boots_sor1"],
                 d["boots_sor2"],
@@ -400,10 +413,12 @@ def check_switch(d: dict[str, int], cart: str) -> list[Check]:
                 d["boots_launcher"],
                 d["switches"],
             )
-            == (1, 1, 1, 4, 6),
+            == (*starts, sum(starts) + 1, 2 * sum(starts)),
             f"sor {d['boots_sor1']}/{d['boots_sor2']}/{d['boots_sor3']}, "
             f"launcher {d['boots_launcher']}, switches {d['switches']}",
         ),
+        # The records of M0.2 do not have these fields.
+        *([_own_image(d)] if "self_checks" in d else []),
         (
             "every switch CRC-checked, no failure or retry",
             (d["crc_fails"], d["retry_screens"], d["shelf_failures"]) == (0, 0, 0)
@@ -431,10 +446,16 @@ def check_switch(d: dict[str, int], cart: str) -> list[Check]:
     ]
 
 
+def check_switch_again(d: dict[str, int], cart: str) -> list[Check]:
+    """gates/m42_again.pad: each game after each game, itself included."""
+    return check_switch(d, cart, (3, 3, 4))
+
+
 def check_fault(d: dict[str, int], cart: str, game: int = 2) -> list[Check]:
     del cart
     return [
         *_common(d),
+        *([_own_image(d)] if game == 3 else []),
         (
             "launcher -> game failure stayed on the shelf",
             d["shelf_failures"] == 1,
@@ -1240,6 +1261,7 @@ def _room_frames(d: dict[str, int], cart: str) -> list[Check]:
 
 FLOWS: dict[str, Callable[..., list[Check]]] = {
     "switch": check_switch,
+    "switch-again": check_switch_again,
     "fault": check_fault,
     "room": check_room,
     "room-loop": check_room_loop,
@@ -1280,6 +1302,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--flow",
         choices=(
             "switch",
+            "switch-again",
             "fault",
             "audio",
             "packs",
@@ -1293,7 +1316,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         default="none",
     )
     r.add_argument("--track", default="S2_13.ADP")
-    r.add_argument("--game", type=int, choices=(1, 2), default=2)
+    r.add_argument("--game", type=int, choices=(1, 2, 3), default=2)
     dg = sub.add_parser("diag")
     dg.add_argument("run_dir", type=Path)
     ck = sub.add_parser("check")
@@ -1301,7 +1324,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ck.add_argument(
         "--flow",
         choices=(
-            *("switch", "fault", "audio", "packs"),
+            *("switch", "switch-again", "fault", "audio", "packs"),
             *("bup-foreign", "bup-full", "bup-both"),
             *SHELF_FLOWS,
             *("room", "room-loop", "room-long", "room-games", "menu", "menu-dead"),
@@ -1313,7 +1336,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--build", type=Path, help="the build the run used (audio and packs flows)"
     )
     ck.add_argument("--track", default="S2_13.ADP")
-    ck.add_argument("--game", type=int, choices=(1, 2), default=2)
+    ck.add_argument("--game", type=int, choices=(1, 2, 3), default=2)
     bp = sub.add_parser("bup")
     bp.add_argument("bkr", type=Path)
     args = parser.parse_args(argv)

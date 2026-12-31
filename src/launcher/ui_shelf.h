@@ -7,7 +7,7 @@
  * shelf_model.c.
  *
  * COVERS.PAK stays whole in Low WRAM from 0x00200000, so an edition's cover
- * needs no CD read. Its end lies in the staging area: a launch overwrites it,
+ * needs no CD read. It lies in the staging area (SoR3's: all of it, the others': its end): a launch overwrites it,
  * and ui_shelf_reload reads it again when the launch fails.
  */
 

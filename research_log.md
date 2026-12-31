@@ -1,5 +1,12 @@
 # Research Log
 
+## 2026-12-31 — M4.2a-image: room for *SoR3*'s larger program (Host, Emulator)
+
+- [Record](research/m4.2a-image.md). `SOR3.BIN` alone may have 847,872 B and is staged from `0x00200000`; all other programs keep 400 KiB and `0x00250000`. *SoR1* and *SoR2* have the same size and `__end` as before.
+- In Mednafen, on both cart settings, a padded stub of exactly that size and the two native games were started ten times in every order and left again. The stub's CRC of its own image was the disc's file's each time. A failed launch from the drawn shelf reads the covers again and goes on.
+- The first form of that check was wrong: Yaul's start writes to `.data` before any code of ours, so it now runs in `.ctor`.
+- Next: two reviewers. For `M4.3`: *SoR3* must stop its sound driver before it leaves, since the launcher is staged over its core pack.
+
 ## 2026-12-31 — M4.1f-disc: the full disc without the filler, on today's `main` (Host, Emulator)
 
 - [Record](research/m4.1f-disc.md), section 5. The full disc is 366,700,544 B (349.7 MiB). Every file of its manifest is in the ISO at its size and CRC-32. In Mednafen, without a cartridge, the switch check passes, and the Sound Room plays the 44 samples with three *SoR3* cartridges and with Japan's alone.

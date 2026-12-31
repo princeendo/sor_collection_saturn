@@ -559,3 +559,8 @@ A reviewer's asked-for run of the USA's 3.2 (Roo and Skate, random input; Host, 
 The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fields go up to +`$DE`; its slot is `$80` long, so +`$CE` lies in the next slot, which writes there (`$14D6A`), and `$143BA` takes that word as the index of a jump table.
 30 further runs of 3.2 did not fault. Open: whether a game played from the start gets there.
 - **For `M4.2`:** the lifted C must keep the slots side by side as the cartridge has them, and a fault here in a comparison run is not a fault of the port by itself.
+
+## *SoR3*'s larger image on a console (M4.2a-image, 2026-12-31)
+
+Staging 847,872 B takes 3.6 s in Mednafen, 649,584 B 2.8 s. How long a console or a Satiator takes, and that the switch works there with an image this large, is open: for the first console kit with a real `SOR3.BIN`.
+Open too, for `M4.3`: *SoR3* must have stopped its sound driver and its reads before it stages the launcher over its core and section packs ([record](../research/m4.2a-image.md), section 3).

@@ -1,0 +1,20 @@
+# M4.2a: gates/m12_fault.pad for SoR3 on the 3D shelf (PAD_SHELF=1), whose image
+# is staged over the whole of COVERS.PAK: FAULT_LAUNCHER=1, the first launch
+# fails, the covers are read again, one turns, the second launch works. The disc
+# must mark SoR3 playable, which no shipped disc does before M4.3
+# (research/m4.2a-image.md).
+60:-
+2:L           # SoR3
+40:-
+2:A
+40:-
+2:S           # play: the staged image is refused
+240:-         # the covers are read again
+2:D
+6:-
+2:R           # USA -> Japan: another cover from that memory
+90:-
+2:S           # play: works
+300:-
+40:SM
+180:-

@@ -2321,3 +2321,8 @@ restarts it by itself about twice a second; a block that says "paused" with an e
 Confirmed (Host). [EXP-0104](../research/experiments/EXP-0104/README.md)
 compiled 23 units on Yaul and 18 with Janus and a forwarding header.
 Both GCC 14 header configurations produced the same -O2 pack probe image.
+
+## D-169 — A program of 847,872 B can be staged and started on a stock Saturn (M4.2a-image, 2026-12-31)
+
+**Confirmed (Saturn emulator, `none` and `extram4`; a stub with a pad, not *SoR3*'s code).** Nothing in Low WRAM below the music's ring (`0x002CF000`) is needed once the launcher has begun a switch, so an image can be staged from `0x00200000`. The started program's CRC-32 of its own image in High WRAM equals the file's at every start. *SoR3* alone uses this; the other programs keep 400 KiB at `0x00250000`.
+Yaul's start writes to `.data` before `user_init`: a program that checks its own image must do so in `.ctor`, which `crt0` calls first. **Not covered:** a console. Record: [m4.2a-image.md](../research/m4.2a-image.md).
