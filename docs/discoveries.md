@@ -2326,6 +2326,11 @@ Confirmed (Host). [EXP-0104](../research/experiments/EXP-0104/README.md)
 compiled 23 units on Yaul and 18 with Janus and a forwarding header.
 Both GCC 14 header configurations produced the same -O2 pack probe image.
 
+## D-169 — A program of 847,872 B can be staged and started on a stock Saturn (M4.2a-image, 2026-12-31)
+
+**Confirmed (Saturn emulator, `none` and `extram4`; a stub with a pad, not *SoR3*'s code).** Nothing in Low WRAM below the music's ring (`0x002CF000`) is needed once the launcher has begun a switch, so an image can be staged from `0x00200000`. The started program's CRC-32 of its own image in High WRAM equals the file's at every start. *SoR3* alone uses this; the other programs keep 400 KiB at `0x00250000`.
+Yaul's start writes to `.data` before `user_init`: a program that checks its own image must do so in `.ctor`, which `crt0` calls first. **Not covered:** a console. Record: [m4.2a-image.md](../research/m4.2a-image.md).
+
 ## D-170 — Link-time optimization copies Yaul's "uncached" functions into cached code (M4.2b-speed, 2026-12-31)
 
 **Confirmed (Host: disassembly of two builds with the pinned Yaul).** `cpu_cache_area_purge` is marked `__uncached_function` and lies at `0x2602A0B6` in the bench's image, so that it runs past the cache. Called directly, it was copied into the caller at `0x06004A0C` instead, and ran from the cache there: the mark is a section, and a copy in the caller does not keep it.

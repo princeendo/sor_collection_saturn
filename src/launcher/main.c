@@ -460,7 +460,7 @@ main(void)
                 s_shelf.message = launch(edition, false); /* still on the shelf (§3.1) */
                 ui_loading_hide();
                 song_due = true;
-                (void)ui_shelf_reload(); /* the staging area held part of the covers; the launch's message stays */
+                (void)ui_shelf_reload(); /* the staging area held covers (SoR3's: all); the launch's message stays */
             }
             if (s_shelf.screen == SHELF_SOUND) {
                 s_shelf.screen = SHELF_TABS;

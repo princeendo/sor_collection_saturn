@@ -27,6 +27,10 @@
 /* SoR1's native game (M3.3-slice): CORE.PAK is 192,512 B in whole sectors. */
 #define SOR_GAME_CORE_PAK_SIZE (192u * 1024u)
 #define SOR_GAME_SCRATCH_SIZE  (32u)
+#elif defined(SOR_IMAGE_PAD)
+/* A stub with a large image (M4.2a): it keeps no pack, so that __end holds. */
+#define SOR_GAME_CORE_PAK_SIZE (32u)
+#define SOR_GAME_SCRATCH_SIZE  (32u)
 #else
 #define SOR_GAME_CORE_PAK_SIZE (416u * 1024u) /* CORE_*.PAK */
 #define SOR_GAME_SCRATCH_SIZE  (92u * 1024u)  /* VDP1 builder, VDP2 queues, scroll staging */

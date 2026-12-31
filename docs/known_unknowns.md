@@ -560,6 +560,16 @@ The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fiel
 30 further runs of 3.2 did not fault. Open: whether a game played from the start gets there.
 - **For `M4.2`:** the lifted C must keep the slots side by side as the cartridge has them, and a fault here in a comparison run is not a fault of the port by itself.
 
+## *SoR2* halts when its demo begins (found in M4.2a-image, 2026-12-31)
+
+Confirmed (Saturn emulator, `none`, USA, Streamed): with nothing pressed after the launch, `SOR2.BIN` stops at frame 5,195, where the title gives way to the demo (mode `$08`), with `no pack holds $084CD0 (1056)` on the halt screen: a read of 1,056 B. Four of four runs, in the program as it ships and with an input script, before and after M4.2a.
+`sor2_layout.json` has `084CD0+2` in the core pack. Not known: which routine asks, the other editions and audio mode, a console. In work as `M2.3-demo-halt`.
+
+## *SoR3*'s larger image on a console (M4.2a-image, 2026-12-31)
+
+Staging 847,872 B takes 3.6 s in Mednafen, 649,584 B 2.8 s. How long a console or a Satiator takes, and that the switch works there with an image this large, is open: for the first console kit with a real `SOR3.BIN`.
+Open too, for `M4.3`: *SoR3* must have stopped its sound driver and its reads before it stages the launcher over its core and section packs ([record](../research/m4.2a-image.md), section 3).
+
 ## *SoR3*'s speed gate: what the pass in Mednafen leaves open (M4.2b-speed, 2026-12-31)
 
 `S` is 233 cycles and `L` 49, a pass ([record](../research/m4.2b-speed.md)).
@@ -574,6 +584,6 @@ The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fiel
 
 - **Code that no route runs:** 7,576 of the 60,499 instructions, in 530 rows (column `unrun` of the [queue](../research/m4.2-lift-queue.tsv)): 6.0, 7.0, door 8 of 5.3, states of players and enemies. The comparison on the routes says nothing about them. The parity run asks for them all the same, with chosen inputs (`@try`): then the author's reading of the code is the main proof. Open: whether they are right in a whole game; routes that begin in a stage set by hand would show it. Kind `$3E` runs on Japan's routes only, except five rows (`$01C84C`, `$01C8F6`, `$01C9E0`, `$01CB0C`, `$01CB4C`; 156 instructions) that no route ran.
 - **No free slot in `$015CCC`** (Japan `$016B1E`). It makes several new objects, and if the search `$022392` finds no free slot among the 13 from `$FFEB80`, its `RTS` takes a saved A0 for the way back: the 68000 would run on in work RAM. No route did that. **To settle:** whether the 13 slots can be full there, and what the C does then: leave without the rest of the objects, or stop loudly in a verification build. **Rule for now** ([guide](m4.2-lifting-guide.md)): the C stops loudly with the place, on the host and on the Saturn. Whether the finished game goes on instead is Colin's to decide.
-- **Japan's player states `$44` and `$56`** lead to `$00108E` (no code) and `$001296`, `$10000` below what was surely meant; the USA has `$0081CA` for both. No route went there. **To settle:** whether anything in Japan's game sets these states. Until then the C stops there with the place (`SOR3_STOP_JUMP`), as for every missing or false entry ([guide](m4.2-lifting-guide.md)). Six rows of Japan's (391 instructions) hang on a list of states at `$008ECE` that nothing names: probably dead. A head of eight words at `$008EC0`, laid out like the one at `$008BF6`, leads to that list, and nothing names the head either.
+- **Japan's player states `$44` and `$56`** lead to `$00108E` (no code) and `$001296`, `$10000` below what was surely meant; the USA has `$0081CA` for both. No route went there. **To settle:** whether anything in Japan's game sets these states. Until then the C stops there with the place (`SOR3_STOP_JUMP`), as for every missing or false entry ([guide](m4.2-lifting-guide.md)). Six rows of Japan's (391 instructions) hang on a list of states at `$008ECE` that nothing names: probably dead. A head of seven words at `$008EC0`, laid out like the one at `$008BF6`, leads to that list, and nothing names the head either.
 - **A jump target that neither the graph nor a route knows** is not among those that the parity run asks for (D-172). The C stops there; nothing says so before.
 - **Is class `e` reachable in a real game, and is class `b` really dead?** Not proven either way. A fault at an address of class `b` in a comparison run would be the sign.

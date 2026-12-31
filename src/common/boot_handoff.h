@@ -28,7 +28,10 @@
 #define SAT_LOW_STUB_STACK    0x002FEE00UL /* exec_switch_stub's stack top */
 #define SAT_UNCACHED          0x20000000UL
 
-#define SAT_EXEC_MAX_BYTES    (400UL * 1024UL) /* §3.2 executable cap */
+#define SAT_EXEC_MAX_BYTES    (400UL * 1024UL) /* §3.2 executable cap; SoR3 has its own: */
+/* SoR3's image alone is staged from the start of Low WRAM up to the stream ring (M4.2a). */
+#define SAT_SOR3_STAGE_ADDR   0x00200000UL
+#define SAT_SOR3_MAX_BYTES    (SAT_LOW_STREAM_ADDR - SAT_SOR3_STAGE_ADDR) /* 847,872: whole sectors */
 #define SAT_EXEC_LOAD_ADDR    0x06004000UL     /* IP_1ST_READ_ADDR */
 
 #define BOOT_HANDOFF_MAGIC   0x534A414Du /* "SJAM" */

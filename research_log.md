@@ -20,7 +20,17 @@
 - Review round 4 (three small issues, all confirmed): a sixth table read past its end (`$02D5CC`), one more call of Japan's `$028DE0`, 59 and not 60 waits shown in Japan. The queue is the same file.
 - Review round 5 was clean. Round 6 (three issues, all confirmed): the tables that lead to code are now compared whole (`sor3_tables.py`): kind `$76` has another handler in Japan, as `$68` has. 27 rows got the mark `cut`: a data table that was not compared to its end. New: Japan's player states `$44` and `$56` lead astray, and six rows of Japan's (391 instructions) hang on a list that nothing names. Europe's untested values are listed.
 - Review round 7 (two small issues, both confirmed): the comparison of the tables now also goes from Japan's side: 31 entries are Japan's alone, and three rows have a longer table there (`$013960` leads to 13 targets more). The queue is the same file.
-- Next: two reviewers; then `M4.2d-harness`.
+- Review rounds 8 to 13 (ten small issues, all confirmed, texts only): an instruction counts for the nearest entry before it among those whose code reaches it; `callers` does not show who jumps into a row (look in `tails`), four more `JMP (A6)` with their ways back, and Japan's six doubtful rows are lifted in their batches like the others. The queue is the same file.
+- Rounds 14 and 15 were clean: done. Next: `M4.2d-harness`.
+
+## 2026-12-31 — M4.2a-image: room for *SoR3*'s larger program (Host, Emulator)
+
+- [Record](research/m4.2a-image.md). `SOR3.BIN` alone may have 847,872 B and is staged from `0x00200000`; all other programs keep 400 KiB and `0x00250000`. *SoR1* and *SoR2* have the same size and `__end` as before.
+- In Mednafen, on both cart settings, a padded stub of exactly that size and the two native games were started ten times in every order and left again. The stub's CRC of its own image was the disc's file's each time. A failed launch from the drawn shelf reads the covers again and goes on.
+- The first form of that check was wrong: Yaul's start writes to `.data` before any code of ours, so it now runs in `.ctor`.
+- Review round 1: no fault in the switch code; tests now see where each limit stands, and *SoR3*'s checks of itself have their own count. *SoR2* timed old and new on 16,000 ticks of play and on the start without input: the same late frames.
+- Found on the way, old and new alike: without input *SoR2* halts as its demo begins, `no pack $084CD0` ([known unknowns](docs/known_unknowns.md)).
+- For `M4.3`: *SoR3* must stop its sound driver before it leaves, since the launcher is staged over its core pack.
 
 ## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)
 

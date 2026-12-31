@@ -1,0 +1,57 @@
+# M4.2a: each game after each game, itself included, from the text shelf
+# (exec_gate --flow switch-again): 3 3 1 3 2 1 1 2 2 3.
+60:-
+2:L           # cursor -> SOR3
+10:-
+2:A
+120:-
+30:SM         # back to the launcher
+60:-
+2:A           # SOR3 again
+120:-
+30:SM
+60:-
+2:R           # -> SOR1
+10:-
+2:A
+120:-
+30:SM
+60:-
+2:L           # -> SOR3
+10:-
+2:A
+120:-
+30:SM
+60:-
+2:L           # -> SOR2
+10:-
+2:A
+120:-
+30:SM
+60:-
+2:L           # -> SOR1
+10:-
+2:A
+120:-
+30:SM
+60:-
+2:A           # SOR1 again
+120:-
+30:SM
+60:-
+2:R           # -> SOR2
+10:-
+2:A
+120:-
+30:SM
+60:-
+2:A           # SOR2 again
+120:-
+30:SM
+60:-
+2:R           # -> SOR3
+10:-
+2:A
+120:-
+30:SM
+120:-         # shelf; the script ends here

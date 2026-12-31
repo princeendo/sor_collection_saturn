@@ -79,6 +79,7 @@ else ifeq ($(TARGET),sor3)
 SH_PROGRAM := SOR3
 SH_SRCS := stub_game_main.c sor_game_mem.c sor_fiber.c sor_fiber_sh2.sx $(GAME_SRCS) $(COMMON_SRCS)
 SH_CFLAGS += -DSOR_GAME_ID=3
+SH_LDFLAGS += -Wl,--defsym=__exec_max=847872 # before footprint.x, as __route_allow
 ifneq ($(SOR3_GAME),)
 # The lifted routines and their data lookup, linked but not run (tools/saturn/sor3_size.sh,
 # M4.2), until M4.3 has a platform layer. sor3_roots.c keeps them all in.

@@ -48,12 +48,47 @@ def test_manifest_round_trip_and_layout() -> None:
         [("SOR1.BIN", b"x")],  # no launcher
         [("LAUNCHER.BIN", b"")],  # empty
         [("LAUNCHER.BIN", b"x" * (400 * 1024 + 1))],  # over the 400 KiB cap
+        [("LAUNCHER.BIN", b"x"), ("SOR1.BIN", b"x" * 409_601)],
+        [("LAUNCHER.BIN", b"x"), ("SOR2.BIN", b"x" * 409_601)],
+        [("LAUNCHER.BIN", b"x"), ("SOR3.BIN", b"x" * 847_873)],  # its own limit
         [("LAUNCHER.BIN", b"x"), ("LAUNCHER.BIN", b"y")],  # duplicate
     ],
 )
 def test_manifest_rejects(files: list[tuple[str, bytes]]) -> None:
     with pytest.raises(ValueError):
         manifest.build(files)
+
+
+def test_manifest_takes_each_program_at_its_limit() -> None:
+    sizes = {"LAUNCHER.BIN": 409_600, "SOR1.BIN": 409_600, "SOR2.BIN": 409_600}
+    sizes["SOR3.BIN"] = 847_872
+    blob = manifest.build([(name, b"x" * n) for name, n in sizes.items()])
+    assert {e["name"]: e["size"] for e in manifest.parse(blob)} == sizes
+
+
+def test_every_place_holds_the_same_limits() -> None:
+    """The link, the build, the manifest and the loader (tests/c/test_sat_exec.c
+    checks the loader's two numbers against the same figures)."""
+
+    def text(path: str) -> str:
+        return (REPO_ROOT / path).read_text(encoding="utf-8")
+
+    assert (manifest.MAX_EXEC_BYTES, manifest.MAX_SOR3_BYTES) == (409_600, 847_872)
+    link = "<= (DEFINED (__exec_max) ? __exec_max : 409600)"
+    assert link in text("saturn/disc/footprint.x")
+    make = text("saturn/disc/Makefile")
+    assert make.count("__exec_max=") == 1
+    before_script = make.split("-T,footprint.x")[0]  # DEFINED sees no later symbol
+    sor3 = before_script.split("ifeq ($(TARGET),sor3)")[1].split("\nelse\n")
+    assert (
+        len(sor3) == 2 and "\nSH_LDFLAGS += -Wl,--defsym=__exec_max=847872" in sor3[0]
+    )
+    build = text("saturn/disc/build_collection.sh")
+    assert "max=409600\n" in build
+    assert '[ "$target" != sor3 ] || max=847872\n' in build
+    loader = text("tests/c/test_sat_exec.c")
+    assert "SAT_EXEC_MAX_BYTES == 409600u" in loader
+    assert "SAT_SOR3_MAX_BYTES == 847872u" in loader
 
 
 def test_manifest_crc_is_checked() -> None:
@@ -117,7 +152,7 @@ def test_manifest_entry_size_matches_c_header() -> None:
 
 def test_diag_fields_cover_the_struct() -> None:
     fields = exec_gate.diag_fields()
-    assert fields[0] == "magic" and fields[-1] == "loading_kept"
+    assert fields[0] == "magic" and fields[-1] == "self_crc"
     # Low WRAM 0x002FE000 up to the switch stub's stack (top 0x002FEE00):
     # keep 1 KiB for it.
     assert 4 * len(fields) <= 0xE00 - 0x400
@@ -265,6 +300,22 @@ def test_fault_check_asks_for_the_game_that_was_started() -> None:
     for game, want in ((1, []), (2, [last])):
         checks = exec_gate.check_fault(d, "none", game)
         assert [name for name, ok, _ in checks if not ok] == want
+
+
+def test_sor3_must_have_found_its_own_image_whole() -> None:
+    own = "SoR3's image in High WRAM equals the disc's file at every start"
+    d = _recorded_diag("switch-none")
+    for starts, bad, want in (
+        ((1, 1, 1), 0, []),
+        ((0, 0, 1), 0, []),  # native games do not check themselves
+        ((1, 1, 0), 0, [own]),  # the other stubs' checks are not SoR3's
+        ((0, 0, 2), 0, [own]),
+        ((1, 1, 1), 1, [own]),
+    ):
+        run = {f"self_sor{n}": k for n, k in enumerate(starts, 1)}
+        run |= {"self_bad": bad, "self_bytes": 9, "self_crc": 1}
+        got = exec_gate.check_switch(d | run, "none")
+        assert [name for name, ok, _ in got if not ok] == want
 
 
 def test_checks_fail_on_missing_evidence() -> None:

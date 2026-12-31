@@ -56,7 +56,8 @@ calculated from the pack sizes; its viewer (M1.3-gallery) is not written yet.
 
 - The shelf keeps `COVERS.PAK` whole (479,232 B; at most 815,104 B, with eight
   different user editions) in Low WRAM from `0x00200000`, so turning to another
-  edition needs no CD read. Its end lies in the staging area `0x00250000`:
+  edition needs no CD read. Its end lies in the staging area `0x00250000`,
+  and all of it in *SoR3*'s, from `0x00200000`:
   after `sat_exec` has started to load a game the shelf does not read it, and
   when the launch failed it reads the pack from the CD again (master plan 3.1).
   SCU DMA cannot read Low WRAM, so the CPU copies the pictures: 4,096 B a frame.
