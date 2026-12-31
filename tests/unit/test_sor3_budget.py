@@ -195,7 +195,7 @@ def test_the_regions_meet_and_high_wram_adds_up() -> None:
     assert REGIONS["section"] - REGIONS["core"] == CORE == 48 * SECTOR
     assert REGIONS["section"] + ROOM == REGIONS["end"] == REGIONS["songs"] == 0x002CF000
     assert program(8.0, 1000, 500) - program(8.0, 0, 0) == -8500
-    assert program(8.0, 0, 0) == HIGH - 323_936 - 107_280
+    assert program(8.0, 0, 0) == HIGH - 323_936 - 107_280 - 9_370
 
 
 def test_a_pack_larger_than_its_region_is_named() -> None:
@@ -701,13 +701,18 @@ def test_a_stream_asked_for_by_number_is_found_behind_a_branch_too() -> None:
     put(rom, 0x300C, 0x6702)  # BEQ around the next
     put(rom, 0x300E, 0x7003)  # MOVEQ #3,D0
     put(rom, 0x3010, 0x4EB9, 0, 0x100E)  # JSR
+    put(rom, 0x3016, 0x203C, 0, 0x0004)  # MOVE.L #4,D0
+    put(rom, 0x301C, 0x6708)  # BEQ around the call too, so it never asks for 4
+    put(rom, 0x301E, 0x7005)  # MOVEQ #5,D0
+    put(rom, 0x3020, 0x4EB9, 0, 0x100E)  # JSR
     insns, pc = {}, 0x3000
-    while pc < 0x3016:
+    while pc < 0x3026:
         insn = decode(bytes(rom), pc)
         assert insn is not None
         insns[pc], pc = insn, pc + insn.length
     code = sor3_code.Code(bytes(rom), insns, {}, {}, {})
-    assert sor3_code.queued(code) == {0x50000 + 0x100 * n: {0x3010} for n in (1, 2, 3)}
+    asked = {0x50000 + 0x100 * n: {0x3010} for n in (1, 2, 3)}
+    assert sor3_code.queued(code) == {**asked, 0x50500: {0x3020}}
 
 
 def test_what_two_editions_do_not_share_at_a_place_is_printed() -> None:

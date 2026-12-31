@@ -712,9 +712,10 @@ HIGH = 0x060F8000 - 0x06004000  # High WRAM up to the limit of __end
 # From the images of kit SOR1-M33E, by the owner of each symbol (the record, section 6).
 WORK = 323_936  # SoR2's use of it without its image and core pack
 REST = 107_280  # of SoR2's image: what is neither its game nor its sound driver
-# B of C per 68000 instruction: SoR2, SoR2 without what nothing calls, SoR1.
-RATES = (7.21, 7.52, 8.12)
-CODE = {"one": 60_227, "all": 63_647}  # instructions: the USA's; every edition's
+RATE = 8.47  # B of C per 68000 instruction of the game: SoR2's; SoR1's is 8.43
+DRIVER = round(4.73 * 1_981)  # the sound driver's C, at SoR1's rate; SoR2's is 4.03
+# Instructions of the game, dead ones too: the USA's; every edition's.
+CODE = {"one": 58_246, "all": 61_666}
 SCREEN_CODE = 6_038  # of them only screens need
 BANK = 352 * 1024  # Sound RAM for effects in Streamed
 NOISE = 57_337
@@ -1197,7 +1198,7 @@ def crowd(layout: Mapping[str, Any]) -> dict[str, Any]:
 
 def program(rate: float, code: int, tables: int) -> int:
     """High WRAM left (below 0: missing) beside SoR2's work areas."""
-    return HIGH - WORK - tables - REST - round(rate * code)
+    return HIGH - WORK - tables - REST - DRIVER - round(rate * code)
 
 
 def census(out: Path) -> dict[str, set[Stream]]:
@@ -1894,14 +1895,13 @@ def report(out: Path) -> None:
     tables += listed
     figures["high_wram_left"] = [
         {
-            "rate": rate,
             "code": which,
-            "tables in High WRAM": program(rate, n, tables),
-            "and without the screens": program(rate, n - SCREEN_CODE, tables),
-            "tables in Low WRAM": program(rate, n, 0),
-            "and the list of spans in High WRAM": program(rate, n, listed),
+            "tables in High WRAM": program(RATE, n, tables),
+            "and without the screens": program(RATE, n - SCREEN_CODE, tables),
+            "tables in Low WRAM": program(RATE, n, 0),
+            "and the list of spans in High WRAM": program(RATE, n, listed),
+            "of which nothing is left at": program(0, n, listed) * 100 // n / 100,
         }
-        for rate in RATES
         for which, n in CODE.items()
     ]
     packs = sum(
