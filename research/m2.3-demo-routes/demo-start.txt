@@ -1,0 +1,10 @@
+# M2.3-demo-halt: nothing until the attract demo plays (from tick 5193), Start
+# at 6000 (the title comes back), then a one-player game as Axel: Stage 1 from
+# tick 6822 for 3,900 ticks of the route char0's block (tools/decomp/sor2_m22a.sh).
+6000:- 12:S 300:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S
+200:R 20:RB 20:R 20:RB 20:R 20:RB 20:R 20:B 20:B 20:RB 20:R 20:RB 20:B 20:RB 20:R 20:B 20:RB 20:B 20:RB 20:B 40:R
+200:R 20:RB 20:R 20:RB 20:R 20:RB 20:R 20:B 20:B 20:RB 20:R 20:RB 20:B 20:RB 20:R 20:B 20:RB 20:B 20:RB 20:B 40:R
+200:R 20:RB 20:R 20:RB 20:R 20:RB 20:R 20:B 20:B 20:RB 20:R 20:RB 20:B 20:RB 20:R 20:B 20:RB 20:B 20:RB 20:B 40:R
+200:R 20:RB 20:R 20:RB 20:R 20:RB 20:R 20:B 20:B 20:RB 20:R 20:RB 20:B 20:RB 20:R 20:B 20:RB 20:B 20:RB 20:B 40:R
+200:R 20:RB 20:R 20:RB 20:R 20:RB 20:R 20:B 20:B 20:RB 20:R 20:RB 20:B 20:RB 20:R 20:B 20:RB 20:B 20:RB 20:B 40:R
+200:R 20:RB 20:R 20:RB 20:R 20:RB 20:R 20:B 20:B 20:RB 20:R 20:RB 20:B 20:RB 20:R 20:B 20:RB 20:B 20:RB 20:B 40:R

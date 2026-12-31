@@ -736,6 +736,12 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
                lost ? "the rule loses a tick the reference does not lag"
                     : "the reference lags a tick the rule does not lose");
     }
+    if (s_residency) {
+        /* Where the Saturn has it: after the handler and its commit, before the
+         * next logic. The handler's DMAs see the packs of the tick before. */
+        (void)sor2_res_update();
+        (void)sor2_res_slot_step(); /* every tick: the host has no frame budget */
+    }
     const bool soak = soak_on(tick);
     if (soak) soak_inject();
     if (!lost && !sor_fiber_resume(&s_fiber)) {
@@ -750,8 +756,6 @@ static bool logic_and_compare(md_system_t *sys, unsigned long tick) {
                    (unsigned)(g_wram[0xFC44] << 8 | g_wram[0xFC45]), 0);
         }
         misses = sor2_res_stats()->misses;
-        (void)sor2_res_update(); /* after the tick, as the Saturn after its commit */
-        (void)sor2_res_slot_step(); /* every tick: the host has no frame budget */
     }
     if (tick >= 1u && s_hold_life) md_sor2_hold_life(g_wram);
     if (tick == 1u && s_start_stage >= 1u && s_start_stage <= 8u) sor2_w16(0xFFFFFD0Eu, (uint16_t)(s_start_stage - 1u));

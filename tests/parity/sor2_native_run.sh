@@ -32,7 +32,9 @@
 # the Saturn's pack residency, sor2_residency.c, since M2.3-load), in
 # parallel, each in its own folder OUT_DIR/full-NAME (log full-NAME.out):
 # 1p-brawl, 1p-air, 1p-grapple, 2p-ab-brawl, 2p-ms-air and char0-char3 with
-# --hold-life, duel, continue-gameover and options without.
+# --hold-life, duel, continue-gameover and options without. Then the attract
+# demo's three (M2.3-demo-halt): attract-idle, and demo-start and
+# demo-after-max of research/m2.3-demo-routes.
 #
 # Usage: tests/parity/sor2_native_run.sh OUT_DIR
 #   ROUTES        stage1 (default: route, join, nohold), all, or stages:
@@ -192,10 +194,11 @@ if [ "${ROUTES:-stage1}" = all ] || [ "${ROUTES:-stage1}" = stages ]; then
             full_names="$full_names stage$n"
         done
     else
-        full_names="1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air char0 char1 char2 char3 duel continue-gameover options"
+        full_names="1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air char0 char1 char2 char3 duel continue-gameover options attract-idle demo-start demo-after-max"
         for r in 1p-brawl 1p-air 1p-grapple 2p-ab-brawl 2p-ms-air; do full "$r" "research/m2.2a-routes/$r.txt" --hold-life; done
         for n in 0 1 2 3; do full "char$n" "$out/char$n.txt" --hold-life; done
-        for r in duel continue-gameover options; do full "$r" "research/m2.2a-routes/$r.txt"; done
+        for r in duel continue-gameover options attract-idle; do full "$r" "research/m2.2a-routes/$r.txt"; done
+        for r in demo-start demo-after-max; do full "$r" "research/m2.3-demo-routes/$r.txt"; done
     fi
     wait
     for r in $full_names; do

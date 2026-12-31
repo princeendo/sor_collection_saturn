@@ -1,0 +1,13 @@
+# M2.3-demo-halt: a game over as Max without a continue, then nothing. The
+# attract demo (Axel and Max) begins at tick 17802 with Max's and Blaze's packs
+# loaded (Blaze: player 2's cursor on the select screen), not Axel's.
+300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 100:- 6:R 20:- 6:R 20:- 6:R 20:- 22:- 12:S 300:- 12:S
+# Stand still; GAME OVER (Down, C) pressed every 300 ticks, as continue-gameover.
+4900:-
+6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:-
+6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:- 6:D 60:- 12:C 222:-
+7800:-
