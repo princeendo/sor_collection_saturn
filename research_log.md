@@ -5,7 +5,9 @@
 - [Record](research/m4.2a-image.md). `SOR3.BIN` alone may have 847,872 B and is staged from `0x00200000`; all other programs keep 400 KiB and `0x00250000`. *SoR1* and *SoR2* have the same size and `__end` as before.
 - In Mednafen, on both cart settings, a padded stub of exactly that size and the two native games were started ten times in every order and left again. The stub's CRC of its own image was the disc's file's each time. A failed launch from the drawn shelf reads the covers again and goes on.
 - The first form of that check was wrong: Yaul's start writes to `.data` before any code of ours, so it now runs in `.ctor`.
-- Next: two reviewers. For `M4.3`: *SoR3* must stop its sound driver before it leaves, since the launcher is staged over its core pack.
+- Review round 1: no fault in the switch code; tests now see where each limit stands, and *SoR3*'s checks of itself have their own count. *SoR2* timed old and new on 16,000 ticks of play and on the start without input: the same late frames.
+- Found on the way, old and new alike: without input *SoR2* halts as its demo begins, `no pack $084CD0` ([known unknowns](docs/known_unknowns.md)).
+- For `M4.3`: *SoR3* must stop its sound driver before it leaves, since the launcher is staged over its core pack.
 
 ## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)
 
