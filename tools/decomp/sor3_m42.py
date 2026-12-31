@@ -16,11 +16,13 @@ Japan's partner (``editions.Alignment``, here without the dead code), and one fo
 routine that Japan alone has, ``JP $......``. An instruction counts for the nearest
 entry at or before it. ``insns`` counts the USA's, or Japan's in its own rows;
 ``jp_new`` Japan's in a partner that have none like them in the USA; ``unrun`` how many
-of ``insns`` no route ran.
+of both ran in no edition, themselves or their like in the partner. ``joined``: two
+entries of one edition that are one routine in the other are one row.
 
 **Order.** Callees and the owners of shared code first, of both editions together. Waves
 and batches as ``sor1_m32.batches`` cuts them, by address within a wave: a batch is one
-stretch of the program. The unpackers are one group (the packs hold their output).
+stretch of the program. The unpackers are one group (the packs hold their output) and
+batch 1: the harness needs them.
 """
 
 from __future__ import annotations
@@ -41,6 +43,7 @@ from tools.decomp.sor2_m22b import (
     dispatch_targets,
     inner_entries,
     owners,
+    table_pairs,
 )
 from tools.decomp.sor2_m22c import order_queue, tail_edges
 from tools.decomp.verify_coverage import scan_tags
@@ -82,8 +85,30 @@ ROUTES = (  # the first route that runs an entry orders it among those ready at 
 )
 UNPACKERS = (0x001290, 0x001940)  # Nemesis and Enigma, with the lists' two routines
 UNPACK_LISTS = (0x030E42, 0x030E5C)
+UNPACK_NEEDS = (0x030F58, 0x030F5A)  # they set the VDP address for a list
+# Two routines jump to a set-up ($031518 / $0327CE) and a frame's work ($031A58 /
+# $032D0E) of each of the eight stages, by JMP: far apart, 2,548 and 1,777 instructions
+# as one routine. The sixteen are named to callgraph.py, so each is a function.
+USA_STAGES = """348FA 35B62 3730C 38B28 3A5DA 3BE68 3F048 41CE8
+    34ED8 36284 379E2 39074 3AFF4 3CAD4 3F8E4 42764"""
+JP_STAGES = """35BD8 36E48 385F2 39E0E 3B8C0 3D11E 40298 42E44
+    361B6 3756A 38CC8 3A35A 3C2AA 3DD8A 40B34 43908"""
+EXTRA = {
+    "us": USA_STAGES.split(),
+    "jp": JP_STAGES.split(),
+    "eu": USA_STAGES.split(),
+}
+# The table of the kinds' handlers, and the jumps that find it by $02211A / $022E92, a
+# place inside code: callgraph.py names only the two others.
+KINDS = {
+    "us": (0x022136, (0x01162E, 0x022038, 0x022074)),
+    "jp": (0x022EAE, (0x011850, 0x022DA4, 0x022DE0)),
+    "eu": (0x022136, (0x01162E, 0x022038, 0x022074)),
+}
+FRAME_WAIT = {"us": 0x0011B8, "jp": 0x002202, "eu": 0x0011B8}
 NEVER = (99, "-", 0, "")
 MIN_ALIKE = 0.5  # of the instructions, for a routine of SoR2 to be named
+MIN_JOINED = 0.8  # of a routine's instructions, to make it one with its neighbour
 MIN_INSNS = 8  # shorter ones are alike by chance
 AREAS = (  # names for files, by the USA's addresses
     (0x000000, "sys"),
@@ -106,7 +131,7 @@ class Edition:
     play: Counter[int] = field(default_factory=Counter)  # frames of play it ran in
     frames: int = 0  # frames of play of its routes
     jumps: set[tuple[int, int]] = field(default_factory=set)
-    pushed: set[int] = field(default_factory=set)
+    pushed: set[int] = field(default_factory=set)  # may lie inside a routine
     skips: set[int] = field(default_factory=set)
     waits: set[int] = field(default_factory=set)
     # entry -> {entry it leads to: how}
@@ -114,6 +139,8 @@ class Edition:
     named: list[tuple[int, int]] = field(default_factory=list)
     reached: set[int] = field(default_factory=set)
     inner: set[int] = field(default_factory=set)
+    # entry -> the one before it that it is one routine with, in another edition
+    joined: dict[int, int] = field(default_factory=dict)
 
     @property
     def lift(self) -> set[int]:
@@ -155,7 +182,8 @@ def link(
     own: Mapping[int, set[int]] | None = None,
 ) -> dict[int, dict[int, str]]:
     """Entry -> the entries it leads to, each with how. ``jumps`` are (target, site) of
-    the routes, ``named`` (entry, site) of the addresses that code takes. ``own``: the
+    the routes, ``named`` (target, site) of the addresses that code takes. One of
+    these inside another routine leads to the nearest entry before it. ``own``: the
     entries that a site counts for, by default every one whose code holds it."""
     if own is None:
         own = owners(manifest["routines"])
@@ -175,10 +203,17 @@ def link(
         for site in t["sites"]:
             for to in t["entries"]:
                 add(int(site, 16), int(to, 16), f"in table ${t['base']}")
+
+    def routine(site: int, to: int) -> int:
+        at = own.get(to, set())
+        if to in starts or at & own.get(site, set()):
+            return to
+        return max((e for e in at if e <= to), default=to)
+
     for to, site in named:
-        add(site, to, f"named at ${site:06X}")
+        add(site, routine(site, to), f"named at ${site:06X}")
     for to, site in sorted(jumps):
-        add(site, to, f"jumped to at ${site:06X}")
+        add(site, routine(site, to), f"jumped to at ${site:06X}")
     for pc in own.keys() & starts:
         add(pc, pc, "runs on into it")
     return out
@@ -200,13 +235,19 @@ def closure(
 
 
 def taken(graph: Graph) -> list[tuple[int, int]]:
-    """(entry, site): the entries whose address a LEA or PEA of the code takes."""
+    """(target, site): the code whose address a LEA or PEA of the code takes. A base of
+    data may lie inside code: that is no target."""
     out = []
     for pc in graph.code:
         op = int.from_bytes(graph.data[pc : pc + 2], "big")
         insn = graph.decode(pc)
         if insn and (op in (0x4879, 0x487A) or op & 0xF1FF in (0x41FA, 0x41F9)):
-            out += [(a, pc) for _, a in insn.addresses if a in graph.routines]
+            out += [
+                (a, pc)
+                for _, a in insn.addresses
+                if a in graph.routines
+                or (a in graph.code and graph.names_data(pc, a) in ("", "code"))
+            ]
     return out
 
 
@@ -218,14 +259,23 @@ def edition(name: str, run_dir: Path) -> Edition:
     graph.build([int(r["start"], 16) for r in routines if r["how"] == "extra"])
     if json.loads(json.dumps(graph.manifest())) != manifest:
         raise SystemExit(f"{path} is not what callgraph.py makes now")
+    base, sites = KINDS[name]
+    kinds = next(t for t in manifest["tables"] if int(t["base"], 16) == base)
+    kinds["sites"] += [f"{s:06X}" for s in sites]
     ed = Edition(name, graph, manifest)
     ed.read(run_dir / name)
     ed.named = taken(graph)
+    pea = (b"\x48\x79", b"\x48\x7a")
+    ed.pushed |= {to for to, site in ed.named if graph.data[site : site + 2] in pea}
     ed.edges = link(ed.manifest, ed.jumps, ed.named)
     vectors = [int(r["start"], 16) for r in routines if r["how"] == "vector"]
     ed.reached = set(closure(ed.edges, vectors))
-    ed.inner = inner_entries(routines, dispatch_targets(routines, ed.jumps))
+    jumped = [*ed.jumps, *table_pairs(manifest)]
+    ed.inner = inner_entries(routines, dispatch_targets(routines, jumped))
     own = owners(routines)
+    held = {(int(e, 16), s) for e in kinds["entries"] for s in sites}
+    if cut := {p for p in ed.jumps - held if p[1] in sites}:
+        raise SystemExit(f"{name}: kinds in no table: {cut}")
     if lost := {pc for pc in ed.first if not own.get(pc, set()) & ed.reached}:
         raise SystemExit(f"{name}: ran, but not reached: {sorted(map(hex, lost))}")
     return ed
@@ -276,9 +326,10 @@ def triage(ed: Edition) -> list[tuple[int, str, str, str, str]]:
 
 
 def reduced(ed: Edition) -> Program:
-    """The edition's program with only the entries to lift. Some of them jump into the
-    sound driver: its instructions are left out."""
-    ed.graph.routines = {e: ed.graph.routines[e] for e in sorted(ed.lift)}
+    """The edition's program with only the entries to lift, less the joined. Some
+    of them jump into the sound driver: its instructions are left out."""
+    left = sorted(ed.lift - ed.joined.keys())
+    ed.graph.routines = {e: ed.graph.routines[e] for e in left}
     for r in ed.graph.routines.values():
         r.insns = {pc for pc in r.insns if pc < SOUND_BASE}
     return Program(ed.name, ed.graph.data, "sor3", ed.graph)
@@ -335,6 +386,44 @@ def busiest(ed: Edition, program: Program, at: int) -> float:
     return 100 * max(ed.play[pc] for pc in program.own[at]) / ed.frames
 
 
+def neighbours(a: Program, b: Program, pairs: Mapping[int, int]) -> dict[int, int]:
+    """Entries of ``a`` to join, each with the one before it that runs on into it: one
+    of the two has a partner in ``b``, the other none, and the partner is like at least
+    MIN_JOINED of the other's instructions too."""
+
+    def found(starts: Sequence[int], y: int) -> int:
+        p = [a.tokens[pc].shape for s in starts for pc in a.own[s]]
+        return sum(n for *_, n in blocks(p, [b.tokens[pc].shape for pc in b.own[y]]))
+
+    out: dict[int, int] = {}
+    for one in a.starts:
+        for after in a.starts:
+            if after <= one or after not in a.graph.routines[one].insns:
+                continue
+            if (one in pairs) == (after in pairs) or {one, after} & (
+                out.keys() | set(out.values())
+            ):
+                continue
+            here, more = (one, after) if one in pairs else (after, one)
+            y = pairs[here]
+            gain = found((one, after), y) - found((here,), y)
+            if gain >= MIN_JOINED * len(a.own[more]):
+                out[after] = one
+    return out
+
+
+def joined(us: Edition, jp: Edition) -> Alignment:
+    """The two programs side by side, with the neighbours joined."""
+    while True:
+        both = Alignment(reduced(us), reduced(jp))
+        back = {y: x for x, y in both.pairs.items()}
+        more = neighbours(both.a, both.b, both.pairs), neighbours(both.b, both.a, back)
+        if not any(more):
+            return both
+        us.joined |= more[0]
+        jp.joined |= more[1]
+
+
 def area(at: int) -> str:
     return next(name for base, name in reversed(AREAS) if at >= base)
 
@@ -345,7 +434,8 @@ Edges = dict[int, set[int]]
 def paired(
     us: Edition, jp: Edition, eu: Edition, both: Alignment, europe: Alignment
 ) -> dict[int, dict[str, Any]]:
-    """The rows by key, with what the comparison of the editions says."""
+    """The rows by key, with what the comparison of the editions says, and what ran: an
+    instruction that two editions share did if it did in one."""
     differs = {r["a"]: r["class"] for r in europe.rows() if "a" in r}
     out: dict[int, dict[str, Any]] = {}
     for r in both.rows():
@@ -353,14 +443,21 @@ def paired(
         row: dict[str, Any] = {"jp": y, "class": r["class"], "eu": "-", "jp_new": 0}
         if "a" in r:
             x: int = r["a"]
-            own, ran = both.a.own[x], us.first.keys() | eu.first.keys()
+            own = both.a.own[x]
             row["eu"] = differs[x]
-            if y is not None:
-                row["jp_new"] = len(both.b.own[y]) - len(both.matches(x, y))
+            like = dict(both.matches(x, y)) if y is not None else {}
+            new = set(both.b.own[y]) - set(like.values()) if y is not None else set()
+            row["jp_new"] = len(new)
+            row["unrun"] = sum(
+                pc not in us.first
+                and pc not in eu.first
+                and like.get(pc, -1) not in jp.first
+                for pc in own
+            )
         else:
-            x = JAPAN + r["b"]
-            own, ran = both.b.own[r["b"]], set(jp.first)
-        row["insns"], row["unrun"] = len(own), sum(pc not in ran for pc in own)
+            x, own, new = JAPAN + r["b"], [], set(both.b.own[r["b"]])
+        row["unrun"] = row.get("unrun", 0) + sum(pc not in jp.first for pc in new)
+        row["insns"] = len(own) or len(new)
         out[x] = row
     return out
 
@@ -370,7 +467,8 @@ def needs_of(
 ) -> tuple[Edges, Edges]:
     """What the entries of one edition call or take the address of, and whose code they
     run on into, in keys of rows."""
-    # A jump to a vector starts the game anew: its caller needs nothing of it.
+    # A jump to a vector starts the game anew: its caller needs nothing of it, unless it
+    # is a vector itself, which runs on into the other.
     vectors = {
         int(r["start"], 16) for r in ed.manifest["routines"] if r["how"] == "vector"
     }
@@ -378,12 +476,13 @@ def needs_of(
     own = {pc: {e} for pc, e in program.owner.items()}
     calls = link(ed.manifest, ed.jumps, ed.named, own)
     tails = tail_edges(ed.manifest["routines"], ed.lift)
-    out: tuple[Edges, Edges] = ({}, {})
+    out: tuple[Edges, Edges] = (defaultdict(set), defaultdict(set))
     for e in ed.lift:
         a = key(e)
         if a in within:
             for edges, tos in zip(out, (set(calls[e]), tails[e]), strict=True):
-                edges[a] = {key(to) for to in tos - vectors} & within - {a}
+                left = tos if e in vectors else tos - vectors
+                edges[a] |= {key(to) for to in left} & within - {a}
     return out
 
 
@@ -392,8 +491,9 @@ def queue(
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     if (us.lift, us.inner) != (eu.lift, eu.inner):
         raise SystemExit("Europe's entries to lift are not the USA's")
-    programs = {e.name: reduced(e) for e in (us, jp, eu)}
-    both = Alignment(programs["us"], programs["jp"])
+    both = joined(us, jp)
+    eu.joined = us.joined
+    programs = {"us": both.a, "jp": both.b, "eu": reduced(eu)}
     rows = paired(us, jp, eu, both, Alignment(programs["us"], programs["eu"]))
     within = set(rows)  # an entry without an instruction of its own has no row
     partner = {y: x for x, y in both.pairs.items()}
@@ -404,25 +504,39 @@ def queue(
     notes: dict[int, set[str]] = defaultdict(set)
     for ed in (us, jp, eu):
 
-        def key(e: int, japan: bool = ed is jp) -> int:
-            return partner.get(e, JAPAN + e) if japan else e
+        def key(e: int, ed: Edition = ed) -> int:
+            e = ed.joined.get(e, e)
+            return partner.get(e, JAPAN + e) if ed is jp else e
 
         for all_, some in zip(
             (edges, tails), needs_of(ed, programs[ed.name], key, within), strict=True
         ):
             for e, tos in some.items():
                 all_[e] |= tos
+        owner = programs[ed.name].owner
+        call = next(
+            r["callers"]
+            for r in ed.manifest["routines"]
+            if int(r["start"], 16) == FRAME_WAIT[ed.name]
+        )
+        waits = ed.waits | {owner[s] for c in call if (s := int(c, 16)) in owner}
         for e in ed.lift:
             if (a := key(e)) in within:
-                runs[a] = min(runs[a], ed.first.get(e, NEVER))
-                sets = {"waits": ed.waits, "skips": ed.skips, "pushed": ed.pushed}
+                if e not in ed.joined:
+                    runs[a] = min(runs[a], ed.first.get(e, NEVER))
+                sets = {"waits": waits, "skips": ed.skips}
                 notes[a] |= {note for note, found in sets.items() if e in found}
+        for at in ed.pushed & owner.keys():
+            inside = "" if at == owner[at] else f"={address(at + JAPAN * (ed is jp))}"
+            notes[key(owner[at])].add(f"pushed{inside}")
     low, high = UNPACKERS
-    ring = sorted({e for e in within if low <= e < high} | {*UNPACK_LISTS})
+    unpackers = {e for e in within if low <= e < high} | {*UNPACK_LISTS}
+    ring = sorted(unpackers | {*UNPACK_NEEDS})
     order = {e: set(tos) for e, tos in edges.items()}
     for one, other in zip(ring, ring[1:] + ring[:1], strict=True):
         order[one].add(other)  # in a ring they are one group, so one batch
-        notes[one].add("unpacker")
+    for e in unpackers:
+        notes[e].add("unpacker")
 
     place, last = {x: x for x in programs["us"].starts}, 0
     for y in programs["jp"].starts:  # Japan's own: after the partner before it
@@ -434,7 +548,7 @@ def queue(
         {e: order[e] | tails[e] for e in within},
         size,
         BATCH,
-        place.__getitem__,
+        lambda e: -1 if e in ring else place[e],  # the harness needs them: batch 1
     )
 
     def shapes(program: Program, starts: Iterable[int]) -> dict[int, list[Shape]]:
@@ -456,13 +570,15 @@ def queue(
     for row, after in zip(out, [*out[1:], {"batch": 0, "wave": 0}], strict=True):
         e = row["entry"]
         row |= rows[e]
-        share = 0.0
-        if e < JAPAN:
-            share = busiest(us, programs["us"], e)
-        if row["jp"] is not None:
-            share = max(share, busiest(jp, programs["jp"], row["jp"]))
+        homes_of = [(us, e), (eu, e)] if e < JAPAN else []
+        homes_of += [(jp, row["jp"])] if row["jp"] is not None else []
+        share = max(busiest(ed, programs[ed.name], a) for ed, a in homes_of)
         row["play"] = share
-        row["code"] = "?" if row["route"] == "-" else "hot" if share else "cold"
+        row["code"] = "hot" if share else "cold" if row["unrun"] < size[e] else "?"
+        row["joined"] = sorted(
+            [s for s, p in us.joined.items() if p == e]
+            + [JAPAN + s for s, p in jp.joined.items() if p == row["jp"]]
+        )
         row["callers"], row["callees"] = sorted(callers[e]), sorted(edges[e])
         row["tails"], row["notes"] = sorted(tails[e]), sorted(notes[e])
         row["alike"], row["sor2"] = near.get(e, (0.0, None))
@@ -490,6 +606,7 @@ def queue(
 
 COLUMNS = (
     "jp",
+    "joined",
     "class",
     "eu",
     "insns",
@@ -520,7 +637,7 @@ def address(e: int) -> str:
 def cell(name: str, value: Any) -> str:
     if value is None or value == []:
         return "-"
-    if name in ("callers", "callees", "tails"):
+    if name in ("callers", "callees", "tails", "joined"):
         shown = value[:12] if name == "callers" else value
         text = ", ".join(address(e) for e in shown)
         return text + (f", +{len(value) - 12}" if len(shown) < len(value) else "")

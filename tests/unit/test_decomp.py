@@ -896,11 +896,21 @@ def test_a_tag_belongs_to_one_edition(tmp_path: Path) -> None:
     }
 
 
+def test_a_tag_begins_a_line_of_a_comment(tmp_path: Path) -> None:
+    (tmp_path / "a.c").write_text(
+        'const char *s = "/* @routine $000100 */ @routine $000102";\n'
+        "/* not lifted yet: @routine $000104 */\n"
+        "/** Text.\n *\n * @routine $000106\n */\n"
+        "// @inside $000108 its other end\nint f(void) { /* @inside $00010A */ }\n"
+    )
+    assert set(verify_coverage.scan_tags([tmp_path])) == {0x106, 0x108, 0x10A}
+
+
 def test_coverage_of_japan_needs_a_tag_where_its_code_differs(
     tmp_path: Path, capsys: CapOut
 ) -> None:
     """The USA's $100, $200 and $300 are Japan's $180, $280 (other code) and $380 (other
-    tables); $480 is Japan's alone; $580 nothing reaches."""
+    tables); $480 is Japan's alone; $580 nothing reaches; $680 is one with $180."""
 
     def manifest(name: str, *starts: int) -> str:
         path = tmp_path / name
@@ -916,11 +926,12 @@ def test_coverage_of_japan_needs_a_tag_where_its_code_differs(
         return str(path)
 
     usa = manifest("us.json", 0x100, 0x200, 0x300)
-    japan = manifest("jp.json", 0x180, 0x280, 0x380, 0x480, 0x580)
+    japan = manifest("jp.json", 0x180, 0x280, 0x380, 0x480, 0x580, 0x680)
     rows = tmp_path / "queue.tsv"
     rows.write_text(
-        "entry\tjp\tclass\n$000100\t$000180\tmoved\n$000200\t$000280\tchanged\n"
-        "$000300\t$000380\ttables\nJP $000480\t$000480\tonly\n"
+        "entry\tjp\tjoined\tclass\n$000100\t$000180\tJP $000680\tmoved\n"
+        "$000200\t$000280\t-\tchanged\n$000300\t$000380\t-\ttables\n"
+        "JP $000480\t$000480\t-\tonly\n"
     )
     triage = tmp_path / "triage.tsv"
     triage.write_text("entry\tclass\treason\n$000580\ta\tx\nJP $000580\tb\ty\n")
@@ -932,7 +943,7 @@ def test_coverage_of_japan_needs_a_tag_where_its_code_differs(
     assert verify_coverage.main(["static", usa, *common]) == 0
     assert verify_coverage.main(["static", japan, *common, "--japan"]) == 1
     out = capsys.readouterr().out
-    assert "5 entries; lifted 2, " in out and "unreachable 1, " in out
+    assert "6 entries; lifted 3, " in out and "unreachable 1, " in out
     assert "open (2): $000280 $000480" in out
     assert "(1; Japan's code differs): JP $000280($000200)" in out
     (src / "c.c").write_text("/* @routine JP $000280 @routine JP $000480 */\n")

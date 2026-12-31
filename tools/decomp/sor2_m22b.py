@@ -349,6 +349,19 @@ def dispatch_targets(
     return {t for t, s in pairs if not own.get(s, set()) & own.get(t, set())}
 
 
+def table_pairs(manifest: Mapping[str, Any]) -> list[tuple[int, int]]:
+    """(target, site) of each jump through a table that the code shows, for
+    dispatch_targets: some states of an object may run in no route."""
+    held = owners(manifest["routines"])
+    return [
+        (int(e, 16), s)
+        for t in manifest.get("tables", ())
+        for s in (int(x, 16) for x in t["sites"])
+        if s in held
+        for e in t["entries"]
+    ]
+
+
 def inner_entries(
     routines: Sequence[dict[str, Any]], dispatched: Iterable[int] = ()
 ) -> set[int]:

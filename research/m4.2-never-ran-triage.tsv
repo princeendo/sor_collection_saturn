@@ -245,21 +245,21 @@ $043664	e	called at $043548, in $043532; 2 steps from $02210C, which ran	$043548
 $043734	e	called at $041D3E, in $041CE8	$041D3E	call
 $043798	e	in table $022136, in $02210C	-	data-pointer
 $0437F2	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	jump-table
-$0437FC	i	a point inside $0437F2's code: lifted with it	$0437B0	jump-table
+$0437FC	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	jump-table
 $043832	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	data-pointer
-$04394C	i	a point inside $043832's code: lifted with it	$0437B0	jump-table
+$04394C	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	jump-table
 $0439B4	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	data-pointer
-$0439B8	i	a point inside $0439B4's code: lifted with it	$0437B0	jump-table
+$0439B8	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	jump-table
 $043A22	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	data-pointer
-$043A26	i	a point inside $043A22's code: lifted with it	$0437B0	jump-table
+$043A26	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	jump-table
 $043A8E	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	data-pointer
-$043ADC	i	a point inside $043A8E's code: lifted with it	$0437B0	jump-table
+$043ADC	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	jump-table
 $043B50	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	data-pointer
-$043B58	i	a point inside $043B50's code: lifted with it	$0437B0	jump-table
+$043B58	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	jump-table
 $043BE0	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	data-pointer
-$043BEA	i	a point inside $043BE0's code: lifted with it	$0437B0	jump-table
+$043BEA	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	jump-table
 $043C50	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	data-pointer
-$043C94	i	a point inside $043C50's code: lifted with it	$0437B0	jump-table
+$043C94	e	called at $0437B0, in $043798; 2 steps from $02210C, which ran	$0437B0	jump-table
 $043D60	e	called at $04398C, in $043832; 3 steps from $02210C, which ran	$04398C $043A60 $043B28 $043BA4	call
 $043D7A	e	called at $043BDA, in $043B50; 3 steps from $02210C, which ran	$043BDA	call
 $043DD8	e	in table $022136, in $02210C	-	data-pointer
@@ -572,21 +572,21 @@ JP $04480C	e	called at $0446F0, in $0446DA; 2 steps from $022E7C, which ran	$044
 JP $0448DC	e	called at $042E9A, in $042E44	$042E9A	call
 JP $044940	e	in table $022EAE, in $022E7C	-	data-pointer
 JP $04499A	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	jump-table
-JP $0449A4	i	a point inside $04499A's code: lifted with it	$044958	jump-table
+JP $0449A4	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	jump-table
 JP $0449DA	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	data-pointer
-JP $044AF4	i	a point inside $0449DA's code: lifted with it	$044958	jump-table
+JP $044AF4	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	jump-table
 JP $044B5C	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	data-pointer
-JP $044B60	i	a point inside $044B5C's code: lifted with it	$044958	jump-table
+JP $044B60	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	jump-table
 JP $044BCA	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	data-pointer
-JP $044BCE	i	a point inside $044BCA's code: lifted with it	$044958	jump-table
+JP $044BCE	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	jump-table
 JP $044C36	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	data-pointer
-JP $044C84	i	a point inside $044C36's code: lifted with it	$044958	jump-table
+JP $044C84	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	jump-table
 JP $044CF8	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	data-pointer
-JP $044D00	i	a point inside $044CF8's code: lifted with it	$044958	jump-table
+JP $044D00	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	jump-table
 JP $044D88	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	data-pointer
-JP $044D92	i	a point inside $044D88's code: lifted with it	$044958	jump-table
+JP $044D92	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	jump-table
 JP $044DF8	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	data-pointer
-JP $044E3C	i	a point inside $044DF8's code: lifted with it	$044958	jump-table
+JP $044E3C	e	called at $044958, in $044940; 2 steps from $022E7C, which ran	$044958	jump-table
 JP $044F08	e	called at $044B34, in $0449DA; 3 steps from $022E7C, which ran	$044B34 $044C08 $044CD0 $044D4C	call
 JP $044F22	e	called at $044D82, in $044CF8; 3 steps from $022E7C, which ran	$044D82	call
 JP $044F80	e	in table $022EAE, in $022E7C	-	data-pointer

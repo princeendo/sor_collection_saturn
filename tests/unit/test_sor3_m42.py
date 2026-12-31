@@ -1,11 +1,13 @@
 """The M4.2 lift queue's own parts (tools/decomp/sor3_m42.py), without a cartridge."""
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from tools.decomp import verify_coverage
 from tools.decomp.sor1_m32 import batches
+from tools.decomp.sor2_m22b import dispatch_targets, inner_entries, table_pairs
 from tools.decomp.sor3_m42 import (
     JAPAN,
     address,
@@ -14,6 +16,7 @@ from tools.decomp.sor3_m42 import (
     closest,
     closure,
     link,
+    neighbours,
 )
 
 
@@ -47,6 +50,57 @@ def test_what_the_vectors_lead_to() -> None:
     assert came[0x100] is None and came[0x500] == 0x400
     assert edges[0x200] == {0x300: "in table $000280"}
     assert edges[0x600] == {0x700: "called at $000602"}
+
+
+def test_code_named_inside_a_routine_needs_that_routine() -> None:
+    """$200 pushes $104, a point inside $100; what $100 names in itself is no edge, nor
+    is a table's entry inside code (it ran past its end)."""
+    manifest = {
+        "routines": [_routine(0x100, 8, "vector"), _routine(0x200, 4, "call", 0x102)],
+        "tables": [{"base": "000280", "sites": ["000200"], "entries": ["000106"]}],
+    }
+    edges = link(manifest, named=[(0x104, 0x202), (0x108, 0x102)])
+    assert edges == {
+        0x100: {0x200: "called at $000102"},
+        0x200: {0x100: "named at $000202"},
+    }
+
+
+def test_a_state_in_another_routines_table_is_a_routine() -> None:
+    """$200 jumps through a table to $104, a point inside $100's code; no route did.
+    $300, which reads the table too, is no code."""
+    routines = [
+        _routine(0x100, 4, "call"),
+        _routine(0x104, 2, "pointer"),
+        _routine(0x200, 2, "call"),
+    ]
+    tables = [{"sites": ["000200", "000300"], "entries": ["000104"]}]
+    pairs = table_pairs({"routines": routines, "tables": tables})
+    assert pairs == [(0x104, 0x200)]
+    assert inner_entries(routines) == {0x104}
+    assert inner_entries(routines, dispatch_targets(routines, pairs)) == set()
+
+
+def _program(code: str, *starts: int) -> Any:
+    """A program of one-word instructions, one letter each; every routine runs on to the
+    end."""
+    pcs = range(0, 2 * len(code), 2)
+    routines = {s: SimpleNamespace(insns={pc for pc in pcs if pc >= s}) for s in starts}
+    return SimpleNamespace(
+        starts=list(starts),
+        own={
+            s: [p for p in pcs if max(x for x in starts if x <= p) == s] for s in starts
+        },
+        tokens={pc: SimpleNamespace(shape=code[pc // 2]) for pc in pcs},
+        graph=SimpleNamespace(routines=routines),
+    )
+
+
+def test_neighbours_that_are_one_routine_in_the_other_edition_join() -> None:
+    split = _program("abcdefgh", 0, 10)
+    assert neighbours(split, _program("abcdefgh", 0), {0: 0}) == {10: 0}
+    assert neighbours(split, _program("abcdefgh", 0), {10: 0}) == {10: 0}
+    assert neighbours(split, _program("abcdexyz", 0), {0: 0}) == {}
 
 
 @pytest.mark.parametrize(

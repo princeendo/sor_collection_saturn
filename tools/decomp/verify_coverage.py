@@ -3,7 +3,8 @@
 ``static``: accounts for every entry in ``<game>_manifest.json`` (the
 M2.2c-coverage rule, D-119/D-120). A C file in ``src/<game>/game/`` (and
 ``src/<game>/sound/``, the native sound driver, M2.3-audio) names
-the entries it implements with tags in comments:
+the entries it implements with tags, each at the start of a comment's line or
+after another tag:
 
     /* @routine $00B4CC */     a lifted routine
     /* @inside $00B4E2 */      an entry lifted inside a tagged routine
@@ -35,7 +36,9 @@ A ``$`` tag is the USA's and Europe's, which have one program. In Japan's manife
 also counts for the partner (``--map``, by default the lift queue) when both have the
 same code (classes ``same``, ``moved``, ``tables``). Where Japan's code differs
 (``constants``, ``changed``) the C needs a ``JP`` tag beside the other, so the count is
-not complete before Japan's way is written. Triage rows of Japan begin with ``JP $``.
+not complete before Japan's way is written. The same holds for the entries of the map's
+column ``joined``: further ways into that row's routine. Triage rows of Japan begin with
+``JP $``.
 
 Prints the count in each bucket (they sum to the manifest's entries),
 tags naming no manifest entry, and ``@routine`` tags in more than one
@@ -189,20 +192,29 @@ def read_cover(paths: Iterable[Path]) -> dict[int, int]:
 def scan_tags(
     dirs: Sequence[Path], japan: bool = False
 ) -> dict[int, list[tuple[str, str]]]:
-    """Address -> every (kind, file) that tags it; with ``japan`` the ``JP $`` tags."""
+    """Address -> every (kind, file) that tags it; with ``japan`` the ``JP $`` tags. A
+    tag begins a line of a comment: one in a string or in a sentence lifts nothing."""
     tags: dict[int, list[tuple[str, str]]] = {}
     for d in dirs:
         if not d.exists():
             continue
         for f in sorted(d.rglob("*.[ch]")):
-            text = f.read_text(errors="replace")
-            if bad := BAD_TAG.search(text):
-                raise SystemExit(f"{f}: malformed tag: {bad.group(0)}")
-            for m in TAG.finditer(text):
-                if bool(m.group(2)) == japan:
-                    tags.setdefault(int(m.group(3), 16), []).append(
-                        (m.group(1), str(f))
-                    )
+            lines = [
+                line.lstrip("/* \t")
+                for c in C_TOKEN.findall(f.read_text(errors="replace"))
+                if c.startswith("/")
+                for line in c.splitlines()
+            ]
+            for line in lines:
+                if bad := BAD_TAG.search(line):
+                    raise SystemExit(f"{f}: malformed tag: {bad.group(0)}")
+                at = 0
+                while m := TAG.match(line, at):  # further tags follow the first
+                    at = len(line) - len(line[m.end() :].lstrip(",; "))
+                    if bool(m.group(2)) == japan:
+                        tags.setdefault(int(m.group(3), 16), []).append(
+                            (m.group(1), str(f))
+                        )
     return tags
 
 
@@ -229,13 +241,18 @@ def carried(
     tags = {e: list(ts) for e, ts in own.items()}
     differ: dict[int, int] = {}
     for r in rows:
-        x, y = hex_target(r["entry"]), hex_target(r["jp"])
-        if x is None or y is None or x not in usa or y in own:
+        x = hex_target(r["entry"])
+        if x is None or x not in usa:
             continue
-        if r["class"] in SHARED:
-            tags[y] = list(usa[x])
-        else:
-            differ[y] = x
+        joined = r.get("joined", "-").split(", ")  # Japan's further ways into it
+        names = [r["jp"], *(j.removeprefix("JP ") for j in joined if j[:2] == "JP")]
+        for y in filter(None, map(hex_target, names)):
+            if y in own:
+                continue
+            if r["class"] in SHARED:
+                tags[y] = list(usa[x])
+            else:
+                differ[y] = x
     return tags, differ
 
 
