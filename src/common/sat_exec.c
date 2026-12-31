@@ -53,6 +53,12 @@ frame_now(void)
     return s_frame_counter != NULL ? *s_frame_counter : 0u;
 }
 
+static uintptr_t
+stage_addr(exec_target_t next)
+{
+    return next == EXEC_TARGET_SOR3 ? SAT_SOR3_STAGE_ADDR : SAT_LOW_STAGE_ADDR;
+}
+
 /* §3.1 step 1: read and check the image while Yaul and interrupts still work. */
 static sat_exec_err_t
 stage(exec_target_t next)
@@ -63,16 +69,16 @@ stage(exec_target_t next)
         return SAT_EXEC_ERR_HANDOFF;
     }
     const exec_file_loc_t loc = h->bins[next];
-    if (loc.byte_size == 0u || loc.byte_size > SAT_EXEC_MAX_BYTES) {
+    if (loc.byte_size == 0u || loc.byte_size > (next == EXEC_TARGET_SOR3 ? SAT_SOR3_MAX_BYTES : SAT_EXEC_MAX_BYTES)) {
         return SAT_EXEC_ERR_SIZE;
     }
     const uint32_t v0 = sat_video_stats()->vblank_in;
-    if (!sat_pak_read(loc.fad, loc.byte_size, (void *)SAT_LOW_STAGE_ADDR)) {
+    if (!sat_pak_read(loc.fad, loc.byte_size, (void *)stage_addr(next))) {
         d->read_fails++;
         return SAT_EXEC_ERR_READ;
     }
     /* Check what the stub will copy: the cache-through view. */
-    uint32_t crc = sat_crc32((const void *)(SAT_LOW_STAGE_ADDR | SAT_UNCACHED), loc.byte_size);
+    uint32_t crc = sat_crc32((const void *)(stage_addr(next) | SAT_UNCACHED), loc.byte_size);
     d->crc_checks++;
 #ifdef SAT_EXEC_FAULT_CRC
     if (s_faults_left != 0u) {
@@ -121,7 +127,7 @@ jump(exec_target_t next)
     const size_t stub_size = (size_t)(exec_switch_stub_end - exec_switch_stub);
     memcpy((void *)(EXEC_STUB_ADDR | SAT_UNCACHED), exec_switch_stub, stub_size);
     cpu_cache_purge();
-    ((void (*)(uint32_t))(EXEC_STUB_ADDR | SAT_UNCACHED))(size);
+    ((void (*)(uint32_t, uintptr_t))(EXEC_STUB_ADDR | SAT_UNCACHED))(size, stage_addr(next) | SAT_UNCACHED);
     __builtin_unreachable();
 }
 
@@ -133,7 +139,7 @@ sat_exec_launch(exec_target_t next)
     const sat_exec_err_t err = stage(next);
     if (err != 0) {
         d->shelf_failures++;
-        return err; /* the launcher kept nothing in the staging region */
+        return err; /* the launcher needs nothing from the staging region (it reads its covers again) */
     }
     jump(next);
 }

@@ -28,6 +28,7 @@ EXT_MAGIC = b"SJMX"
 VERSION = 2
 TARGETS = {"LAUNCHER.BIN": 0, "SOR1.BIN": 1, "SOR2.BIN": 2, "SOR3.BIN": 3}
 MAX_EXEC_BYTES = 400 * 1024
+MAX_SOR3_BYTES = 847_872  # SAT_SOR3_MAX_BYTES, src/common/boot_handoff.h
 MAX_MANIFEST_BYTES = 8 * 1024
 PACK_DIRS = ("AUDIO", "SOR1", "SOR2", "SOR2J", "SOR3", "GALLERY")
 # The packs a native game opens, by edition id. An edition not listed here has no
@@ -92,8 +93,9 @@ def build(
     for name, data in sorted(files, key=lambda f: TARGETS[f[0]]):
         if name not in TARGETS:
             raise ValueError(f"{name}: not a collection executable")
-        if not data or len(data) > MAX_EXEC_BYTES:
-            raise ValueError(f"{name}: {len(data)} bytes (1..{MAX_EXEC_BYTES})")
+        limit = MAX_SOR3_BYTES if name == "SOR3.BIN" else MAX_EXEC_BYTES
+        if not data or len(data) > limit:
+            raise ValueError(f"{name}: {len(data)} bytes (1..{limit})")
         body += struct.pack(
             ">12sIII", name.encode("ascii"), TARGETS[name], len(data), zlib.crc32(data)
         )

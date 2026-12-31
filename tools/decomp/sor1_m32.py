@@ -21,7 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -101,11 +101,13 @@ def batches(
     needs: Mapping[int, set[int]],
     size: Mapping[int, int],
     limit: int = BATCH,
+    place: Callable[[int], int] = lambda _: 0,
 ) -> list[dict[str, Any]]:
     """The rows (callees first) in waves, cut into batches of about `limit`
     instructions. A wave holds the entries whose callees are all in earlier waves,
     or in the same batch, so its batches can be lifted at the same time. Each row
-    gets ``wave`` and ``batch``. Entries that call each other share a batch."""
+    gets ``wave`` and ``batch``. Entries that call each other share a batch. Within a
+    wave they go by ``place`` first, then in the order of `rows`."""
     at = {r["entry"]: i for i, r in enumerate(rows)}
     groups: list[list[dict[str, Any]]] = []
     home: dict[int, int] = {}
@@ -139,7 +141,11 @@ def batches(
                 break
             total, end = total + more, end + 1
         wave, number, filled = wave + 1, number + 1, 0
-        for _, g in sorted((n, g) for g, n in enumerate(level) if done < n <= end):
+        for _, _, g in sorted(
+            (n, place(groups[g][0]["entry"]), g)
+            for g, n in enumerate(level)
+            if done < n <= end
+        ):
             if filled and filled + weight[g] > limit and end == done + 1:
                 number, filled = number + 1, 0
             filled += weight[g]

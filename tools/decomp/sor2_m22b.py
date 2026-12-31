@@ -315,7 +315,8 @@ def slice_scope(
     }
 
 
-ENTRY_HOWS = ("call", "vector")  # entries the 68000 code calls or vectors to
+# Entries the 68000 code calls or vectors to, and those named to callgraph.py.
+ENTRY_HOWS = ("call", "vector", "extra")
 
 
 def read_targets(path: Path) -> list[tuple[int, int]]:
@@ -346,6 +347,19 @@ def dispatch_targets(
     table read by the main loop) needs a C function of its own."""
     own = owners(routines)
     return {t for t, s in pairs if not own.get(s, set()) & own.get(t, set())}
+
+
+def table_pairs(manifest: Mapping[str, Any]) -> list[tuple[int, int]]:
+    """(target, site) of each jump through a table that the code shows, for
+    dispatch_targets: some states of an object may run in no route."""
+    held = owners(manifest["routines"])
+    return [
+        (int(e, 16), s)
+        for t in manifest.get("tables", ())
+        for s in (int(x, 16) for x in t["sites"])
+        if s in held
+        for e in t["entries"]
+    ]
 
 
 def inner_entries(

@@ -395,7 +395,7 @@ class Source:
             }
             last = 0
             for name, start, end in c_functions(code):
-                found = [m.groups() for m in TAG.finditer(text, last, start)]
+                found = [m.group(1, 3) for m in TAG.finditer(text, last, start)]
                 tags = frozenset(int(a, 16) for _, a in found)
                 inline = all(kind == "inside" for kind, _ in found)
                 head = code[last:start]

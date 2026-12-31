@@ -560,6 +560,11 @@ The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fiel
 30 further runs of 3.2 did not fault. Open: whether a game played from the start gets there.
 - **For `M4.2`:** the lifted C must keep the slots side by side as the cartridge has them, and a fault here in a comparison run is not a fault of the port by itself.
 
+## *SoR3*'s larger image on a console (M4.2a-image, 2026-12-31)
+
+Staging 847,872 B takes 3.6 s in Mednafen, 649,584 B 2.8 s. How long a console or a Satiator takes, and that the switch works there with an image this large, is open: for the first console kit with a real `SOR3.BIN`.
+Open too, for `M4.3`: *SoR3* must have stopped its sound driver and its reads before it stages the launcher over its core and section packs ([record](../research/m4.2a-image.md), section 3).
+
 ## *SoR3*'s speed gate: what the pass in Mednafen leaves open (M4.2b-speed, 2026-12-31)
 
 `S` is 233 cycles and `L` 49, a pass ([record](../research/m4.2b-speed.md)).
@@ -573,3 +578,14 @@ The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fiel
 The demo's start is black for about 3.5 s in Mednafen without the cartridge (1.4 s with it), the original's for 0.27 s.
 Unknown: the time on a console's drive, and that the demo plays there at all: the program has had the fault since 2026-12-09.
 Check with the next kit: launch *SoR2* and touch nothing for two demos.
+
+## *SoR3*'s lift: what the queue leaves open (M4.2c-queue, 2026-12-31)
+
+[Record](../research/m4.2-sor3-enumeration.md).
+
+- **Code that no route runs:** 7,576 of the 60,499 instructions, in 530 rows (column `unrun` of the [queue](../research/m4.2-lift-queue.tsv)): 6.0, 7.0, door 8 of 5.3, states of players and enemies. The comparison on the routes says nothing about them. **For `M4.2d-harness`:** chosen inputs, or routes that begin in a stage set by hand. Kind `$3E` runs on Japan's routes only, except five rows (`$01C84C`, `$01C8F6`, `$01C9E0`, `$01CB0C`, `$01CB4C`; 156 instructions) that no route ran.
+- **No free slot in `$015CCC`** (Japan `$016B1E`). It makes several new objects, and if the search `$022392` finds no free slot among the 13 from `$FFEB80`, its `RTS` takes a saved A0 for the way back: the 68000 would run on in work RAM. No route did that. **To settle:** whether the 13 slots can be full there, and what the C does then: leave without the rest of the objects, or stop loudly in a verification build.
+- **Japan's player states `$44` and `$56`** lead to `$00108E` (no code) and `$001296`, `$10000` below what was surely meant; the USA has `$0081CA` for both. No route went there. **To settle:** whether anything in Japan's game sets these states, and what the C does then. Six rows of Japan's (391 instructions) hang on a list of states at `$008ECE` that nothing names: probably dead. A head of seven words at `$008EC0`, laid out like the one at `$008BF6`, leads to that list, and nothing names the head either.
+- **For `M4.2d-harness`: a missing case of a jump.** `verify_coverage.py`'s check V12 looks for cartridge addresses as numbers in `case`, and *SoR3*'s lifted code will name them instead. Until another check is there, 100% means only that every entry has a tag.
+- **Europe's 30 rows** (column `eu`) have the USA's tag. A forgotten European constant shows only in a comparison on Europe's routes or with chosen inputs. 11 of the 35 instructions that differ never ran there (the record's last section).
+- **Is class `e` reachable in a real game, and is class `b` really dead?** Not proven either way. A fault at an address of class `b` in a comparison run would be the sign.

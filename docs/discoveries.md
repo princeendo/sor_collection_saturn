@@ -2326,11 +2326,25 @@ Confirmed (Host). [EXP-0104](../research/experiments/EXP-0104/README.md)
 compiled 23 units on Yaul and 18 with Janus and a forwarding header.
 Both GCC 14 header configurations produced the same -O2 pack probe image.
 
+## D-169 — A program of 847,872 B can be staged and started on a stock Saturn (M4.2a-image, 2026-12-31)
+
+**Confirmed (Saturn emulator, `none` and `extram4`; a stub with a pad, not *SoR3*'s code).** Nothing in Low WRAM below the music's ring (`0x002CF000`) is needed once the launcher has begun a switch, so an image can be staged from `0x00200000`. The started program's CRC-32 of its own image in High WRAM equals the file's at every start. *SoR3* alone uses this; the other programs keep 400 KiB at `0x00250000`.
+Yaul's start writes to `.data` before `user_init`: a program that checks its own image must do so in `.ctor`, which `crt0` calls first. **Not covered:** a console. Record: [m4.2a-image.md](../research/m4.2a-image.md).
+
 ## D-170 — Link-time optimization copies Yaul's "uncached" functions into cached code (M4.2b-speed, 2026-12-31)
 
 **Confirmed (Host: disassembly of two builds with the pinned Yaul).** `cpu_cache_area_purge` is marked `__uncached_function` and lies at `0x2602A0B6` in the bench's image, so that it runs past the cache. Called directly, it was copied into the caller at `0x06004A0C` instead, and ran from the cache there: the mark is a section, and a copy in the caller does not keep it.
 A call through a `volatile` pointer keeps it uncached (`k_purge` in `saturn/spanbench/main.c`). Code that relies on such a function running uncached must look at the disassembly. Whether the finished games have such copies was not looked at.
 **Confirmed (Saturn emulator, full cache emulation).** The function does clear the lines it is given: 114 searches in a purged list cost 34.7 cycles more each than in a warm one, 6.6 for each line read. Record: [m4.2b-speed.md](../research/m4.2b-speed.md).
+
+## D-171 — *SoR3*'s game is 60,499 instructions to lift, and little of it is *SoR2*'s (M4.2c-queue, 2026-12-31)
+
+**Confirmed (Host).** The USA's program has 57,357 instructions of the game that something reaches, Japan's 57,011; 3,142 of Japan's have no like in the USA. Europe is the USA's program with other constants in 28 routines and other tables in two. Everything that ran on the 22 recorded routes lies in the three manifests.
+889 instructions (878 in Japan) are reached by nothing that was found: no call, table, taken address or recorded jump leads there. Of the 60,499, 7,576 ran on no route of any edition.
+**Confirmed (Host).** By instruction shape in the same order, 85 routines with 2,193 instructions are at least half alike to one that is lifted from *SoR2*. The same routines read backwards give none.
+**Confirmed (code; Host traces).** *SoR3* has no global base register: A4 to A6 mean what the caller put there. Flags are results after 591 calls. 42 rows of the queue can return past their caller, twelve of them past two; 69 can come to the frame wait. Every live path of both programs was followed with its stack (`tools/decomp/stack_walk.py`); six rows' waits and 18 rows' ways out were only read, no run took them.
+In `$015CCC` (Japan `$016B1E`) the original would return to an address in work RAM if no slot is free for a new object (read, never seen).
+**Not covered:** code reached by an address worked out in a way the graph does not know, on a path no route took. Record: [m4.2-sor3-enumeration.md](../research/m4.2-sor3-enumeration.md).
 
 ## D-173 — *SoR2*'s demo changes a player's character in a stage that is under way, and the packs came too late (M2.3-demo-halt, 2026-12-31)
 

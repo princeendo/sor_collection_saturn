@@ -864,8 +864,103 @@ def test_word_table_of_addresses_above_64k() -> None:
     assert {0x12000, 0x12004} <= _reached(g)
 
 
-@pytest.mark.parametrize("tag", ["000100", "$100", " $000100", "$00010G"])
+@pytest.mark.parametrize(
+    "tag",
+    [
+        "000100",
+        "$100",
+        " $000100",
+        "$00010G",
+        "JP 000100",
+        "JP $100",
+        "JP  $000100",
+        "jp $000100",
+        "JP$000100",
+    ],
+)
 def test_a_malformed_tag_stops_the_scan(tmp_path: Path, tag: str) -> None:
     (tmp_path / "a.c").write_text(f"/* @routine {tag} */\n")
     with pytest.raises(SystemExit, match="malformed tag"):
         verify_coverage.scan_tags([tmp_path])
+
+
+def test_a_tag_belongs_to_one_edition(tmp_path: Path) -> None:
+    (tmp_path / "a.c").write_text(
+        "/* @routine $000100, @routine JP $000180; @inside JP $00018A */\n"
+    )
+    assert set(verify_coverage.scan_tags([tmp_path])) == {0x100}
+    japan = verify_coverage.scan_tags([tmp_path], japan=True)
+    assert {e: k for e, [(k, _)] in japan.items()} == {
+        0x180: "routine",
+        0x18A: "inside",
+    }
+
+
+def test_a_tag_begins_a_line_of_a_comment(tmp_path: Path) -> None:
+    (tmp_path / "a.c").write_text(
+        'const char *s = "/* @routine $000100 */ @routine $000102";\n'
+        "/* not lifted yet: @routine $000104 */\n"
+        "/** Text.\n *\n * @routine $000106\n */\n"
+        "// @inside $000108 its other end\nint f(void) { /* @inside $00010A */ }\n"
+    )
+    assert set(verify_coverage.scan_tags([tmp_path])) == {0x106, 0x108, 0x10A}
+
+
+def test_coverage_of_japan_needs_a_tag_where_its_code_differs(
+    tmp_path: Path, capsys: CapOut
+) -> None:
+    """The USA's $100, $200 and $300 are Japan's $180, $280 (other code) and $380 (other
+    tables); $480 is Japan's alone; $580 nothing reaches; $680 is one with $180."""
+
+    def manifest(name: str, *starts: int) -> str:
+        path = tmp_path / name
+        routines = [
+            {
+                "start": f"{s:06X}",
+                "how": "call",
+                "ranges": [[f"{s:06X}", f"{s + 2:06X}", "1"]],
+            }
+            for s in starts
+        ]
+        path.write_text(json.dumps({"game": "test", "routines": routines}))
+        return str(path)
+
+    usa = manifest("us.json", 0x100, 0x200, 0x300)
+    japan = manifest("jp.json", 0x180, 0x280, 0x380, 0x480, 0x580, 0x680)
+    rows = tmp_path / "queue.tsv"
+    rows.write_text(
+        "entry\tjp\tjoined\tclass\n$000100\t$000180\tJP $000680\tmoved\n"
+        "$000200\t$000280\t-\tchanged\n$000300\t$000380\t-\ttables\n"
+        "JP $000480\t$000480\t-\tonly\n"
+    )
+    triage = tmp_path / "triage.tsv"
+    triage.write_text("entry\tclass\treason\n$000580\ta\tx\nJP $000580\tb\ty\n")
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.c").write_text("/* @routine $000100 */\n/* @routine $000200 */\n")
+    (src / "b.c").write_text("/* @routine $000300 */\n")
+    common = ["--src", str(src), "--triage", str(triage), "--map", str(rows)]
+    assert verify_coverage.main(["static", usa, *common]) == 0
+    assert verify_coverage.main(["static", japan, *common, "--japan"]) == 1
+    out = capsys.readouterr().out
+    assert "6 entries; lifted 3, " in out and "unreachable 1, " in out
+    assert "open (2): $000280 $000480" in out
+    assert "(1; Japan's code differs): JP $000280($000200)" in out
+    (src / "c.c").write_text("/* @routine JP $000280 @routine JP $000480 */\n")
+    assert verify_coverage.main(["static", japan, *common, "--japan"]) == 0
+    assert verify_coverage.main(["static", usa, *common]) == 0
+    capsys.readouterr()
+    (src / "d.c").write_text("/* @routine JP $000480 @routine JP $000482 */\n")
+    assert verify_coverage.main(["static", japan, *common, "--japan"]) == 1
+    out = capsys.readouterr().out
+    assert "tags naming no manifest entry (1): $000482" in out
+    assert "@routine $000480 in more than one place" in out
+
+
+def test_japans_cartridge_is_known_by_its_hash() -> None:
+    editions = json.loads(
+        (verify_coverage.REPO / "research" / "m4.1b-sor3-editions.json").read_text()
+    )["editions"]
+    assert {
+        n for n, e in editions.items() if e["rom_sha256"] in verify_coverage.JAPANESE
+    } == {"jp"}

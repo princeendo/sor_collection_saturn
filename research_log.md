@@ -6,6 +6,30 @@
 - Every edition had it, both sound modes, both cart settings; also the demo after a game over in Stage 1 without Axel. The host run had not seen it because it brought the packs up to date before the VBlank handler, the Saturn after it. It has the Saturn's order now, and three demo routes. *SoR1*, left alone for three demos, passes.
 - The demo then equals the reference on the host at every tick, and in Mednafen in picture and work RAM. Open: a console, and a new kit (the program has had the fault since 2026-12-09).
 
+## 2026-12-31 — M4.2c-queue: what has to be lifted from *SoR3* (Host)
+
+- [Record](research/m4.2-sor3-enumeration.md), [queue](research/m4.2-lift-queue.tsv), [triage](research/m4.2-never-ran-triage.tsv). 57,357 instructions of the USA's program and 3,142 that only Japan has, without the sound driver: 160 batches in 15 waves, each with files of its own. No code is lifted yet.
+- Everything that ran on the 22 routes (51,047 instructions in the USA, 51,176 in Japan, 47,289 in Europe) lies in the manifests. 7,576 of the queue's instructions ran on no route of any edition, those of 6.0, 7.0 and door 8 of 5.3 among them. About 110 entries in each edition are reached by nothing and stay out.
+- Little can be reused: 85 routines (2,193 instructions) are at least half alike to one of *SoR2*'s lifted ones.
+- `verify_coverage.py` takes `@routine JP $......`. Where Japan's code differs from the USA's (200 rows), a function needs both tags.
+- Review round 1 (2 reviewers, 14 issues, all confirmed): the object passes now come after all handlers, eight states of kind `$B8` were missing, the size gate's count now knows the stages' entries, and routines split in one edition only are joined.
+- Review round 2 (four small issues, all confirmed): the USA's handler of kind `$68` (`$0081CA`) was missing among the needs of the object passes; `skips` now also marks ten routines whose code shows it. No count of the queue moved.
+- Review round 3 (four issues, all confirmed): `waits` missed rows that a jump enters, `skips` those that jump into code with a mark. A walk of every live path with its stack (`stack_walk.py`) now gives the marks, and the traces also write the calls that were open at the wait: 63 rows wait, 6 more could; 42 can leave their caller. New column `values`: other numbers in instructions with a partner, 116 in 46 changed rows. The walk also found a fault of the original in `$015CCC`. No order or size in the queue moved.
+- Review round 4 (three small issues, all confirmed): a sixth table read past its end (`$02D5CC`), one more call of Japan's `$028DE0`, 59 and not 60 waits shown in Japan. The queue is the same file.
+- Review round 5 was clean. Round 6 (three issues, all confirmed): the tables that lead to code are now compared whole (`sor3_tables.py`): kind `$76` has another handler in Japan, as `$68` has. 27 rows got the mark `cut`: a data table that was not compared to its end. New: Japan's player states `$44` and `$56` lead astray, and six rows of Japan's (391 instructions) hang on a list that nothing names. Europe's untested values are listed.
+- Review round 7 (two small issues, both confirmed): the comparison of the tables now also goes from Japan's side: 31 entries are Japan's alone, and three rows have a longer table there (`$013960` leads to 13 targets more). The queue is the same file.
+- Review rounds 8 to 13 (ten small issues, all confirmed, texts only): an instruction counts for the nearest entry before it among those whose code reaches it; `callers` does not show who jumps into a row (look in `tails`), four more `JMP (A6)` with their ways back, and Japan's six doubtful rows are lifted in their batches like the others. The queue is the same file.
+- Rounds 14 and 15 were clean: done. Next: `M4.2d-harness`.
+
+## 2026-12-31 — M4.2a-image: room for *SoR3*'s larger program (Host, Emulator)
+
+- [Record](research/m4.2a-image.md). `SOR3.BIN` alone may have 847,872 B and is staged from `0x00200000`; all other programs keep 400 KiB and `0x00250000`. *SoR1* and *SoR2* have the same size and `__end` as before.
+- In Mednafen, on both cart settings, a padded stub of exactly that size and the two native games were started ten times in every order and left again. The stub's CRC of its own image was the disc's file's each time. A failed launch from the drawn shelf reads the covers again and goes on.
+- The first form of that check was wrong: Yaul's start writes to `.data` before any code of ours, so it now runs in `.ctor`.
+- Review round 1: no fault in the switch code; tests now see where each limit stands, and *SoR3*'s checks of itself have their own count. *SoR2* timed old and new on 16,000 ticks of play and on the start without input: the same late frames.
+- Found on the way, old and new alike: without input *SoR2* halts as its demo begins, `no pack $084CD0` ([known unknowns](docs/known_unknowns.md)).
+- For `M4.3`: *SoR3* must stop its sound driver before it leaves, since the launcher is staged over its core pack.
+
 ## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)
 
 - [Record](research/m4.2b-speed.md). One longest search with a cold list costs 232.70 cycles (limit 258), a line of Low WRAM 49.00 more than one of High WRAM (limit 50). The first run decided. Of a frame that is 3.5 to 4.0% on average and at most 17.6% (Modelled from the budget's counts); no share is over its limit, so the lift need not stop for speed.
