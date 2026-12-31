@@ -2299,6 +2299,10 @@ In `AUDIO` this is the 45th song (`.` and `..` take 68 B, a song 44): 68 + 45 ×
 **Repaired in `M4.1f-disc`** (2026-12-27; Host, and Saturn emulator on discs with 45 and 77 songs). `list_sector_read` in `sat_pak.c`, which hands Yaul each sector, makes such a record's length one byte less. The walk then takes it and still goes on to the next sector. Sectors without such a record are handed over as they are, and the pinned Yaul is not changed. The filler file that `SOR3_PACKS=1` put on the disc until then is gone. Records: [m4.1f-disc.md](../research/m4.1f-disc.md); how it was found, [m4.1e-sor3-packs.md](../research/m4.1e-sor3-packs.md), section 6.
 The same code passes over a folder whose name is one letter, as if it were `.` or `..` (read in the code, not run). No disc of ours has one.
 
+## D-165 — Mednafen's SCSP slot interpolates in steps of 1/64 of a sample (M4.1g-songs, 2026-12-27)
+
+**Confirmed (Saturn emulator, Mednafen 1.32.1, one recording of `S3_21`).** Played at 1,486 / 2,048 stream samples per output sample, the recording leaves -58 dB against the host's decoding when the position between two samples is cut to 6 bits, and -34, -41 and -43 dB with 5 bits, 7 bits and exactly. So a test that interpolates exactly finds up to about -40 dB of difference in a song with much treble, with nothing wrong. `audio_gate.py` uses the steps for songs that do not loop. A real Saturn was not measured. Record: [m4.1g-sor3-songs.md](../research/m4.1g-sor3-songs.md), section 2.
+
 ## D-166 — Nothing on the screen survives a program switch: Yaul clears both VDPs' memory at every start (M1.3-polish, 2026-12-27)
 
 **Confirmed (code of the pinned Yaul; Emulator).** `__vdp_init` runs before `user_init`. It sets `TVMD` to 0 and clears VDP2 VRAM and CRAM, VDP1 VRAM and both frame buffers. So a picture that the launcher leaves is lost, though the hardware would keep it.

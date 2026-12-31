@@ -494,10 +494,10 @@ On floor 0 stands door 9, at 904, behind such a stop too.
 - **Not shown:** whether anything opens the way, or whether the right half is left over and cannot be entered.
 - **To settle:** find what limits the scroll of 5.0 on each floor (`$FF8880`), and whether any state of the game lifts it. Until then `M4.1e-packs` should keep 5.3's data and `M4.2` its code.
 
-## *SoR3*: can the join of `S3_12`'s loop be heard? (M4.1e-packs, 2026-12-27)
+## *SoR3*: can the joins of its songs' loops be heard? (M4.1g-songs, 2026-12-27)
 
-- **Unknown.** In Mednafen `audio_gate.py` fails `S3_12` at two of three rejoins: the step there is larger than any within 100 ms (3,278 against 3,021; 3,306 against 3,086). The step is the song's own (5,407 in the source, 5,405 at the rejoin, stream units), and the seam adds no error against the source. But the same place passes on the first time round, without a seam. So neither the rule nor the join is shown to be at fault ([record](../research/m4.1e-sor3-packs.md), section 6).
-- **To settle:** `M4.1g-songs`: listen to the join and to the same place without it, then change the join or the rule, or accept it.
+- **Unknown.** Nobody has listened to any of the 25. `S3_12`'s old join failed `audio_gate.py`'s rule on steps because it fell just after a drum and three notes begin; the step was the song's own. The loop now begins 4 frames later (`S3_19`'s 2) and the seams pass at all 50 sampling positions tried ([record](../research/m4.1g-sor3-songs.md), section 3). No join was shown to be a click, the old one neither.
+- **To settle:** Colin compares the WAVs that the record names.
 
 ## *SoR3*: what the budget rests on and nobody has measured (M4.1e-budget, 2026-12-27)
 

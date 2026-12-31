@@ -11,12 +11,14 @@ import time
 import wave
 import zlib
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tools.disc import manifest
+from tools.pack import adp
 from tools.saturn import exec_gate
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -433,10 +435,67 @@ def test_the_song_test_judges_the_recording(
     for f in (run / "capture.wav", stream):
         f.parent.mkdir(parents=True)
         f.touch()
+    header = adp.build([0], [0], adp.RATE, None)[1]
+    stream.write_bytes(replace(header, looping=True).pack())
     diag = defaultdict(int, audio_sfx_played=4)
     checks = exec_gate.check_audio(diag, "none", tmp_path / "build", run, track="X.ADP")
     rows = [ok for name, ok, _ in checks if "host decode" in name]
     assert rows == [match_ok, match_ok, effects_ok]
+
+
+@pytest.mark.parametrize(
+    ("wraps", "sounds_on", "want"),
+    [
+        (0, False, [True, True, True, True]),
+        (1, False, [False, True, True, True]),
+        (0, True, [True, False, False, False]),
+    ],
+)
+def test_a_song_that_does_not_loop_must_end(
+    wraps: int,
+    sounds_on: bool,
+    want: list[bool],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    play = {
+        "seams": [],
+        "locked": True,
+        "left_resid_db": -60.0,
+        "right_resid_db": -60.0,
+        "left_gain": 0.84,
+        "events": [],
+        "scan_complete": True,
+        "stops_early": False,
+        "sounds_on": sounds_on,
+        "slips": [],
+        "left_blocks": [9, 9, 0.1],
+        "right_blocks": [9, 9, 0.1],
+        "last_sound": {"left": (9, 9), "right": (9, 9)},
+        "quiet_max_rms": 1.0,
+    }
+    asked: list[list[int]] = []
+
+    def check(_wav: Path, _stream: Path, plays: list[int]) -> dict[str, Any]:
+        asked.append(plays)
+        return {"plays": [play, play]}
+
+    monkeypatch.setattr("tools.saturn.audio_gate.check", check)
+    run = tmp_path / "run"
+    stream = tmp_path / "build" / "cd" / "AUDIO" / "X.ADP"
+    for f in (run / "capture.wav", stream):
+        f.parent.mkdir(parents=True)
+        f.touch()
+    stream.write_bytes(adp.build([0], [0], adp.RATE, None)[0])
+    diag = defaultdict(int, audio_wraps_total=wraps)
+    checks = exec_gate.check_audio(diag, "none", tmp_path / "build", run, track="X.ADP")
+    rows = [
+        ok
+        for name, ok, _ in checks
+        if "no wrap" in name or "then silence" in name or "SFX keyed differs" in name
+    ]
+    assert rows == want
+    assert asked == [[0, 0]]
 
 
 FOREIGN = ("FOREIGN_SAV", "OTHER GAME", b"x" * 300)

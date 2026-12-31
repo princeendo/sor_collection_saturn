@@ -599,9 +599,15 @@ def check_audio(
 ) -> list[Check]:
     """M0.3: the stream, its wraps, SFX, the mode toggle and the switch."""
 
-    from tools.pack import sfx_pak
+    from tools.pack import adp, sfx_pak
     from tools.saturn import audio_gate
 
+    stream = build / "cd" / "AUDIO" / track if build is not None else None
+    oneshot = (
+        stream is not None
+        and stream.exists()
+        and not adp.AdpHeader.unpack(stream.read_bytes()[: adp.HEADER_BYTES]).looping
+    )
     want_mb = 4 if cart == "extram4" else 0
     pak_crc = None
     if build is not None and (build / "cd" / f"SOR{game}" / "SFX.PAK").exists():
@@ -651,8 +657,12 @@ def check_audio(
             f"{d['audio_guard_changed']} bytes changed",
         ),
         (
-            "three wraps before the toggle, one after",
-            d["audio_wraps_before_toggle"] >= 3 and d["audio_wraps"] >= 1,
+            "no wrap: the song does not loop"
+            if oneshot
+            else "three wraps before the toggle, one after",
+            d["audio_wraps_total"] == 0
+            if oneshot
+            else d["audio_wraps_before_toggle"] >= 3 and d["audio_wraps"] >= 1,
             f"before {d['audio_wraps_before_toggle']}, after {d['audio_wraps']}, "
             f"total {d['audio_wraps_total']}",
         ),
@@ -674,8 +684,10 @@ def check_audio(
             f"{d['audio_toggle_tries_max']}, synth {d['audio_synth_entries']}",
         ),
         (
-            "SFX keyed (A left, B right)",
-            d["audio_sfx_played"] >= 4,
+            "no SFX keyed over a song that does not loop"
+            if oneshot
+            else "SFX keyed (A left, B right)",
+            d["audio_sfx_played"] <= 1 if oneshot else d["audio_sfx_played"] >= 4,
             f"{d['audio_sfx_played']}",
         ),
         (
@@ -686,7 +698,6 @@ def check_audio(
         ),
     ]
     wav = run_dir / "capture.wav" if run_dir is not None else None
-    stream = build / "cd" / "AUDIO" / track if build is not None else None
     if wav is None or not wav.exists() or stream is None or not stream.exists():
         checks.append(
             ("capture seamless across the wraps", False, "no capture.wav or stream")
@@ -694,9 +705,8 @@ def check_audio(
         return checks
     # Every wrap the stream made in each play (S2_13: 3 and 1) is checked;
     # the SFX scan runs from each play's start to where it stops.
-    res = audio_gate.check(
-        wav, stream, [max(3, d["audio_wraps_before_toggle"]), max(1, d["audio_wraps"])]
-    )
+    wraps = [max(3, d["audio_wraps_before_toggle"]), max(1, d["audio_wraps"])]
+    res = audio_gate.check(wav, stream, [0, 0] if oneshot else wraps)
     wav.with_name("audio.json").write_text(
         json.dumps(res, indent=1) + "\n", encoding="utf-8"
     )
@@ -729,14 +739,37 @@ def check_audio(
                 f"{'together' if play['locked'] else 'apart or not found'}",
             )
         )
+        if oneshot:
+            checks.append(
+                (
+                    f"play {i + 1} keeps the host decode's time",
+                    not play["slips"],
+                    "100 ms blocks judged, of, seconds after the last: "
+                    f"L {play['left_blocks']}, R {play['right_blocks']}; "
+                    f"off at {play['slips'][:3]}",
+                )
+            )
+            checks.append(
+                (
+                    f"play {i + 1} ends as the host decode does, then silence",
+                    play["scan_complete"]
+                    and not play["stops_early"]
+                    and not play["sounds_on"],
+                    "last sound, host and capture: "
+                    + ", ".join(
+                        f"{ch[0].upper()} {a}/{b}"
+                        for ch, (a, b) in play["last_sound"].items()
+                    ),
+                )
+            )
     events = [e for play in res["plays"] for e in play["events"]]
     sides = {k: sum(e["side"] == k for e in events) for k in ("left", "right", "both")}
     checks.append(
         (
-            "capture: SFX heard left and right, nothing else differs "
+            f"capture: {'' if oneshot else 'SFX heard left and right, '}"
+            f"nothing {'but the SFX keyed' if oneshot else 'else'} differs "
             "from the host decode",
-            sides["left"] >= 2
-            and sides["right"] >= 2
+            (oneshot or min(sides["left"], sides["right"]) >= 2)
             and audio_gate.plays_match(res["plays"], d["audio_sfx_played"]),
             f"events left {sides['left']}, right {sides['right']}, "
             f"both {sides['both']} (keyed {d['audio_sfx_played']}); "
@@ -1293,7 +1326,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         default="none",
     )
     r.add_argument("--track", default="S2_13.ADP")
-    r.add_argument("--game", type=int, choices=(1, 2), default=2)
+    r.add_argument("--game", type=int, choices=(1, 2, 3), default=2)
     dg = sub.add_parser("diag")
     dg.add_argument("run_dir", type=Path)
     ck = sub.add_parser("check")
@@ -1313,11 +1346,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--build", type=Path, help="the build the run used (audio and packs flows)"
     )
     ck.add_argument("--track", default="S2_13.ADP")
-    ck.add_argument("--game", type=int, choices=(1, 2), default=2)
+    ck.add_argument("--game", type=int, choices=(1, 2, 3), default=2)
     bp = sub.add_parser("bup")
     bp.add_argument("bkr", type=Path)
     args = parser.parse_args(argv)
 
+    if args.cmd in ("run", "check") and args.flow == "packs" and args.game == 3:
+        parser.error("no pack check for SoR3: its stub loads no packs")
     if args.cmd == "bup":
         for f in bup_files(args.bkr.read_bytes()):
             print(

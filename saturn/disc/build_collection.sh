@@ -55,7 +55,8 @@
 #                        there; verify_sor3_packs.py reads them back, and AUDIO_DIR
 #                        must have given an .ADP for every SoR3 music request. A
 #                        failure stops the build. The launcher's Sound Room plays
-#                        SFX.PAK and the songs; SOR3.BIN is a stub and reads nothing.
+#                        SFX.PAK and the songs; SOR3.BIN is a stub that reads none
+#                        of it (with PACK_GAME=3 SFX.PAK and AUDIO_TRACK).
 #                        *_ALL.PAK are for its late reads
 #   SOR_INPUTS=DIR       the inputs folder instead of local/inputs/ (in the
 #                        repository; a test uses one cartridge's links)
@@ -86,6 +87,9 @@
 #                        it at its first boot (needs SOR2_PACKS=1)
 #   PACK_GAME=1          the stub that streams AUDIO_TRACK and runs PAK_CHECK is
 #                        SOR1.BIN, not SOR2.BIN (M3.1c; default 2); needs SOR1_SLICE=0
+#   PACK_GAME=3          that stub is SOR3.BIN: it streams AUDIO_TRACK, and has no
+#                        PAK_CHECK (M4.1g); needs SOR3_PACKS=1, or AUDIO_DIR with
+#                        SOR3/SFX.PAK
 #   AUDIO_TRACK=NAME     the .ADP SOR2.BIN streams (default S2_00.ADP)
 #   AUDIO_BENCH=n        each game first decodes n samples flat out and
 #                        records the 68EC000's time (M0.3 decode cost)

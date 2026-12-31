@@ -6,9 +6,13 @@
 # worked out from each song's lengths: three wraps, the mode toggle, one more wrap.
 # S2_17 wraps once in 19 minutes: m21b_s17_wrap.pad, one wrap, audio_gate alone.
 #
-# Usage: GAME=1|2 tools/saturn/songs_gate.sh AUDIO_DIR OUT_DIR
+# SoR3's songs that do not loop are run too: played to the end and 8 s past it, twice,
+# without effects.
+#
+# Usage: GAME=1|2|3 tools/saturn/songs_gate.sh AUDIO_DIR OUT_DIR
 #   AUDIO_DIR  has AUDIO/, every .ADP and .json (render_bgm_streams --game sorN render)
-#   SONGS      only these ("S1_81 S1_84"); default every looping song
+#   SONGS      only these ("S1_81 S1_84"); default every looping song,
+#              and for GAME=3 also the others
 #   JOBS       songs at once (default 3; each runs two emulators in real time)
 # Writes OUT_DIR/songs.txt: a line per run; the last is "songs: PASS" or "songs:
 # FAIL". Recordings and discs are deleted. Hours of machine time.
@@ -21,12 +25,12 @@ audio=$(CDPATH='' cd -- "$1" && pwd)
 mkdir -p "$2"
 out=$(CDPATH='' cd -- "$2" && pwd)
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
-case ${GAME-} in 1 | 2) ;; *) echo "GAME=1 or GAME=2" >&2; exit 2 ;; esac
+case ${GAME-} in 1 | 2 | 3) ;; *) echo "GAME=1, 2 or 3" >&2; exit 2 ;; esac
 export GAME
 songs=${SONGS:-$(./invenv.sh python -c '
 import json, os
 tracks = json.load(open("tools/pack/bgm_tables.json"))["sor" + os.environ["GAME"]]["tracks"]
-print(*[t["name"] for t in tracks if not t.get("oneshot")])
+print(*[t["name"] for t in tracks if os.environ["GAME"] == "3" or not t.get("oneshot")])
 ')}
 [ -n "$songs" ] || { echo "no songs" >&2; exit 1; }
 : > "$out/songs.txt"
@@ -42,10 +46,17 @@ mkdir -p "$dir"
 seconds=$(./invenv.sh python - "$AUDIO/AUDIO/$song.json" "$dir/song.pad" << 'PY'
 import json, os, sys
 d = json.load(open(sys.argv[1]))
+launch = "2:R\n10:-\n" * (int(os.environ["GAME"]) - 1) + "2:A"
+if d.get("oneshot"):
+    once = round((d["seconds"] + 8) * 60)
+    open(sys.argv[2], "w").write(
+        f"60:-\n{launch}\n{once}:-\n2:Y\n180:-\n2:Y\n{once}:-\n30:SM\n120:-\n"
+    )
+    print(round(once / 30 * 1.25 + 60))
+    raise SystemExit
 rate = d["rate_hz"]
 intro, loop = d["loop_start"] / rate, d["loop_seconds"]
 before, after = round((intro + 3 * loop + 8) * 60), round((intro + loop + 8) * 60)
-launch = "2:R\n10:-\n2:A" if os.environ["GAME"] == "2" else "2:A"
 gap = min(1500, before // 4)  # effects at the start, spread over a short song
 rest = before - 3 * gap - 128
 open(sys.argv[2], "w").write(
