@@ -180,9 +180,11 @@ def test_a_miss_loads_its_pack_at_once(tmp_path: Path) -> None:
     first_words = []
     for p, name in enumerate(names.split(), 1):
         entry = spak.Entry(p << 16, 1056, bytes([p]) * 1056)
+        # enough more that a check of the pack's CRC takes several updates
+        more = spak.Entry((p << 16) + 0x1000, 6144, bytes(6144))
         first_words.append(spak.Entry(p << 16, 2, bytes([p]) * 2))
         kind = kinds.get(name[0], spak.KIND_STAGE)
-        (tmp_path / f"{name}.PAK").write_bytes(spak.build(kind, 0, [entry]))
+        (tmp_path / f"{name}.PAK").write_bytes(spak.build(kind, 0, [entry, more]))
     core = spak.build(spak.KIND_CORE, 0, first_words)
     (tmp_path / "CORE_US.PAK").write_bytes(core)
     src = REPO / "src"

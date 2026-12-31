@@ -1,8 +1,9 @@
 /* A read that no resident pack holds gets its pack at once (M2.3-demo-halt):
  * sor2_data() through sor2_residency.c, whose reads over frames are still in
  * flight when the read comes. Synthetic packs (tests/unit/test_sor2_residency.py):
- * pack p holds one entry of 1,056 bytes, all p + 1, at (p + 1) << 16, and the
- * core the first word of each, as CORE_US.PAK does for player art. */
+ * pack p holds an entry of 1,056 bytes, all p + 1, at (p + 1) << 16 (and one
+ * that no test reads), and the core the first word of each, as CORE_US.PAK does
+ * for player art. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
