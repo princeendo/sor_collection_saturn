@@ -559,3 +559,11 @@ A reviewer's asked-for run of the USA's 3.2 (Roo and Skate, random input; Host, 
 The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fields go up to +`$DE`; its slot is `$80` long, so +`$CE` lies in the next slot, which writes there (`$14D6A`), and `$143BA` takes that word as the index of a jump table.
 30 further runs of 3.2 did not fault. Open: whether a game played from the start gets there.
 - **For `M4.2`:** the lifted C must keep the slots side by side as the cartridge has them, and a fault here in a comparison run is not a fault of the port by itself.
+
+## *SoR3*'s speed gate: what the pass in Mednafen leaves open (M4.2b-speed, 2026-12-31)
+
+`S` is 233 cycles and `L` 49, a pass ([record](../research/m4.2b-speed.md)).
+
+- **To settle by the next console kit:** `S` on a console. The bench is ready ([text](../saturn/spanbench/README.md)). If it shows a miss, ask Colin.
+- **For `M4.2d-harness`:** the lookup that was timed is `saturn/spanbench/search.c`. Take it, or time the other one with the same bench.
+- **Open:** how often the game's other code pushes the lookup's 17 lines out of the cache. A search with none of them there costs about 110 cycles more (Modelled); the gate leaves that out by its own definition. The first native slice (`M4.3-emulator`) shows whole frames.

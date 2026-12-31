@@ -2321,3 +2321,9 @@ restarts it by itself about twice a second; a block that says "paused" with an e
 Confirmed (Host). [EXP-0104](../research/experiments/EXP-0104/README.md)
 compiled 23 units on Yaul and 18 with Janus and a forwarding header.
 Both GCC 14 header configurations produced the same -O2 pack probe image.
+
+## D-170 — Link-time optimization copies Yaul's "uncached" functions into cached code (M4.2b-speed, 2026-12-31)
+
+**Confirmed (Host: disassembly of two builds with the pinned Yaul).** `cpu_cache_area_purge` is marked `__uncached_function` and lies at `0x2602A0B6` in the bench's image, so that it runs past the cache. Called directly, it was copied into the caller at `0x06004A0C` instead, and ran from the cache there: the mark is a section, and a copy in the caller does not keep it.
+A call through a `volatile` pointer keeps it uncached (`k_purge` in `saturn/spanbench/main.c`). Code that relies on such a function running uncached must look at the disassembly. Whether the finished games have such copies was not looked at.
+**Confirmed (Saturn emulator, full cache emulation).** The function does clear the lines it is given: 114 searches in a purged list cost 34.7 cycles more each than in a warm one, 6.6 for each line read. Record: [m4.2b-speed.md](../research/m4.2b-speed.md).

@@ -1,5 +1,11 @@
 # Research Log
 
+## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)
+
+- [Record](research/m4.2b-speed.md). One longest search with a cold list costs 232.70 cycles (limit 258), a line of Low WRAM 49.00 more than one of High WRAM (limit 50). The first run decided. Of a frame that is 3.5 to 4.0% on average and at most 17.6% (Modelled from the budget's counts); no share is over its limit, so the lift need not stop for speed.
+- `saturn/spanbench/` holds the bench, `tools/saturn/spanbench.py` makes its list and the table. It is ready for the next console kit. A first image was not run: link-time optimization had moved Yaul's purge into the cached loop (D-170).
+- Open: a console, cold code, and that `M4.2d-harness` takes this lookup or times its own ([known unknowns](docs/known_unknowns.md)).
+
 ## 2026-12-31 — M4.1f-disc: the full disc without the filler, on today's `main` (Host, Emulator)
 
 - [Record](research/m4.1f-disc.md), section 5. The full disc is 366,700,544 B (349.7 MiB). Every file of its manifest is in the ISO at its size and CRC-32. In Mednafen, without a cartridge, the switch check passes, and the Sound Room plays the 44 samples with three *SoR3* cartridges and with Japan's alone.
