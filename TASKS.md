@@ -1,5 +1,10 @@
 # Research and Development Tasks
 
+**2026-12-31 warning cleanup and gameplay checks.** The full disc built
+without warnings and reproduced the earlier ISO and BIN. Both games reached
+Stage 1 in Mednafen on both RAM settings. See the [run record](research_log.md#2026-12-31--warning-cleanup-and-stage-1)
+for picture comparisons and outstanding timing observations. Hardware gates unchanged.
+
 **2026-12-31 Saturn toolchain.** [Full development disc](docs/building.md#full-development-disc)
 built on Apple Silicon and reached the launcher in stock-memory Mednafen.
 SoR3 remains a stub. No change to gameplay or hardware acceptance gates.

@@ -26,7 +26,7 @@ static void run_state(uint32_t self, uint8_t d3) {
     const uint16_t state = (uint16_t)(sor2_r16(self + OBJ_STATE) & 0x0FFEu);
     if (state == 0u) return;
     const uint16_t k = (uint16_t)((sor2_r16(self + OBJ_KIND) & 0xFFFEu) * 2u);
-    const uint32_t at = k < 0x78u ? LOW_TABLES + k : HIGH_TABLES + (uint32_t)(int32_t)(int16_t)k;
+    const uint32_t at = k < 0x78u ? (uint32_t)LOW_TABLES + k : HIGH_TABLES + (uint32_t)(int32_t)(int16_t)k;
     const uint32_t table = sor2_be32(sor2_data(at, 4u));
     const uint32_t slot = table + (uint32_t)(int32_t)(int16_t)(uint16_t)(state * 2u) - 4u;
     const uint32_t handler = sor2_be32(sor2_data(slot, 4u));

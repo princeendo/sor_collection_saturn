@@ -477,6 +477,7 @@ static uint32_t load(const char *path, uint32_t addr, uint32_t cap, uint32_t ste
     return loc.size;
 }
 
+#ifdef SOR2_CART_PACKS
 static const char *const k_players[4] = {
     "SOR2/P_AXEL.PAK", "SOR2/P_MAX.PAK", "SOR2/P_BLAZE.PAK", "SOR2/P_SKATE.PAK",
 };
@@ -489,7 +490,6 @@ static const char *const k_stage[] = {
 };
 #define STAGE_PACKS (sizeof(k_stage) / sizeof(k_stage[0]))
 
-#ifdef SOR2_CART_PACKS
 /* Verification builds only (M2.3-video picture checks past Stage 1): the
  * other stage, object and ending packs in the 4 MiB cartridge, all open
  * at once. This is not the 2 MiB residency M2.3-load implements. */

@@ -1,5 +1,61 @@
 # Research Log
 
+## 2026-12-31 — Warning cleanup and Stage 1
+
+**Host, macOS arm64.** Starting at 1a38ba93, the host PSG object used
+Homebrew Clang 23 (minimum macOS 26.0) while the link used Apple Clang++ 17
+(15.5). Compile that object as C11 with the link driver. Both now report
+15.5 via `otool -l`. Include the command in the tool cache stamp. A trial
+using Homebrew Clang++ for both flagged out-of-range indices in ymfm's
+OPL rhythm path on an OPN specialization where rhythm_enable returns zero.
+Kept the existing Apple C++ driver and left vendor sources unchanged.
+
+Pinned Yaul GCC 11.2.0 now sees an explicit SoR1 fallthrough, unsigned
+SoR2 arithmetic and the pack tables only in the cart build. Also compiled
+sor2_sat_main.c with SOR2_CART_PACKS, SOR2_MAX_PACKS=24u and -Werror.
+A minimal SH-2 link reproduced the .bss warning after the uncached alias.
+Explicit AT retained the same physical address. llvm-readelf confirmed four
+ordered LOAD segments per executable with .bss immediately after .uncached,
+zero file bytes for .bss and all ends below 0x06100000.
+
+**Full build.** Ran the [full development disc command](docs/building.md#full-development-disc)
+with all three pack flags, six inputs and the existing 77 streams. No warnings.
+Both SHA-256 lists passed. ISO, raw BIN, staged disc and symbols matched
+the previous build byte for byte. Kept the existing verified media, new
+maps and test evidence and removed duplicate outputs and test build scratch.
+The scripted text launcher exposed an unused shelf callback. Guarded it
+with the caller's condition and independently rebuilt the seed, scripted and
+ordinary launchers. All three matched their disc binaries without warnings.
+Doctor, board, scoped Ruff and mypy passed. Host pytest: 1,113 passed.
+The changed cache test also passed separately.
+
+**Saturn emulator, Mednafen 1.32.1, North America, full cache emulation.**
+The ordinary BIN/CUE booted to the 3D shelf without a RAM cart. Gameplay
+used separate scripted test images, with the same verified packs. Used
+isolated saves and muted output. Followed the [M3.3 gate procedure](research/m3.3-sor1-verification.md)
+with BUP_SEED=1 and m33e_both.pad. Ran exec_gate bup-both for 210 seconds
+each with none and extram4. Both passed 17/17 at tick 5180. SoR1 Adam
+and SoR2 Skate each registered Stage 1. SoR1 launched a second time.
+Six switches passed CRC checks with no retries. Both foreign saves survived.
+SOR_COLL_01 CRC was daee4c0e in both runs.
+
+**Stock memory combat checks.** Streamed, Smooth, held life, timing runs
+with sound output off. Each test compares one held frame against the
+matching host route at 5-bit color precision.
+
+- SoR1 `sor1_slice_check.sh 1p-adam 3200 OUT`: 0 of 71,680 pixels and
+  0 compared RAM bytes differed (standard script exclusions). Ten late
+  commits, five with display on, none past VBlank on a lit screen.
+  One dropped VDP1 list at frame 916, with minimum plot slack -3 lines
+  at 915. This can hold sprites for one frame.
+- SoR2 `2p-ab-brawl` with m22b_launch.pad, P1=0, P2=2, STOP_TICK=3600,
+  HOLD_LIFE=1 and END_MARK=1. `sor2_slice_picture.sh` at tick 3600
+  matched all 71,680 pixels for Axel and Blaze. Nine late commits, none
+  on lit pictures. No dropped lists. Three expected D-107 lost ticks.
+- Both probes reported zero audio starvation, CD errors, residency misses
+  or failures. These checks do not establish uninterrupted 60 fps, later
+  stage behavior, audible quality or console acceptance.
+
 ## 2026-12-31 — Apple Silicon collection build (Host and Saturn emulator)
 
 At dcd6f53e on macOS 26.5.2 arm64, followed [the build steps](docs/building.md)
