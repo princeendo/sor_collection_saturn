@@ -15,7 +15,7 @@
 - `M4.1e-packs` is Done and on `main` since 2026-12-31 (12 review rounds): the data files of all three editions, and the full disc at 349.7 of 700 MiB.
 - `m41-songs`: `M4.1g-songs`, all 34 songs pass on `main`'s player (68 of 68 runs), review round 3 clean; next: merge `main` in, then more rounds. Merging it replaces `S3_12` and `S3_19` in
   `local/m41-audio/streams` by those in `build/m41g-streams/new/AUDIO` on Colin's Mac (then renew the homelab's `shared-local/`).
-- `m41-disc`: `M4.1f-disc`, review gate met; `main` merged in and the discs checked again on 2026-12-31 ([record](research/m4.1f-disc.md), section 5); next: merge.
+- `m41-disc`: `M4.1f-disc`, `main` merged in and the discs checked again on 2026-12-31 ([record](research/m4.1f-disc.md), section 5); two clean review rounds on the merged files, then merge.
 
 **Update 2026-12-30:** Colin accepted *SoR1* on his console: "SOR1 can finish fully with no issues. The audio, whether streamed or synth, works fine." `M3.3-hardware` and `M3.3` are Done ([record](research/m3.3-hardware-signoff.md)). Of *SoR2* he said: "SoR2 Stage 1 music plays fine now too." (`M2.3-hardware` stays his to close).
 
