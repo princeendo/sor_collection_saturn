@@ -71,6 +71,7 @@ void sor3_object_box(uint32_t object) {
 /* @routine $024C22
  * False for the kind $06 in six of its frames. */
 bool sor3_frame_unlisted(uint32_t object) {
+    if (object == 0u) return true; /* there the original reads a vector, which is no 6 */
     if (sor3_r16(object + 0x0Cu) != 6u) return true;
     switch (sor3_r16(object + 0x0Eu) & 0xFFFEu) {
     case 0x5Eu: case 0x60u: case 0x62u: case 0x8Au: case 0x8Cu: case 0x8Eu: return false;

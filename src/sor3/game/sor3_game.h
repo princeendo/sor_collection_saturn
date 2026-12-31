@@ -69,18 +69,25 @@ static inline uint32_t sor3_index(uint32_t site, uint32_t offset, uint32_t step,
 extern uint8_t g_wram[];
 
 /* Words lie at even addresses, as on the 68000. The parity build stops at an odd one, which
- * would fault on the SH-2. */
+ * would fault on the SH-2, and at an address that is not work RAM's: most often an object's
+ * that is 0, where the original reads the cartridge's vectors and the C would read other bytes. */
 #if defined(SOR3_CHECKED)
-void sor3_odd(uint32_t addr);
-static inline void sor3_check_even(uint32_t addr) {
-    if ((addr & 1u) != 0u) sor3_odd(addr);
+void sor3_bad_address(uint32_t addr);
+static inline void sor3_check(uint32_t addr, uint32_t odd) {
+    if ((addr & 0xE00000u) != 0xE00000u || (addr & odd) != 0u) sor3_bad_address(addr);
 }
 #else
-static inline void sor3_check_even(uint32_t addr) { (void)addr; }
+static inline void sor3_check(uint32_t addr, uint32_t odd) { (void)addr, (void)odd; }
 #endif
 
-static inline uint8_t sor3_r8(uint32_t addr) { return g_wram[addr & 0xFFFFu]; }
-static inline void sor3_w8(uint32_t addr, uint8_t v) { g_wram[addr & 0xFFFFu] = v; }
+static inline uint8_t sor3_r8(uint32_t addr) {
+    sor3_check(addr, 0u);
+    return g_wram[addr & 0xFFFFu];
+}
+static inline void sor3_w8(uint32_t addr, uint8_t v) {
+    sor3_check(addr, 0u);
+    g_wram[addr & 0xFFFFu] = v;
+}
 
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 typedef uint16_t __attribute__((may_alias)) sor3_word_t;
@@ -92,12 +99,12 @@ static inline void sor3_w16(uint32_t addr, uint16_t v) {
 }
 #else
 static inline uint16_t sor3_r16(uint32_t addr) {
-    sor3_check_even(addr);
+    sor3_check(addr, 1u);
     const uint8_t *p = &g_wram[addr & 0xFFFFu];
     return (uint16_t)((uint16_t)p[0] << 8 | p[1]);
 }
 static inline void sor3_w16(uint32_t addr, uint16_t v) {
-    sor3_check_even(addr);
+    sor3_check(addr, 1u);
     uint8_t *p = &g_wram[addr & 0xFFFFu];
     p[0] = (uint8_t)(v >> 8);
     p[1] = (uint8_t)v;

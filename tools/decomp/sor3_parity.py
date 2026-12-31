@@ -333,30 +333,46 @@ def first_calls(home: Path, facts: Mapping[str, Any]) -> Path:
 def capture(
     home: Path, name: str, entries: Mapping[str, set[int]], facts: Mapping[str, Any]
 ) -> Path:
-    """The captures of a batch, from every route: home/caps/NAME/ROUTE/ENTRY.caps."""
+    """The captures of a batch, from every route: home/caps/NAME/ROUTE/ENTRY.caps.
+    An entry asked for later is recorded alone: no sample depends on the rest."""
     out = home / "caps" / name
     first = first_calls(home, facts)
     tool, key = capture_tool(home)
-    asked = json.dumps({e: sorted(a) for e, a in sorted(entries.items())})
-    key = digest([first / "key"], key, asked, str(KEPT))
-    if (out / "key").exists() and (out / "key").read_text() == key:
-        return out
-    shutil.rmtree(out, ignore_errors=True)
+    key = digest([first / "key"], key, str(KEPT))
+    done = json.loads((out / "done").read_text()) if (out / "done").exists() else {}
+    if done.get("key") != key:
+        shutil.rmtree(out, ignore_errors=True)
+        done = {"key": key, **{ed: [] for ed in ROMS}}
+    todo = {ed: sorted(at - set(done[ed])) for ed, at in entries.items()}
+
+    routes = [r for r in ROUTES if todo[r[:2]]]
+    seen: set[tuple[str, str, str]] = set()  # edition, entry, caller
+    for route in routes:
+        ed = route[:2]
+        calls: dict[int, set[int]] = {at: set() for at in todo[ed]}
+        for line in (first / route).read_text().splitlines():
+            entry, call, *caller = line.split()
+            if int(entry, 16) not in calls or (ed, entry, *caller) in seen:
+                continue
+            seen |= {(ed, entry, c) for c in caller}
+            calls[int(entry, 16)].add(int(call))
+        (out / route).mkdir(parents=True, exist_ok=True)
+        (out / route / "calls").write_text(
+            "".join(
+                " ".join([f"{at:X}", *map(str, sorted(c))]) + "\n"
+                for at, c in calls.items()
+            )
+        )
 
     def one(route: str) -> None:
-        calls: dict[int, str] = dict.fromkeys(sorted(entries[route[:2]]), "")
-        for line in (first / route).read_text().splitlines():
-            entry, call = line.split()
-            if int(entry, 16) in calls:
-                calls[int(entry, 16)] += f" {call}"
         to = out / route
-        to.mkdir(parents=True)
-        (to / "calls").write_text("".join(f"{e:X}{c}\n" for e, c in calls.items()))
         play(route, [tool, "keep", to / "calls", str(KEPT), to], to / "pictures")
 
     with ThreadPoolExecutor(JOBS) as pool:
-        list(pool.map(one, [r for r in ROUTES if entries[r[:2]]]))
-    (out / "key").write_text(key)
+        list(pool.map(one, routes))
+    if any(todo.values()):
+        done |= {ed: sorted({*done[ed], *at}) for ed, at in todo.items()}
+        (out / "done").write_text(json.dumps(done))
     return out
 
 
@@ -546,7 +562,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if found := cartridge_literals(source.read_text(), data):
             print(f"{source.name}: cartridge addresses without a name: {found}")
             bad += 1
-    name = f"b{args.batch:03}" if args.batch is not None else "rows"
+    name = (
+        f"b{args.batch if args.batch is not None else int(queue[names[0]]['batch']):03}"
+    )
     start = time.monotonic()
     batch = Batch(HOME, rows, name, args.late)
     print(f"captures and programs: {time.monotonic() - start:.0f} s", flush=True)

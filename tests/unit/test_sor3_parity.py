@@ -210,6 +210,11 @@ def test_waits_sound_and_data(tried) -> None:  # type: ignore[no-untyped-def]
         0x1140, [5], source=SOURCE.replace("request(in->d[0])", "request(1u)")
     )[0]
     assert tried(0x1060, [0])[0]
+    # An object's address that is 0 is no work RAM.
+    null = SOURCE.replace(
+        "(uint16_t)in->d[0]);\n    return", "sor3_r16(12u));\n    return"
+    )
+    assert "not work RAM" in tried(0x1130, [7], source=null)[1]
     # $1048 is in the cartridge and in no pack: a recorded game must not ask for it ...
     ok, text, _ = tried(0x1060, [0x40])
     assert not ok and "no pack has the byte or stream at $001048" in text

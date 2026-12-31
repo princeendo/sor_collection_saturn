@@ -2340,3 +2340,10 @@ A call through a `volatile` pointer keeps it uncached (`k_purge` in `saturn/span
 **Confirmed (code; Host traces).** *SoR3* has no global base register: A4 to A6 mean what the caller put there. Flags are results after 591 calls. 42 rows of the queue can return past their caller, twelve of them past two; 69 can come to the frame wait. Every live path of both programs was followed with its stack (`tools/decomp/stack_walk.py`); six rows' waits and 18 rows' ways out were only read, no run took them.
 In `$015CCC` (Japan `$016B1E`) the original would return to an address in work RAM if no slot is free for a new object (read, never seen).
 **Not covered:** code reached by an address worked out in a way the graph does not know, on a path no route took. Record: [m4.2-sor3-enumeration.md](../research/m4.2-sor3-enumeration.md).
+
+## D-172 — What a lifted *SoR3* routine leaves out can be found by what its replays did not run (M4.2d-harness, 2026-12-31)
+
+**Confirmed (Host; a made-up cartridge, and five files of the queue).** The lifted code names cartridge addresses, so a missing case of a jump or a forgotten value of one edition cannot be found by looking for numbers in the C. It is found by running:
+for each row the harness knows its instructions in each edition, those with other numbers there, and where its computed jumps lead, and refuses the row until replays that pass have run all of them. A planted missing case, a planted missing value of Europe's and a case that nothing ran were each refused.
+**Confirmed (Host).** What callers read can be found by running too: with one changed register spoilt after the return, the caller goes another way. In batch 2's first file this showed seven results that the author had missed.
+**Not covered:** a jump target that neither the graph nor a route knows (the C stops there, but nothing says so before); whole games. Record: [m4.2d-harness.md](../research/m4.2d-harness.md).

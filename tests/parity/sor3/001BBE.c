@@ -1,4 +1,5 @@
 /*
+ * @returns A3
  * @try D2.w=140..240 D3.w=100
  * @try D2.w=0..100 D3.w=100
  * @try D2.w=100 D3.w=20..200
@@ -13,5 +14,6 @@
 
 SOR3_SPEC(001BBE) {
     sor3_sprites_flipped(in->a[0], in->a[1], (in->d[5] & 0xFFFFu) + 1u, (uint16_t)in->d[2], (uint16_t)in->d[3]);
-    return true;
+    /* The C takes the place in the list from the count. */
+    return (ref->end.a[3] & 0xFFFFFFu) == 0xFFF200u + 8u * sor3_r16(0xFFF606);
 }

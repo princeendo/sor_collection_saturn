@@ -29,7 +29,7 @@
  * frame wait) and agree in what the spec compares. The C may read only what the packs hold,
  * and only within the asked-for length and time (sor3_data.h); AddressSanitizer sees to that.
  *
- * Two checks of the spec itself, on some of the captures:
+ * Two checks of the spec itself, on one capture from each caller and up to FOLLOWED more:
  *   - After the original's end the caller runs on, once as it was and once for each register
  *     that the routine changed, with that register spoilt. If work RAM, a device access or the
  *     way differs within FOLLOW instructions, the caller reads it: it must be in --returns.
@@ -207,6 +207,13 @@ static void reference(const replay_state_t *in) {
         if (cpu.a[7] < g_ref.stack_low && cpu.a[7] != 0u) g_ref.stack_low = cpu.a[7];
     }
     replay_end(&cpu, &g_ref);
+    /* A write to the cartridge does nothing: through an object's address that is 0, say. */
+    uint32_t kept = 0u;
+    for (uint32_t i = 0u; i < g_ref.write_count; i++) {
+        const uint32_t at = g_ref.writes[i].addr;
+        if (at >= 0x400000u || at == SOUND_TICK || at == SOUND_REQUEST || at == SOUND_START) g_ref.writes[kept++] = g_ref.writes[i];
+    }
+    g_ref.write_count = kept;
 }
 
 /* --- the candidate's platform --- */
@@ -233,7 +240,9 @@ _Noreturn void sor3_stop(sor3_stop_t why, uint32_t address, uint32_t value) {
     g_stopped = why;
     halt("stop: %s, $%06X, %X", k_what[why], (unsigned)address, (unsigned)value);
 }
-void sor3_odd(uint32_t addr) { halt("a word at the odd address $%06X", (unsigned)(addr & 0xFFFFFFu)); }
+void sor3_bad_address(uint32_t addr) {
+    halt("work RAM asked for at $%06X, which is odd or not work RAM", (unsigned)(addr & 0xFFFFFFu));
+}
 
 void sor_yield_frame(void) {
     if (g_waits == g_wait_max) longjmp(g_out, WAITED);
@@ -799,12 +808,20 @@ int main(int argc, char **argv) {
     }
 
     size_t followed = own.count < FOLLOWED ? own.count : FOLLOWED;
+    uint32_t *const callers = malloc((own.count + 1u) * sizeof *callers);
+    size_t caller_count = 0u;
+    if (callers == NULL) abort();
     for (size_t c = 0; c < own.count; c++) {
         const bool spread = followed != 0u && c * followed / own.count != (c + 1u) * followed / own.count;
-        if (!check(&own.at[c], c, "capture", true) || g_ref_waited || !g_ref.supported || g_late || !spread) continue;
+        if (!check(&own.at[c], c, "capture", true) || g_ref_waited || !g_ref.supported || g_late) continue;
+        size_t k = 0u;
+        while (k < caller_count && callers[k] != g_ref.end.pc) k++;
+        if (k < caller_count && !spread) continue;
+        if (k == caller_count) callers[caller_count++] = g_ref.end.pc;
         find_live(&own.at[c]);
         spoil_returns(&own.at[c]);
     }
+    free(callers);
     const unsigned long plain = g_total, plain_out = g_left_out;
     bool good = g_passed + g_left_out == g_total && (plain_out == 0u || (g_unreplayable && 2u * plain_out <= plain));
     g_trying = true;

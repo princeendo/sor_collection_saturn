@@ -7,7 +7,8 @@
  *
  * first: MAP has a line "PC ENTRY" for each instruction of a row (hexadecimal; ENTRY is the
  * row's). Writes a line "ENTRY CALL" for each call (from 1) in which one of the row's
- * instructions, or a target of one of its computed jumps, ran for the first time on the route.
+ * instructions, or a target of one of its computed jumps, ran for the first time on the route,
+ * and a line "ENTRY CALL CALLER" for the first call from each caller.
  * A routine that is called often and seldom does anything needs these calls: a sample of all
  * calls misses them.
  *
@@ -30,6 +31,12 @@ typedef struct {
     unsigned long calls, wanted[MOST];
     size_t count, next;           /* of wanted; keep: which of them comes next */
     replay_state_t *sample, *all; /* MAX; count */
+    uint64_t seed;
+    struct {
+        uint32_t from;
+        unsigned long call;
+    } *callers; /* first: the return addresses seen */
+    size_t caller_count;
 } entry_t;
 static uint16_t g_entry[HALVES]; /* by address / 2: entry number + 1 */
 static uint16_t g_owner[HALVES]; /* first: whose instruction */
@@ -39,7 +46,6 @@ static entry_t *g_entries;
 static size_t g_count;
 static unsigned long g_max;
 static bool g_finding;
-static uint64_t g_seed = 0x43u;
 static uint32_t g_jump; /* the computed jump that ran just before, or 0 */
 static uint32_t g_jumps[1u << 14][2];
 static size_t g_jump_count;
@@ -49,6 +55,7 @@ static size_t entry_of(uint32_t addr) {
         g_entries = realloc(g_entries, (g_count + 1u) * sizeof *g_entries);
         if (g_entries == NULL || g_count == 0xFFFEu) abort();
         memset(&g_entries[g_count], 0, sizeof *g_entries);
+        g_entries[g_count].seed = addr; /* so that a sample does not depend on the other rows */
         g_address[g_count] = addr;
         g_entry[addr >> 1] = (uint16_t)++g_count;
     }
@@ -59,6 +66,22 @@ static void want(entry_t *e, unsigned long call) {
     if (call == 0u || (e->count != 0u && e->wanted[e->count - 1u] == call)) return;
     if (e->count == MOST) abort();
     e->wanted[e->count++] = call;
+}
+
+/* The first call from each caller: what callers read is looked for behind each of them. */
+static void see_caller(entry_t *e, const m68k_t *cpu) {
+    const uint32_t at = cpu->a[7] & 0xFFFEu;
+    if (at > 0xFFFCu) return;
+    const uint8_t *const top = &cpu->bus.fast_wram[at];
+    const uint32_t from = (uint32_t)top[0] << 24 | (uint32_t)top[1] << 16 | (uint32_t)top[2] << 8 | top[3];
+    if (from < 0x200u || from >= 0x400000u || (from & 1u) != 0u) return;
+    for (size_t i = 0u; i < e->caller_count; i++) {
+        if (e->callers[i].from == from) return;
+    }
+    e->callers = realloc(e->callers, (e->caller_count + 1u) * sizeof *e->callers);
+    if (e->callers == NULL) abort();
+    e->callers[e->caller_count].from = from;
+    e->callers[e->caller_count++].call = e->calls;
 }
 
 static void store(replay_state_t *to, const m68k_t *cpu, uint32_t pc) {
@@ -90,6 +113,7 @@ void mdrt_trace_insn(const m68k_t *cpu) {
             }
             g_jump = 0u;
         }
+        if (e != NULL) see_caller(e, cpu);
         if (g_owner[pc >> 1] == 0u) return;
         if (g_seen[pc >> 1] == 0u) {
             g_seen[pc >> 1] = 1u;
@@ -106,8 +130,8 @@ void mdrt_trace_insn(const m68k_t *cpu) {
     if (e->next < e->count && e->wanted[e->next] == e->calls) store(&e->all[e->next++], cpu, pc);
     unsigned long at = e->calls - 1u;
     if (at >= g_max) {
-        g_seed = g_seed * 6364136223846793005ull + 1442695040888963407ull;
-        at = (unsigned long)((g_seed >> 24) % e->calls);
+        e->seed = e->seed * 6364136223846793005ull + 1442695040888963407ull;
+        at = (unsigned long)((e->seed >> 24) % e->calls);
     }
     if (at < g_max) store(&e->sample[at], cpu, pc);
 }
@@ -163,6 +187,9 @@ int main(int argc, char **argv) {
         const entry_t *const e = &g_entries[i];
         if (g_finding) {
             for (size_t k = 0; k < e->count; k++) fprintf(calls, "%06X %lu\n", (unsigned)g_address[i], e->wanted[k]);
+            for (size_t k = 0; k < e->caller_count; k++) {
+                fprintf(calls, "%06X %lu %06X\n", (unsigned)g_address[i], e->callers[k].call, (unsigned)e->callers[k].from);
+            }
             continue;
         }
         const size_t n = e->calls < g_max ? e->calls : g_max;

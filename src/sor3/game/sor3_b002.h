@@ -6,7 +6,7 @@
 #include "sor3_game.h"
 
 uint32_t sor3_cells_rows(uint32_t src, uint32_t command, uint16_t rows, uint16_t columns); /* $000C52 */
-void sor3_cells_fill(uint16_t cell, uint32_t command, uint16_t rows, uint16_t columns); /* $000C72 */
+uint32_t sor3_cells_fill(uint16_t cell, uint32_t command, uint16_t rows, uint16_t columns); /* $000C72 */
 uint32_t sor3_jp_pad_read(uint32_t pad, uint32_t port, uint32_t demo);      /* JP $001FAE */
 uint8_t sor3_pad_put(uint32_t pad, uint8_t up);                         /* $000EE4 */
 uint8_t sor3_pad_demo(uint8_t up, uint32_t demo);                       /* $000F06 */

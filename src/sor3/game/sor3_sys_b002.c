@@ -33,11 +33,12 @@ uint32_t sor3_cells_rows(uint32_t src, uint32_t command, uint16_t rows, uint16_t
 
 /* @routine $000C72
  * The same with one cell throughout. */
-void sor3_cells_fill(uint16_t cell, uint32_t command, uint16_t rows, uint16_t columns) {
+uint32_t sor3_cells_fill(uint16_t cell, uint32_t command, uint16_t rows, uint16_t columns) {
     for (uint32_t row = 0u; row <= rows; row++, command += NEXT_ROW) {
         sor3_dev_write(SOR3_VDP_CTRL, command, 4u);
         for (uint32_t i = 0u; i <= columns; i++) sor3_dev_write(SOR3_VDP_DATA, cell, 2u);
     }
+    return command;
 }
 
 /* @routine JP $001FAE

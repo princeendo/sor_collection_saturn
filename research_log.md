@@ -1,5 +1,13 @@
 # Research Log
 
+## 2026-12-31 — M4.2d-harness: how a lifted *SoR3* function is checked (Host)
+
+- [Record](research/m4.2d-harness.md), [guide for authors](docs/m4.2-lifting-guide.md). @@LOG@@
+- A row passes only if its replays ran every instruction of its own, every known target of its jumps, and every number that differs in the edition that has it (D-172). Registers that callers read are found by spoiling them.
+- The timed search moved to `src/sor3/game/sor3_data.c`; the bench built with it is the same ISO byte for byte, so `S` = 233 stands.
+- Open: nothing ran on a Saturn or as a whole game; for a fault of the original's own the C stops, until Colin decides otherwise.
+- Next: two reviewers; then the lift in waves.
+
 ## 2026-12-31 — M4.2c-queue: what has to be lifted from *SoR3* (Host)
 
 - [Record](research/m4.2-sor3-enumeration.md), [queue](research/m4.2-lift-queue.tsv), [triage](research/m4.2-never-ran-triage.tsv). 57,357 instructions of the USA's program and 3,142 that only Japan has, without the sound driver: 160 batches in 15 waves, each with files of its own. No code is lifted yet.
