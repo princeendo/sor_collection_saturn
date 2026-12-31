@@ -376,3 +376,5 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.1e-packs` | 8 | `8f4b8eef` (branch) | 0 | 0 | Yes (2 in all) | B's remark on `D0`'s flip bits added |
 | `M4.1e-packs` | 9 | `6c73506e` (branch) | 0 | 0 | Yes (3 in all) | |
 | `M4.1e-packs` | 10 | `6c73506e` (branch) | 1: a unit test needs a *SoR3* cartridge, so it fails in a checkout without `local/` | 0 | No | Mended; the whole suite run in an export without `local/` |
+| `M4.1e-packs` | 11 | `ff167979` (branch) | 0 | 0 | Yes (4 in all, 1 in a row) | |
+| `M4.1e-packs` | 12 | `ff167979` (branch) | 0 | 0 | Yes (5 in all, 2 in a row) | **Done.** Clean rounds: 7, 8, 9, 11 and 12 |
