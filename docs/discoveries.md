@@ -2332,10 +2332,10 @@ Both GCC 14 header configurations produced the same -O2 pack probe image.
 A call through a `volatile` pointer keeps it uncached (`k_purge` in `saturn/spanbench/main.c`). Code that relies on such a function running uncached must look at the disassembly. Whether the finished games have such copies was not looked at.
 **Confirmed (Saturn emulator, full cache emulation).** The function does clear the lines it is given: 114 searches in a purged list cost 34.7 cycles more each than in a warm one, 6.6 for each line read. Record: [m4.2b-speed.md](../research/m4.2b-speed.md).
 
-## D-171 — *SoR3*'s game is 60,613 instructions to lift, and little of it is *SoR2*'s (M4.2c-queue, 2026-12-31)
+## D-171 — *SoR3*'s game is 60,499 instructions to lift, and little of it is *SoR2*'s (M4.2c-queue, 2026-12-31)
 
-**Confirmed (Host).** The USA's program has 57,357 instructions of the game that something reaches, Japan's 57,011; 3,256 of Japan's have no like in the USA. Europe is the USA's program with other constants in 28 routines and other tables in two. Everything that ran on the 22 recorded routes lies in the three manifests.
-889 instructions (878 in Japan) are reached by nothing that was found: no call, table, taken address or recorded jump leads there. Of the reached ones 8,986 ran on no route.
-**Confirmed (Host).** By instruction shape in the same order, 85 routines with 2,197 instructions are at least half alike to one that is lifted from *SoR2*. The same routines read backwards give none.
-**Confirmed (code; Host traces).** *SoR3* has no global base register: A4 to A6 mean what the caller put there. Flags are results after 590 calls, and 24 routines can return to their caller's caller.
+**Confirmed (Host).** The USA's program has 57,357 instructions of the game that something reaches, Japan's 57,011; 3,142 of Japan's have no like in the USA. Europe is the USA's program with other constants in 28 routines and other tables in two. Everything that ran on the 22 recorded routes lies in the three manifests.
+889 instructions (878 in Japan) are reached by nothing that was found: no call, table, taken address or recorded jump leads there. Of the 60,499, 7,576 ran on no route of any edition.
+**Confirmed (Host).** By instruction shape in the same order, 85 routines with 2,193 instructions are at least half alike to one that is lifted from *SoR2*. The same routines read backwards give none.
+**Confirmed (code; Host traces).** *SoR3* has no global base register: A4 to A6 mean what the caller put there. Flags are results after 591 calls, and 24 routines can return to their caller's caller.
 **Not covered:** code reached by an address worked out in a way the graph does not know, on a path no route took. Record: [m4.2-sor3-enumeration.md](../research/m4.2-sor3-enumeration.md).

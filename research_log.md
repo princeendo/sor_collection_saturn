@@ -2,10 +2,11 @@
 
 ## 2026-12-31 — M4.2c-queue: what has to be lifted from *SoR3* (Host)
 
-- [Record](research/m4.2-sor3-enumeration.md), [queue](research/m4.2-lift-queue.tsv), [triage](research/m4.2-never-ran-triage.tsv). 57,357 instructions of the USA's program and 3,256 that only Japan has, without the sound driver: 158 batches in 15 waves, each with files of its own. No code is lifted yet.
-- Everything that ran on the 22 routes (51,047 instructions in the USA, 51,176 in Japan, 47,289 in Europe) lies in the manifests. 8,986 of the queue's instructions ran on no route, those of 6.0, 7.0 and door 8 of 5.3 among them. About 110 entries in each edition are reached by nothing and stay out.
-- Little can be reused: 85 routines (2,197 instructions) are at least half alike to one of *SoR2*'s lifted ones.
-- `verify_coverage.py` takes `@routine JP $......`. Where Japan's code differs from the USA's (203 rows), a function needs both tags.
+- [Record](research/m4.2-sor3-enumeration.md), [queue](research/m4.2-lift-queue.tsv), [triage](research/m4.2-never-ran-triage.tsv). 57,357 instructions of the USA's program and 3,142 that only Japan has, without the sound driver: 160 batches in 15 waves, each with files of its own. No code is lifted yet.
+- Everything that ran on the 22 routes (51,047 instructions in the USA, 51,176 in Japan, 47,289 in Europe) lies in the manifests. 7,576 of the queue's instructions ran on no route of any edition, those of 6.0, 7.0 and door 8 of 5.3 among them. About 110 entries in each edition are reached by nothing and stay out.
+- Little can be reused: 85 routines (2,193 instructions) are at least half alike to one of *SoR2*'s lifted ones.
+- `verify_coverage.py` takes `@routine JP $......`. Where Japan's code differs from the USA's (200 rows), a function needs both tags.
+- Review round 1 (2 reviewers, 14 issues, all confirmed): the object passes now come after all handlers, eight states of kind `$B8` were missing, the size gate's count now knows the stages' entries, and routines split in one edition only are joined.
 - Next: two reviewers; then `M4.2d-harness`.
 
 ## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)

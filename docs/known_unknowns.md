@@ -572,7 +572,7 @@ The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fiel
 
 [Record](../research/m4.2-sor3-enumeration.md).
 
-- **Code that no route runs:** 8,986 of the 60,613 instructions, in 558 rows (column `unrun` of the [queue](../research/m4.2-lift-queue.tsv)): 6.0, 7.0, door 8 of 5.3, kind `$3E`, states of players and enemies. The comparison on the routes says nothing about them. **For `M4.2d-harness`:** chosen inputs, or routes that begin in a stage set by hand.
+- **Code that no route runs:** 7,576 of the 60,499 instructions, in 530 rows (column `unrun` of the [queue](../research/m4.2-lift-queue.tsv)): 6.0, 7.0, door 8 of 5.3, states of players and enemies. Kind `$3E` runs on Japan's routes only. The comparison on the routes says nothing about them. **For `M4.2d-harness`:** chosen inputs, or routes that begin in a stage set by hand.
 - **For `M4.2d-harness`: a missing case of a jump.** `verify_coverage.py`'s check V12 looks for cartridge addresses as numbers in `case`, and *SoR3*'s lifted code will name them instead. Until another check is there, 100% means only that every entry has a tag.
 - **Europe's 30 rows** (column `eu`) have the USA's tag. A forgotten European constant shows only in a comparison on Europe's routes or with chosen inputs.
 - **Is class `e` reachable in a real game, and is class `b` really dead?** Not proven either way. A fault at an address of class `b` in a comparison run would be the sign.
