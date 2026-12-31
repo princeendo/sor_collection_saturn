@@ -1,0 +1,119 @@
+"""The M4.2 lift queue's own parts (tools/decomp/sor3_m42.py), without a cartridge."""
+
+from typing import Any
+
+import pytest
+
+from tools.decomp import verify_coverage
+from tools.decomp.sor1_m32 import batches
+from tools.decomp.sor3_m42 import (
+    JAPAN,
+    address,
+    after_call,
+    cell,
+    closest,
+    closure,
+    link,
+)
+
+
+def _routine(start: int, insns: int, how: str, *callers: int) -> dict[str, Any]:
+    end = start + 2 * insns
+    return {
+        "start": f"{start:06X}",
+        "how": how,
+        "ranges": [[f"{start:06X}", f"{end:06X}", "1" * insns]],
+        "callers": [f"{c:06X}" for c in callers],
+    }
+
+
+def test_what_the_vectors_lead_to() -> None:
+    manifest = {
+        "routines": [
+            _routine(0x100, 8, "vector"),
+            _routine(0x10C, 2, "after-return"),  # $100 runs on into it
+            _routine(0x200, 1, "call", 0x102),
+            _routine(0x300, 1, "pointer"),  # in the table that $200 reads
+            _routine(0x400, 1, "pointer"),  # its address is taken in $300
+            _routine(0x500, 1, "pointer"),  # a route jumped to it from $400
+            _routine(0x600, 4, "after-return"),
+            _routine(0x700, 1, "call", 0x602),  # called by dead code only
+        ],
+        "tables": [{"base": "000280", "sites": ["000200"], "entries": ["000300"]}],
+    }
+    edges = link(manifest, jumps=[(0x500, 0x400)], named=[(0x400, 0x300)])
+    came = closure(edges, [0x100])
+    assert set(came) == {0x100, 0x10C, 0x200, 0x300, 0x400, 0x500}
+    assert came[0x100] is None and came[0x500] == 0x400
+    assert edges[0x200] == {0x300: "in table $000280"}
+    assert edges[0x600] == {0x700: "called at $000602"}
+
+
+@pytest.mark.parametrize(
+    ("code", "answer"),
+    [
+        ("4E75 4E75 6102", True),  # BSR.S
+        ("4E75 6100 0010", True),  # BSR.W
+        ("4EB9 0001 2345", True),  # JSR
+        ("4E71 4E71 4E90", True),  # JSR (A0)
+        ("4EF9 0001 2345", False),  # JMP
+        ("4E71 4E71 4E75", False),
+    ],
+)
+def test_a_return_after_a_call_is_no_jump(code: str, answer: bool) -> None:
+    assert after_call(bytes.fromhex(code), 6) == answer
+
+
+def test_the_closest_routine_is_the_one_with_most_in_the_same_order() -> None:
+    want = {1: list("abcdefgh"), 2: list("abc"), 3: list("zzzzzzzz")}
+    have = {
+        10: list("hgfedcba"),  # the same instructions, the other way round
+        11: list("abcdefxx"),
+        12: list("abcdxxxx"),
+        13: list("abc"),
+    }
+    assert closest(want, have) == {1: (0.75, 11)}
+
+
+def test_a_wave_goes_by_place_and_a_batch_by_size() -> None:
+    needs: dict[int, set[int]] = {30: set(), 10: set(), 20: set(), 40: {10}}
+    rows: list[dict[str, Any]] = [{"entry": e} for e in needs]
+    out = batches(rows, needs, dict.fromkeys(needs, 50), 100, lambda e: e)
+    assert [(r["entry"], r["batch"]) for r in out] == [
+        (10, 1),
+        (20, 1),
+        (30, 2),
+        (40, 3),
+    ]
+
+
+def test_cells_of_the_queue() -> None:
+    assert address(0x10BCA) == "$010BCA" and address(JAPAN + 0x10BCA) == "JP $010BCA"
+    assert cell("callees", [0x200, JAPAN + 0x300]) == "$000200, JP $000300"
+    assert cell("callers", list(range(14))).endswith("$00000B, +2")
+    assert cell("callees", list(range(14))).endswith("$00000D")
+    assert cell("callees", []) == cell("jp", None) == "-"
+    assert [cell("play", x) for x in (0, 0.2, 99.6)] == ["0", "<1", "100"]
+
+
+def test_the_queue_can_be_lifted_in_its_order() -> None:
+    """What a routine calls or runs on into is in an earlier wave or its own batch, no
+    file belongs to two batches, and the totals add up."""
+    rows = verify_coverage.read_tsv(
+        verify_coverage.REPO / "research" / "m4.2-lift-queue.tsv"
+    )
+    at = {r["entry"]: (int(r["wave"]), int(r["batch"])) for r in rows}
+    assert len(at) == len(rows)
+    files: dict[str, set[str]] = {}
+    total = 0
+    for r in rows:
+        wave, batch = at[r["entry"]]
+        for name in ("callees", "tails"):
+            for need in r[name].split(", ") if r[name] != "-" else ():
+                assert at[need][0] < wave or at[need][1] == batch, (r["entry"], need)
+        files.setdefault(r["file"], set()).add(r["batch"])
+        total += int(r["insns"]) + int(r["jp_new"])
+        assert int(r["total"]) == total
+    assert all(len(batches) == 1 for batches in files.values())
+    jp = [r["jp"] for r in rows if r["jp"] != "-"]
+    assert len(set(jp)) == len(jp)
