@@ -1,5 +1,33 @@
 # Research Log
 
+## 2026-12-31 — Storage baseline (Host)
+
+On macOS arm64, matched EXP-0104 metrics and five probe hashes, verified nine
+Yaul layers against the pinned manifest and archived the Janus installer and
+probe evidence with a manifest, restoration notes and SHA-256 checksums.
+Verified on the destination and compared probe members to the source before
+removing expanded SDKs, downloads, caches and archived scratch. Build allocation
+fell from 2,610,348 to 110,352 KiB (du -sk, including validation logs).
+Transferred 172,491,215 bytes including metadata. Retained Blink and GNU Make
+for host probes, stage packs and reference evidence. Matching payloads in
+separate test paths or pack slots are still meaningful.
+
+All existing project archive checksum lists passed, including the shared inputs
+and seven sign-off kits. All 16 disc images had distinct hashes. Nextcloud
+exposes the same volume. No remote deletions. Plex health passed.
+Restore into empty scratch per the private dated EXP-0104 README and the
+[replay notes](research/experiments/EXP-0104/replay.md). Restore policy edits
+before commit with git restore on the edited tracked files only after checking
+the diff, or revert the policy commit after publication.
+
+Python 3.12.7 and Apple Clang 17: project_check board, the plain C11
+probe, storage dry run, scoped Ruff and mypy checks and ten project/storage
+tests passed via ./invenv.sh. Optional SH-2 GCC and xorriso absent from PATH.
+Doctor failed its 15-second ASan+UBSan timeout. A standalone empty C main
+with the same flags also spun in ASan initialization before main (sampled
+with macOS sample). The broader pytest run was stopped after 117 passes in
+198 seconds during audio analysis. No full-suite or console claim.
+
 ## 2026-12-31 — M4.2c-queue: what has to be lifted from *SoR3* (Host)
 
 - [Record](research/m4.2-sor3-enumeration.md), [queue](research/m4.2-lift-queue.tsv), [triage](research/m4.2-never-ran-triage.tsv). 57,357 instructions of the USA's program and 3,142 that only Japan has, without the sound driver: 160 batches in 15 waves, each with files of its own. No code is lifted yet.

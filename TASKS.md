@@ -1,5 +1,9 @@
 # Research and Development Tasks
 
+**2026-12-31 storage review complete.** [Operating rules](AGENTS.md#storage-review-is-part-of-done)
+now apply at every closeout. EXP-0104 probes archived and scratch removed.
+Keep the active SoR3 packs, reference runs and hardware kits intact.
+
 ## Current State — Native Collection Execution Plan (2026-12-12)
 
 **Start here:** Read [docs/sonic_jam_master_plan.md](docs/sonic_jam_master_plan.md) before writing code.
