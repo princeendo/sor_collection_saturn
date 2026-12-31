@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from tools.decomp import verify_coverage
+from tools.decomp.m68k_decode import decode
 from tools.decomp.sor1_m32 import batches
 from tools.decomp.sor2_m22b import dispatch_targets, inner_entries, table_pairs
 from tools.decomp.sor3_m42 import (
@@ -18,7 +19,9 @@ from tools.decomp.sor3_m42 import (
     left_out,
     link,
     neighbours,
+    words_to,
 )
+from tools.decomp.stack_walk import Walk
 
 
 def _routine(start: int, insns: int, how: str, *callers: int) -> dict[str, Any]:
@@ -89,6 +92,11 @@ def test_a_table_is_read_to_the_code_after_it() -> None:
     code = {0x20, 0x100, 0x104, 0x108}
     assert left_out(rom, code, 0x10, ["000100"]) == ["000104"]
     assert left_out(rom, code, 0x10, ["000100", "000104"]) == []
+
+
+def test_a_table_of_words_ends_at_the_code_after_it() -> None:
+    rom = bytes.fromhex("0008 0010 FFFE 4E75")
+    assert words_to(rom, {6}, 0) == {8, 0x12, 2}
 
 
 def _program(code: str, *starts: int) -> Any:
@@ -181,3 +189,65 @@ def test_the_queue_can_be_lifted_in_its_order() -> None:
     assert all(len(batches) == 1 for batches in files.values())
     jp = [r["jp"] for r in rows if r["jp"] != "-"]
     assert len(set(jp)) == len(jp)
+
+
+def _walk(rom: dict[int, str], *entries: int) -> Walk:
+    image = bytearray(0x1000)
+    for at, code in rom.items():
+        words = bytes.fromhex(code)
+        image[at : at + len(words)] = words
+    data = bytes(image)
+    walk = Walk(data, lambda pc: decode(data, pc), {})
+    walk.run(entries)
+    return walk
+
+
+def test_how_routines_leave() -> None:
+    walk = _walk(
+        {
+            0x200: "6100 00FE 4E75",  # BSR $300, which may go back to $200's caller
+            0x300: "6702 584F 4E75",  # BEQ; ADDQ #4,A7; RTS
+            0x400: "4E71 60FE",  # never leaves
+            0x500: "4EF8 0300",  # JMP $300
+            0x600: "6702 504F 4E75",  # drops two
+            0x700: "6100 FEFE 4E75",  # BSR $600: the one who calls this is told too
+            0x800: "48E7 8000 6602 2F00 4CDF 0001 4E75",  # a D0 left on the stack
+        },
+        *range(0x200, 0x900, 0x100),
+    )
+    assert walk.leaves == {
+        0x200: {0},
+        0x300: {0, 4},
+        0x400: set(),
+        0x500: {0, 4},
+        0x600: {0, 8},
+        0x700: {0, 4},
+        0x800: {0},
+    }
+    assert walk.unknown == {0x80C} and not walk.pushed
+    assert walk.reach(0x300) == {0x200} and walk.reach(0x600) == {0x700}
+
+
+def test_the_same_drop_after_a_push_and_a_call_or_a_jump() -> None:
+    """$200 pushes $280, then calls or jumps to $300, which drops one address: after the
+    jump $280 is lost and the way out is plain; after the call control goes to $280."""
+    walk = _walk(
+        {
+            0x200: "4878 0280 6704 6000 00F8 6100 00F4 4E75",
+            0x280: "4E75",
+            0x300: "584F 4E75",
+        },
+        0x200,
+        0x300,
+    )
+    assert walk.leaves == {0x200: {0}, 0x300: {4}}
+    assert walk.pushed == {(0x280, 0x20A)}
+    assert {(pc, len(words)) for pc, (words, _) in walk.entered[0x300]} == {(0x206, 2)}
+
+
+def test_a_loop_that_pushes_ends() -> None:
+    walk = _walk({0x200: "4878 0280 66FA 4E75", 0x280: "4E75"}, 0x200)
+    assert walk.leaves == {0x200: {0}} and walk.pushed == {
+        (0x280, 0x206),
+        (0x280, 0x280),
+    }

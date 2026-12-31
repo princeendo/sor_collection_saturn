@@ -11,6 +11,8 @@
  *   S ENTRY RTS COUNT      a called routine that was left without a return of its own: the RTS
  *                          at that address went to its caller's caller
  *   Y ENTRY COUNT          a called routine in which the frame wait was reached
+ *   W ADDRESS COUNT        where a call that was open then goes back to (code entered by a jump
+ *                          is no called routine, but may hold the call)
  *   A PC A4 A5 A6          those registers when the instruction ran; - for one that varied
  *   P FRAMES               frames of play
  * The Z80's answer to the sound driver is given as in research/m4.1b-probes/used.c.
@@ -26,7 +28,7 @@ void mdrt_trace_insn(const m68k_t *cpu);
 enum { ROM_MAX = 0x200000u, PAIRS = 1u << 14, DEPTH = 256u, SETTINGS = 3u };
 static md_system_t *s_sys;
 static unsigned s_frame, s_mode, s_bit, s_play_frames;
-static uint32_t s_first[ROM_MAX], s_play[ROM_MAX], s_last[ROM_MAX], s_yield[ROM_MAX];
+static uint32_t s_first[ROM_MAX], s_play[ROM_MAX], s_last[ROM_MAX], s_yield[ROM_MAX], s_back[ROM_MAX];
 static bool s_ran[ROM_MAX];
 static uint16_t s_where[ROM_MAX];
 static uint32_t s_and[ROM_MAX][SETTINGS], s_or[ROM_MAX][SETTINGS];
@@ -75,12 +77,17 @@ static void arrive(uint32_t pc, uint32_t sp) {
     }
 }
 
+/* The return address on the stack. */
+static uint32_t back_at(uint32_t sp) {
+    return (uint32_t)(s_sys->wram[(sp + 1u) & 0xFFFFu] << 16 | s_sys->wram[(sp + 2u) & 0xFFFFu] << 8 |
+                      s_sys->wram[(sp + 3u) & 0xFFFFu]);
+}
+
 /* An RTS is about to run. */
 static void leave(uint32_t pc, uint32_t sp) {
     while (s_depth != 0u && s_calls[s_depth - 1u].sp < sp) pair('S', s_calls[--s_depth].entry, pc);
     if (s_depth != 0u && s_calls[s_depth - 1u].sp == sp) s_depth--;
-    else pair('R', (uint32_t)(s_sys->wram[(sp + 1u) & 0xFFFFu] << 16 | s_sys->wram[(sp + 2u) & 0xFFFFu] << 8 |
-                              s_sys->wram[(sp + 3u) & 0xFFFFu]), pc);
+    else pair('R', back_at(sp), pc);
 }
 
 void mdrt_trace_insn(const m68k_t *cpu) {
@@ -105,7 +112,10 @@ void mdrt_trace_insn(const m68k_t *cpu) {
     }
     if (word_at(pc) == 0x4E75u) leave(pc, cpu->a[7]);
     if (pc == s_wait)
-        for (unsigned i = 0; i < s_depth; i++) s_yield[s_calls[i].entry & (ROM_MAX - 1u)]++;
+        for (unsigned i = 0; i < s_depth; i++) {
+            s_yield[s_calls[i].entry & (ROM_MAX - 1u)]++;
+            s_back[back_at(s_calls[i].sp) & (ROM_MAX - 1u)]++;
+        }
 }
 
 bool mdrt_whole_tick(md_system_t *sys, unsigned frame) {
@@ -132,6 +142,7 @@ bool mdrt_whole_end(md_system_t *sys, unsigned frame) {
     if (out == NULL || s_full) return false;
     for (uint32_t pc = 0; pc < ROM_MAX; pc++) {
         if (s_yield[pc] != 0u) fprintf(out, "Y %06X %u\n", pc, s_yield[pc]);
+        if (s_back[pc] != 0u) fprintf(out, "W %06X %u\n", pc, s_back[pc]);
         if (!s_ran[pc]) continue;
         fprintf(out, "I %06X %u %u %X\nA %06X", pc, s_first[pc], s_play[pc], s_where[pc], pc);
         for (unsigned r = 0; r < SETTINGS; r++) {
