@@ -259,7 +259,7 @@ def test_a_loop_that_pushes_ends() -> None:
 def test_a_table_is_compared_past_an_address_that_code_names() -> None:
     """At $10 longwords to $80, $90 (code names this place) and $80; at $20 words from
     themselves to $80 and $90; at $30 a jump's words from $30. In b all lie $100 on, but
-    the third longword leads to $90's partner."""
+    the third longword leads to $90's partner; $11C, behind them, is b's alone."""
     rom = bytearray(0x200)
     for at, words in {
         0x10: "0000 0080 0000 0090 0000 0080",
@@ -293,4 +293,7 @@ def test_a_table_is_compared_past_an_address_that_code_names() -> None:
         refs={0x10: 0x110, 0x14: 0x114, 0x20: 0x120, 0x30: 0x130},
         place=[-1] * 0x200,
     )
-    assert differences(both, found) == [(0x18, 0x80, 0x118, 0x190)]
+    there = {at + 0x100: Slot(s.size, 0, s.to + 0x100) for at, s in found.items()}
+    there[0x11C] = Slot(4, 0, 0x180)
+    other = [(0x18, 0x80, 0x118, 0x190)]
+    assert differences(both, found, there) == (other, [(0x11C, 0x180)])

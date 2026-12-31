@@ -391,3 +391,10 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.2b-speed` | 4 | `ac356a93` (branch) | 0 | 0 | Yes (1 in all) | B's two wordings taken over |
 | `M4.2b-speed` | 5 | `cda4e9da` (branch) | 0 | 0 | Yes (2 in all, 2 in a row) | A: four other links, `S` 232 to 233, `L` 49 |
 | `M4.2b-speed` | 6 | `cda4e9da` (branch) | 0 | 0 | Yes (3 in all, 3 in a row) | **Done.** A: five links made to collide in the cache, `S` 231 to 255, `L` 49: all pass |
+| `M4.2c-queue` | 1 | `4991f210` (branch) | 8 | 6 | No | Mended: among others the object passes run after the handlers, the states of kind `$B8`, the count of the gate |
+| `M4.2c-queue` | 2 | `e58f9692` (branch) | 1 | 3 | No | Mended: the handler of kind `$68` was missing among the needs of the object passes |
+| `M4.2c-queue` | 3 | `a53fa092` (branch) | 4 | 0 | No | Mended: `waits` and `skips` through jumps now come from a walk of the stack; Japan's `$028DE0`; other numbers in changed rows |
+| `M4.2c-queue` | 4 | `9c8d72e9` (branch) | 1 | 2 | No | Mended: a sixth table read past its end (`$02D5CC`), a fourth call of `$028DE0`, 59 waits and not 60. The queue did not change |
+| `M4.2c-queue` | 5 | `b2941ec8` (branch) | 0 | 0 | Yes (1 in all) | Nothing to mend |
+| `M4.2c-queue` | 6 | `b2941ec8` (branch) | 1 | 2 | No | Mended: kind `$76` and tables cut at a name (mark `cut`); RAM addresses that differ in Japan; Europe's untested values |
+| `M4.2c-queue` | 7 | `cd4703f0` (branch) | 1 | 1 | No | Mended: the tables are compared from Japan's side too; four entries of the options screen named. The queue did not change |

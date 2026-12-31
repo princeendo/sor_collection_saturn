@@ -133,6 +133,10 @@ OTHER_ENTRIES = """221EA 22206
     11A88 137BA 13972 13974 1AB26 267F0 267F4 26E90 26EA8 2710A 2710C 2710E 27110 27728
     2772C 27730 27734 27738 2773C 27762 27766 2776A 2776E 27772 27776 27F04 27F08 281FE
     4AA70 4AA72 4AA74 4AA76"""
+# Entries that only Japan's tables have. $045374 is no table: a longword by chance.
+JAPAN_ENTRIES = """8ED4 8ED6 8EE0 8EE2 8F22 8F24 8F26 8F28 8F2A 8F2C 8F2E 8F30
+    10BC2 10BC6 13CB4 13CB6 13F14 13F16 13F18 13F1A 13F1C 13F1E 13F20 13F22 13F24 13F26
+    13F28 13F2A 13F2C 296D8 45374"""
 NEVER = (99, "-", 0, "")
 MIN_ALIKE = 0.5  # of the instructions, for a routine of SoR2 to be named
 MIN_JOINED = 0.8  # of a routine's instructions, to make it one with its neighbour
@@ -606,13 +610,25 @@ def queue(
     europe = Alignment(programs["us"], programs["eu"])
     rows = paired(us, jp, eu, both, europe)
     cuts: set[int] = set()
-    for al, name, known in ((both, "jp", OTHER_ENTRIES), (europe, "eu", "")):
-        entries = compare(al, us.manifest["tables"], us.lift)
+    for al, ed_b, known in (
+        (both, jp, (OTHER_ENTRIES, JAPAN_ENTRIES)),
+        (europe, eu, ("", "")),
+    ):
+        name = ed_b.name
+        entries, more_there = compare(
+            al,
+            (us.manifest["tables"], ed_b.manifest["tables"]),
+            (us.lift, ed_b.lift),
+        )
+        for at, to in more_there:
+            print(f"table entry in {name} alone ${at:06X} ${to:06X}")
         for at, to, there, leads in entries:
             what = f"${leads:06X}" if leads else "no code"
             print(f"table entry ${at:06X} ${to:06X}, {name} ${there:06X} {what}")
-        if odd := {at for at, *_ in entries} ^ {int(x, 16) for x in known.split()}:
-            raise SystemExit(f"{name}: other entries: {sorted(map(hex, odd))}")
+        found = [e[0] for e in entries], [e[0] for e in more_there]
+        for have, pinned in zip(found, known, strict=True):
+            if odd := {*have} ^ {int(x, 16) for x in pinned.split()}:
+                raise SystemExit(f"{name}: other entries: {sorted(map(hex, odd))}")
         alike = [r["a"] for r in al.rows() if r["class"] in ("same", "moved")]
         more, ended = cut(al, alike)
         print(f"{name}: tables cut at a name in {ended} rows, {len(more)} differ")
