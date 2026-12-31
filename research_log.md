@@ -67,6 +67,7 @@
 - Review round 28: the code's size is counted anew from kit `SOR1-M33E`'s images, built again byte for byte, each symbol by its source file (`research/m4.1e-probes/owners.py`). What is not the game takes 107,280 B, not 77,914, and is now counted once, not multiplied with the game's code. The tool now finds a stream asked for by number behind a branch (22 and 27, one more each; mode `$44` had it), names the places that must have what the others may lack, and stops if they do not. No pack changed.
 - Review round 29: round 28 had left *SoR2*'s 68000 sound driver out of the bytes and not out of the instructions, and dead entries in. Now game and driver are counted apart and classes a and b are out: the game's code takes 8.43 (*SoR1*) and 8.47 B an instruction (*SoR2*), the driver 4.73 and 4.03. The margin is in the record, section 6.
 - Review round 30: one rule counts the instructions of all three games, those of the tagged entries, so *SoR2*'s rate is 8.56, not 8.47, and about 19 KB of High WRAM are to spare. The gate no longer judges the size by a few hundred instructions, which spread too widely, but by a running total against the rate at which one program no longer fits, 8.86.
+- Review round 31: only the gate's text. The size total decides from about 20,000 lifted instructions on, over 8.86 B; earlier totals are only reported. The table that keeps functions in the link names only those that no lifted function calls yet. The rest of the image is judged after the lift.
 
 ## 2026-12-26 — M4.1c-routes: recorded games of *SoR3* (Host)
 
