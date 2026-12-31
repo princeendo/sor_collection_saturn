@@ -24,7 +24,7 @@ from tools.host_ref.m68k.listing import listing
 
 SHORTER = [
     (r"uint32_t (?=i_)|i_[0-9a-f]{6}_|\baot_|\bAOT_|cpu->|cpu, |cyc \+= [^;]*; ?", ""),
-    (r"\(u?int(?:8|16|32)_t\)|\buint(?:8|16)_t ", ""),
+    (r"\(int32_t\)(?=\(int)|\(uint(?:8|16|32)_t\)|\buint(?:8|16)_t ", ""),
     (r"0x0*([0-9A-F]+)u?\b", r"$\1"),
     (r"exit_pc = ", "-> "),
     (r"; *$", ""),

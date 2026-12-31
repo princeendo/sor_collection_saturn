@@ -111,6 +111,11 @@ static inline void sor3_w16(uint32_t addr, uint16_t v) {
 }
 #endif
 
+/* A word that holds an address, as MOVEA.W reads it: $E100 is $FFFFE100, and 0 stays 0. */
+static inline uint32_t sor3_r16_address(uint32_t addr) {
+    return (uint32_t)(int32_t)(int16_t)sor3_r16(addr);
+}
+
 static inline uint32_t sor3_r32(uint32_t addr) {
     return (uint32_t)sor3_r16(addr) << 16 | sor3_r16(addr + 2u);
 }

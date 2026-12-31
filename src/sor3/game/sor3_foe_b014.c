@@ -109,7 +109,7 @@ static bool follows(uint32_t object) {
 /* @routine $0268FA
  * Put an object's other part (+$70) at its place, 8 to the right. */
 void sor3_part_follow(uint32_t object) {
-    const uint32_t part = sor3_r16(object + 0x70u);
+    const uint32_t part = sor3_r16_address(object + 0x70u);
     if (!follows(object)) return;
     sor3_w32(part + 0x40u, sor3_r32(object + 0x40u));
     sor3_w16(part + 0x40u, (uint16_t)(sor3_r16(part + 0x40u) + 8u));
@@ -136,7 +136,7 @@ bool sor3_scroll_push(uint32_t object) {
 /* @routine JP $02793A
  * Japan puts the object at its other part's place instead, $80 to the right. */
 void sor3_jp_part_follow(uint32_t object) {
-    const uint32_t part = sor3_r16(object + 0x70u);
+    const uint32_t part = sor3_r16_address(object + 0x70u);
     if (!follows(part)) return;
     sor3_w32(object + 0x40u, sor3_r32(part + 0x40u));
     sor3_w16(object + 0x40u, (uint16_t)(sor3_r16(object + 0x40u) + 0x80u));
@@ -210,7 +210,7 @@ SOR3_ADDR(k_throws, 0x028632, 0x029B40, 0x028632);
 /* @routine $0285DE
  * Throw an object's other part (+$9E) the way it looks, from a height by its frame. */
 void sor3_part_throw(uint32_t object) {
-    const uint32_t part = sor3_r16(object + 0x9Eu);
+    const uint32_t part = sor3_r16_address(object + 0x9Eu);
     sor3_w32(part + 0x40u, sor3_r32(object + 0x40u));
     sor3_w32(part + 0x44u, sor3_r32(object + 0x44u));
     const uint16_t right = sor3_r16(object + 0x0Eu) & 1u;

@@ -38,6 +38,7 @@ from typing import Any
 
 from tools.decomp.callgraph import Graph
 from tools.decomp.editions import Alignment, Program, Shape, blocks
+from tools.decomp.m68k_decode import Insn
 from tools.decomp.sor1_m32 import batches
 from tools.decomp.sor2_m22b import (
     dispatch_targets,
@@ -46,6 +47,7 @@ from tools.decomp.sor2_m22b import (
     table_pairs,
 )
 from tools.decomp.sor2_m22c import order_queue, tail_edges
+from tools.decomp.sor3_tables import compare, cut
 from tools.decomp.stack_walk import Walk
 from tools.decomp.verify_coverage import scan_tags
 
@@ -110,9 +112,9 @@ KINDS = {
 FRAME_WAIT = {"us": 0x0011B8, "jp": 0x002202, "eu": 0x0011B8}
 # Jumps through a table of words that callgraph.py reads past its end into code.
 PAST_END = {
-    "us": (0x01D008, 0x025C36),
+    "us": (0x01D008, 0x025C36, 0x02D5CC),
     "jp": (0x02689E, 0x02B1E6, 0x02E944),
-    "eu": (0x01D008, 0x025C36),
+    "eu": (0x01D008, 0x025C36, 0x02D5CC),
 }
 # (target, site) of the JMP (A6) that no route took: what the code before loads into A6.
 READ_JUMPS = {
@@ -121,6 +123,16 @@ READ_JUMPS = {
     "jp": [(to, at) for to in (0x01B10A, 0x01B126) for at in (0x01B248, 0x01B26C)],
 }
 READ_JUMPS["eu"] = READ_JUMPS["us"]
+# Entries of tables, by the USA's address, that do not lead to the partner of Japan's.
+# First two handlers of kinds ($68, $76); then the modes $06 and $38, states $44 and $56
+# of the seven lists of the player's states, whose words in Japan lead astray; the rest
+# lead to code that one edition alone has, or Japan's table ends before.
+OTHER_ENTRIES = """221EA 22206
+    00416 0047A
+    07F50 07F62 07FB4 07FC6 08018 0802A 0807C 0808E 080E0 080F2 08144 08156 081A8 081BA
+    11A88 137BA 13972 13974 1AB26 267F0 267F4 26E90 26EA8 2710A 2710C 2710E 27110 27728
+    2772C 27730 27734 27738 2773C 27762 27766 2776A 2776E 27772 27776 27F04 27F08 281FE
+    4AA70 4AA72 4AA74 4AA76"""
 NEVER = (99, "-", 0, "")
 MIN_ALIKE = 0.5  # of the instructions, for a routine of SoR2 to be named
 MIN_JOINED = 0.8  # of a routine's instructions, to make it one with its neighbour
@@ -234,7 +246,7 @@ def link(
     for to, site in sorted(jumps):
         add(site, routine(site, to), f"jumped to at ${site:06X}")
     for pc in own.keys() & starts:
-        add(pc, pc, "runs on into it")
+        add(pc, pc, "runs on or jumps into it")
     return out
 
 
@@ -309,7 +321,11 @@ def walked(ed: Edition, vectors: Iterable[int]) -> Walk:
     for to, site in [*ed.jumps, *READ_JUMPS[ed.name]]:
         targets[site].add(to)
     sound = {e for e in graph.routines if e >= SOUND_BASE}
-    walk = Walk(graph.data, graph.decode, targets, {*vectors} | sound)
+
+    def start(pc: int) -> Insn | None:
+        return graph.decode(pc) if pc in graph.code else None
+
+    walk = Walk(graph.data, start, targets, {*vectors} | sound)
     walk.leaves.update({e: {0} for e in sound})
     walk.run(ed.lift)
     skips = {e for e, over in walk.leaves.items() if over - {0}}
@@ -587,7 +603,20 @@ def queue(
     both = joined(us, jp)
     eu.joined = us.joined
     programs = {"us": both.a, "jp": both.b, "eu": reduced(eu)}
-    rows = paired(us, jp, eu, both, Alignment(programs["us"], programs["eu"]))
+    europe = Alignment(programs["us"], programs["eu"])
+    rows = paired(us, jp, eu, both, europe)
+    cuts: set[int] = set()
+    for al, name, known in ((both, "jp", OTHER_ENTRIES), (europe, "eu", "")):
+        entries = compare(al, us.manifest["tables"], us.lift)
+        for at, to, there, leads in entries:
+            what = f"${leads:06X}" if leads else "no code"
+            print(f"table entry ${at:06X} ${to:06X}, {name} ${there:06X} {what}")
+        if odd := {at for at, *_ in entries} ^ {int(x, 16) for x in known.split()}:
+            raise SystemExit(f"{name}: other entries: {sorted(map(hex, odd))}")
+        alike = [r["a"] for r in al.rows() if r["class"] in ("same", "moved")]
+        more, ended = cut(al, alike)
+        print(f"{name}: tables cut at a name in {ended} rows, {len(more)} differ")
+        cuts |= more
     within = set(rows)  # an entry without an instruction of its own has no row
     partner = {y: x for x, y in both.pairs.items()}
 
@@ -625,9 +654,11 @@ def queue(
         for at in {to for to, _ in ed.walk.pushed} & owner.keys():
             inside = "" if at == owner[at] else f"={address(at + JAPAN * (ed is jp))}"
             notes[key(owner[at])].add(f"pushed{inside}")
-    for found in notes.values():
-        if "waits" in found:
-            found.discard("waits=read")
+    for marks_of in notes.values():
+        if "waits" in marks_of:
+            marks_of.discard("waits=read")
+    for a in cuts:
+        notes[a].add("cut")
     low, high = UNPACKERS
     unpackers = {e for e in within if low <= e < high} | {*UNPACK_LISTS}
     ring = sorted(unpackers | {*UNPACK_NEEDS})

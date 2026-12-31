@@ -2,7 +2,7 @@
 
 ## 2026-12-31 — M4.2d-harness: how a lifted *SoR3* function is checked (Host)
 
-- [Record](research/m4.2d-harness.md), [guide for authors](docs/m4.2-lifting-guide.md). @@LOG@@
+- [Record](research/m4.2d-harness.md), [guide for authors](docs/m4.2-lifting-guide.md). Batch 1 and one file each of batches 2, 11, 14 and 22 pass in all editions: 69 rows, 1,169 instructions, 210,629 replays, 124 mutants rejected.
 - A row passes only if its replays ran every instruction of its own, every known target of its jumps, and every number that differs in the edition that has it (D-172). Registers that callers read are found by spoiling them.
 - The timed search moved to `src/sor3/game/sor3_data.c`; the bench built with it is the same ISO byte for byte, so `S` = 233 stands.
 - Open: nothing ran on a Saturn or as a whole game; for a fault of the original's own the C stops, until Colin decides otherwise.
@@ -17,6 +17,8 @@
 - Review round 1 (2 reviewers, 14 issues, all confirmed): the object passes now come after all handlers, eight states of kind `$B8` were missing, the size gate's count now knows the stages' entries, and routines split in one edition only are joined.
 - Review round 2 (four small issues, all confirmed): the USA's handler of kind `$68` (`$0081CA`) was missing among the needs of the object passes; `skips` now also marks ten routines whose code shows it. No count of the queue moved.
 - Review round 3 (four issues, all confirmed): `waits` missed rows that a jump enters, `skips` those that jump into code with a mark. A walk of every live path with its stack (`stack_walk.py`) now gives the marks, and the traces also write the calls that were open at the wait: 63 rows wait, 6 more could; 42 can leave their caller. New column `values`: other numbers in instructions with a partner, 116 in 46 changed rows. The walk also found a fault of the original in `$015CCC`. No order or size in the queue moved.
+- Review round 4 (three small issues, all confirmed): a sixth table read past its end (`$02D5CC`), one more call of Japan's `$028DE0`, 59 and not 60 waits shown in Japan. The queue is the same file.
+- Review round 5 was clean. Round 6 (three issues, all confirmed): the tables that lead to code are now compared whole (`sor3_tables.py`): kind `$76` has another handler in Japan, as `$68` has. 27 rows got the mark `cut`: a data table that was not compared to its end. New: Japan's player states `$44` and `$56` lead astray, and six rows of Japan's (391 instructions) hang on a list that nothing names. Europe's untested values are listed.
 - Next: two reviewers; then `M4.2d-harness`.
 
 ## 2026-12-31 — M4.2b-speed: *SoR3*'s data in Low WRAM is fast enough in Mednafen (Emulator)
