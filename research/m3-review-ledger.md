@@ -398,8 +398,9 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.2a-image` | 5 | `c48a5c64` (branch) | 0 | 0 | Yes (3 in all, 3 in a row) | **Done.** Read only |
 | `M4.2c-queue` | 1 | `4991f210` (branch) | 8 | 6 | No | Mended: among others the object passes run after the handlers, the states of kind `$B8`, the count of the gate |
 | `M4.2c-queue` | 2 | `e58f9692` (branch) | 1 | 3 | No | Mended: the handler of kind `$68` was missing among the needs of the object passes |
-| `M4.2c-queue` | 3 | `a53fa092` (branch) | 4 | 0 | No | Mended: `waits` and `skips` through jumps now come from a walk of the stack; Japan's `$028DE0`; other numbers in changed rows |
+| `M4.2c-queue` | 3 | `a53fa092` (branch) | 4 | 0 | No | Mended: `waits` and `skips` through jumps now come from a walk of the stack; Japan's `$028DE0`; other numbers in changed rows; work RAM addresses that differ in Japan |
 | `M4.2c-queue` | 4 | `9c8d72e9` (branch) | 1 | 2 | No | Mended: a sixth table read past its end (`$02D5CC`), a fourth call of `$028DE0`, 59 waits and not 60. The queue did not change |
 | `M4.2c-queue` | 5 | `b2941ec8` (branch) | 0 | 0 | Yes (1 in all) | Nothing to mend |
-| `M4.2c-queue` | 6 | `b2941ec8` (branch) | 1 | 2 | No | Mended: kind `$76` and tables cut at a name (mark `cut`); RAM addresses that differ in Japan; Europe's untested values |
+| `M4.2c-queue` | 6 | `b2941ec8` (branch) | 1 | 2 | No | Mended: kind `$76` and tables cut at a name (mark `cut`); which runs the scripts' hashes belong to; Europe's untested values |
 | `M4.2c-queue` | 7 | `cd4703f0` (branch) | 1 | 1 | No | Mended: the tables are compared from Japan's side too; four entries of the options screen named. The queue did not change |
+| `M4.2c-queue` | 8 | `20a03cc9` (branch, `main` merged in) | 0 | 1: this ledger gave round 6 a mend of round 3 | No | |
