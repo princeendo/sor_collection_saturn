@@ -8,7 +8,7 @@
  *
  * Usage: sor2_native_run [--hold-life] [--start-stage N] [--ticks N] [--wram-at TICK FILE]
  *                        [--native-script FILE] [--resync] [--d3-census]
- *                        ROM PACK_DIR SCRIPT OUT_DIR
+ *                        [--must-run PC]... ROM PACK_DIR SCRIPT OUT_DIR
  *   PACK_DIR  the folder holding CORE_US.PAK and the other packs
  *   --ticks   only the script's first N ticks (default: all of it)
  *   --wram-at the native side's 64 KiB work RAM at that tick's comparison
@@ -17,6 +17,9 @@
  *             failure case: tests/parity/sor2_native_run.sh)
  *   --resync  bisecting: after a differing tick, take the reference's
  *             bytes and go on, to list every differing tick (still a fail)
+ *   --must-run PC  (up to 8) the reference must run the instruction at this
+ *             USA address, or the run fails: a route that stops reaching
+ *             what it is kept for does not pass
  *   --d3-census  list each enemy handler call whose D3.B on the 68000 is
  *             not the one the lifted pass gives (docs/known_unknowns.md)
  * NR_BREAK=PC[,PC...] [NR_BREAK_FRAME=F] and NR_WATCH=OFFSET show the
@@ -122,6 +125,8 @@ static unsigned s_span_used;
 
 static md_system_t *s_ref;
 static uint32_t s_ref_insn_pc; /* the reference 68000's instruction */
+static struct { uint32_t us, pc; bool ran; } s_must[8]; /* --must-run: pc as the reference has it */
+static size_t s_must_n;
 static uint32_t s_floor = 0x10000u; /* work RAM offset: the reference's lowest A7 */
 static sor_fiber_t s_fiber;
 static vdp_shadow_t s_shadow;
@@ -158,6 +163,7 @@ void mdrt_trace_insn(const m68k_t *cpu) {
     }
     if (s_ref == NULL || cpu != &s_ref->cpu) return;
     s_ref_insn_pc = cpu->pc & 0xFFFFFFu;
+    for (size_t k = 0; k < s_must_n; k++) s_must[k].ran |= s_ref_insn_pc == s_must[k].pc;
     /* Bisecting: NR_BREAK=PC shows the reference's registers and stack
      * there; NR_WATCH=OFFSET each instruction that changes that work RAM
      * byte (shown at the next instruction start). */
@@ -646,6 +652,18 @@ static const uint8_t *ref_wram_mapped(const uint8_t *ref, uint32_t floor) {
     for (uint32_t p = 0; p + 4u <= floor; p += 2u) {
         if (same_address(be32_at(g_wram + p), be32_at(out + p))) memcpy(out + p, g_wram + p, 4u);
     }
+    /* One address outlives its own high half: the ending's first text pointer
+     * ($FF9164, a long) keeps its low word at $FF9166 when a story fade writes
+     * its colours' address to $FF9162. Nothing reads the word; the two sides'
+     * are the halves of the last pair of pointers that compared equal here. */
+    static uint32_t text_n, text_r;
+    const uint32_t n = be32_at(g_wram + 0x9164u), r = be32_at(ref + 0x9164u);
+    if (same_address(n, r)) {
+        text_n = n;
+        text_r = r;
+    } else if ((n & 0xFFFFu) == (text_n & 0xFFFFu) && (r & 0xFFFFu) == (text_r & 0xFFFFu)) {
+        memcpy(out + 0x9166u, g_wram + 0x9166u, 2u);
+    }
     return out;
 }
 
@@ -1047,6 +1065,8 @@ int main(int argc, char **argv) {
             ++i;
             s_japan = strcmp(argv[i], "j") == 0;
             s_pal = strcmp(argv[i], "e") == 0;
+        } else if (strcmp(argv[i], "--must-run") == 0 && i + 1 < argc && s_must_n < 8u) {
+            s_must[s_must_n++].us = (uint32_t)strtoul(argv[++i], NULL, 16);
         } else if (strcmp(argv[i], "--ticks") == 0 && i + 1 < argc) {
             ticks = strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--native-script") == 0 && i + 1 < argc) {
@@ -1061,10 +1081,11 @@ int main(int argc, char **argv) {
     }
     if (argc - i != 4) {
         fprintf(stderr, "Usage: %s [--hold-life] [--region j|u|e] [--jpeu MAP] [--ticks N] [--wram-at TICK FILE] [--native-script FILE] [--resync] "
-                "ROM PACK_DIR SCRIPT OUT_DIR\n",
+                "[--must-run PC]... ROM PACK_DIR SCRIPT OUT_DIR\n",
                 argv[0]);
         return 2;
     }
+    for (size_t k = 0; k < s_must_n; k++) s_must[k].pc = us_to_jp(s_must[k].us); /* the map, if any, is read */
     const char *rom_path = argv[i], *pack_dir = argv[i + 1], *script = argv[i + 2], *out = argv[i + 3];
     size_t rom_size;
     s_rom = nr_read_file(rom_path, &rom_size);
@@ -1142,6 +1163,11 @@ int main(int argc, char **argv) {
         printf("native sound: %lu calls compared, %lu differ\n", s_snd_ab_calls, s_snd_ab_fail);
     }
     if (s_pal) printf("pal: %lu ticks compared with the native V30 bit set\n", s_pal_v30);
+    for (size_t k = 0; k < s_must_n; k++) {
+        if (s_must[k].ran) continue;
+        printf("the reference never ran $%06X\n", (unsigned)s_must[k].us);
+        s_failed = true;
+    }
     const bool pass = rc == 0 && !s_failed && s_resynced == 0u && s_lag_mismatch == 0u;
     printf("native run %s: %lu ticks compared (0-%lu), %llu bytes, stack floor $FF%04X, "
            "%lu frame waits, %lu VBlank interrupts (%lu with VInt off), %lu sound driver calls, "

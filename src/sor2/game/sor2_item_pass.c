@@ -56,6 +56,7 @@ static void run_state(uint32_t self, uint8_t d3) {
     case 0x01722Au: sor2_kind24_chain_head_state(self); break;
     case 0x01BCB6u: sor2_kind16_blink_out(self); break;     /* kinds $16, $34, $36 state $28 */
     case 0x01E050u: sor2_kind2c_flung_state(self); break;   /* kind $2C state $20 */
+    case 0x01EE8Cu: sor2_kind48_dropped_state(self); break; /* kind $30 state $20 (Japan) */
     case 0x01F0BEu: sor2_kind30_debris_state(); break;      /* kind $30 state $2A */
     case 0x01F340u: sor2_kind30_thrown_state(self); break;  /* kind $30 state $2C */
     default: sor2_outside_slice(handler); break;

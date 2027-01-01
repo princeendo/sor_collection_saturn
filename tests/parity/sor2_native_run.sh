@@ -36,7 +36,10 @@
 # demo's (M2.3-demo-halt): attract-idle, and of research/m2.3-demo-routes
 # demo-start and demo-after-max; the latter and game-after-max (a new game)
 # after a game over in Stage 3 too; and two joins in play, join-move and
-# join-pick, with --hold-life.
+# join-pick, with --hold-life. With EDITION=jp also (M2.3-jp-throw) the two of
+# research/m2.3-jp-routes: jp-stage8 (from Stage 8 through the ending to the
+# demo) and jp-pause-select. --must-run fails them if the reference no longer
+# runs the Japan-only code they are kept for.
 #
 # Usage: tests/parity/sor2_native_run.sh OUT_DIR
 #   ROUTES        stage1 (default: route, join, nohold), all, or stages:
@@ -203,6 +206,12 @@ if [ "${ROUTES:-stage1}" = all ] || [ "${ROUTES:-stage1}" = stages ]; then
         for r in demo-start demo-after-max; do full "$r" "research/m2.3-demo-routes/$r.txt"; done
         for r in demo game; do full "$r-after-stage3" "research/m2.3-demo-routes/$r-after-max.txt" --start-stage 3; done
         for r in join-move join-pick; do full "$r" "research/m2.3-demo-routes/$r.txt" --hold-life; done
+        if [ "${EDITION:-}" = jp ]; then
+            full_names="$full_names jp-stage8 jp-pause-select"
+            full jp-stage8 research/m2.3-jp-routes/jp-stage8.txt --hold-life --start-stage 8 \
+                --must-run 01EE12 --must-run 01EE8C --must-run 005E74
+            full jp-pause-select research/m2.3-jp-routes/jp-pause-select.txt --must-run 0078E6 --must-run 00B6C4
+        fi
     fi
     wait
     for r in $full_names; do

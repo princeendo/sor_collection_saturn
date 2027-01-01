@@ -171,7 +171,7 @@ static uint8_t run_handler(uint32_t self, uint32_t handler, uint8_t d3) {
     case 0x0170F4u: sor2_kind24_call(self); break;
     case 0x0172EAu: sor2_kind24_hop(self, d3); break;
     case 0x013180u: sor2_kind38_hit(self); break;
-    case 0x01ED60u: sor2_kind48_move_up(self); break;
+    case 0x01ED60u: return sor2_kind48_move_up_d3(self, d3);
     case 0x01A624u: sor2_kind32_lift_held(self); break;
     case 0x0138F6u: sor2_kind26_hold_end_state(self); break;
     case 0x018A54u: sor2_kind1a_hop_state(self); break; /* kind $1A (table $0184D2) */
