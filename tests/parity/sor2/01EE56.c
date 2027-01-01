@@ -3,14 +3,15 @@
  * the X offset D0, the height D1 and the animation D2.W. Its caller
  * ($01EE28) reads no register it leaves; work RAM is compared.
  *
- * Japan only, so no USA route runs it: the captures are $01ED60's (the
- * same A2), replayed from here with A0 at the first item object.
+ * Japan only, so no USA route runs it: the captures are $01F160's, kind
+ * $30's other throw, entered with the same registers except the animation
+ * (D5 there), which the sweeps set.
  *
- * @capture-at 01ED60
- * @from 126100
+ * @capture-at 01F160
+ * @from 126590
  * @every 1
- * @sweep FFFC22 0 0 --set8 0F 32 --setreg A0 FFFFF700 --setreg D0 200000 --setreg D1 FFAD0000 --setreg D2 3A --max 32
- * @sweep FFFC22 0 0 --set8 0F 33 --setreg A0 FFFFF700 --setreg D0 200000 --setreg D1 FFAD0000 --setreg D2 3A --max 32
+ * @sweep FFFC22 0 0 --set8 0F 32 --setreg D0 200000 --setreg D1 FFAD0000 --setreg D2 3A --max 32
+ * @sweep FFFC22 0 0 --set8 0F 33 --setreg D0 200000 --setreg D1 FFAD0000 --setreg D2 3A --max 32
  * @mutant s/sor2_w32(obj + OBJ_Y, sor2_r32(self + OBJ_Y))/sor2_w32(obj + OBJ_Y, sor2_r32(self + OBJ_X))/
  * @mutant s/OBJ_SCREEN_X, sor2_r32(obj + OBJ_X)/OBJ_SCREEN_X, sor2_r32(obj + OBJ_Y)/
  * @mutant s/OBJ_SCREEN_Y, sor2_r32(obj + OBJ_Y)/OBJ_SCREEN_Y, sor2_r32(obj + OBJ_X)/
