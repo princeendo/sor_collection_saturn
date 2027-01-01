@@ -149,7 +149,7 @@ uint32_t sor3_checked_stream_size(uint32_t addr);
 
 /* --- the platform: provided by the build, not lifted --- */
 
-/* $0011B8 (Japan $002202): the wait for the next frame is sor_yield_frame(). */
+/* $0011B8 (Japan $002202): the wait for the next frame is sor3_wait_frame(), in sor3_b002.h. */
 #include "sor_fiber.h"
 
 /* A device access that the original makes, in its order and size (1, 2 or 4 bytes). */

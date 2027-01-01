@@ -150,6 +150,46 @@ SOR3_SPEC(0014C0) {
     sor3_w16(0xFFF712, (uint16_t)(in->d[2] + sor3_r16(0xFFF710)));
     return true;
 }
+/* $001500: twice a wait and $FFF710 to $FFF712; a wait. */
+static void wait(void) {
+    sor3_w8(0xFFF501, 0xFFu);
+    do sor_yield_frame(); while (sor3_r8(0xFFF501) != 0u);
+}
+SOR3_SPEC(001500) {
+    const uint16_t held = sor3_r16(0xFFF710);
+    (void)held;
+    for (unsigned i = 0u; i < 2u; i++) {
+        wait();
+        sor3_w16(0xFFF712, sor3_r16(0xFFF710));
+    }
+    wait();
+    return true;
+}
+/* $001520: $FFF710 to $FFF712 and to 0; a wait. */
+SOR3_SPEC(001520) {
+    sor3_w16(0xFFF712, sor3_r16(0xFFF710));
+    sor3_w16(0xFFF710, 0u);
+    wait();
+    return true;
+}
+/* $001540: if $FFF710 is 5 or more, signed, $FFF712 to 1; a wait. */
+SOR3_SPEC(001540) {
+    if ((int16_t)sor3_r16(0xFFF710) >= 5) sor3_w16(0xFFF712, 1u);
+    wait();
+    return true;
+}
+/* $001560: $FFF711 read, $FFF710 to 0; a wait. */
+SOR3_SPEC(001560) {
+    sor3_w8(0xFFF710, 0u);
+    wait();
+    return true;
+}
+/* $001580: $FFF710 to the VDP; the C has a case for 0 only. */
+SOR3_SPEC(001580) {
+    sor3_dev_write(SOR3_VDP_DATA, sor3_r16(0xFFF710), 2u);
+    (void)sor3_index(0x1580u, sor3_r16(0xFFF710), 1u, 1u);
+    return true;
+}
 """
 
 
@@ -189,6 +229,12 @@ def cartridge(ed: str) -> bytes:
     put(0x1486, 0x23FC, 0x9310, 0x9400, 0x00C0, 4, 0x23FC, 0x9500, 0x96FD, 0x00C0, 4)
     put(0x149A, 0x33FC, 0x977F, 0x00C0, 4, 0x23FC, 0xC000, 0x0080, 0x00C0, 4, 0x4E75)
     put(0x14C0, 0xD478, 0xF710, 0x31C2, 0xF712, 0x4E75)
+    put(0x1500, 0x7201, 0x4EB8, 0x11B8, 0x31F8, 0xF710, 0xF712, 0x51C9, 0xFFF4)
+    put(0x1510, 0x4EB8, 0x11B8, 0x4E75)
+    put(0x1520, 0x31F8, 0xF710, 0xF712, 0x4278, 0xF710, 0x4EB8, 0x11B8, 0x4E75)
+    put(0x1540, 0x0C78, 5, 0xF710, 0x6D06, 0x31FC, 1, 0xF712, 0x4EB8, 0x11B8, 0x4E75)
+    put(0x1560, 0x1238, 0xF711, 0x4238, 0xF710, 0x4EB8, 0x11B8, 0x4E75)
+    put(0x1580, 0x33F8, 0xF710, 0x00C0, 0, 0x4E75)
     put(0x1808, 0x4EB8, 0x11B8, 0x31C0, 0xF702, 0x60FE)  # reads D0 after a wait
     put(0x1800, 0x31C0, 0xF702)  # a caller that reads D0: MOVE.W D0,$FFF702
     put(0x1804, 0x60FE)  # the others' caller, for ever
@@ -451,6 +497,41 @@ def test_what_changes_during_a_wait(tried) -> None:  # type: ignore[no-untyped-d
     assert "spoilt 0" in refused(tried, 0x1440, last, "    return")
     once = refused(tried, 0x1440, "while (sor3_r8(0xFFF501) != 0u)", "while (false)")
     assert "1 frame waits, the original 2" in once
+
+
+def test_a_value_held_over_the_waits_of_a_loop(tried) -> None:  # type: ignore[no-untyped-def]
+    read = "sor3_w16(0xFFF712, sor3_r16(0xFFF710))"
+    text = refused(tried, 0x1500, read, "sor3_w16(0xFFF712, held)")
+    assert "$FFF710 changed at frame wait 1, for $001506" in text
+    assert "differ at frame wait 2" in text
+
+
+@pytest.mark.parametrize(
+    ("row", "old", "new"),
+    [
+        (0x1520, "    sor3_w16(0xFFF710, 0u);\n", ""),
+        (0x1540, "(int16_t)", ""),
+        (0x1560, "sor3_w8(0xFFF710", "sor3_w16(0xFFF710"),
+    ],
+)
+def test_what_first_shows_at_a_wait(tried, row, old, new) -> None:  # type: ignore[no-untyped-def]
+    assert "differ at frame wait 1" in refused(tried, row, old, new)
+
+
+def test_what_was_wrong_before_a_stop(tried) -> None:  # type: ignore[no-untyped-def]
+    # With $FFF710 changed the C stops, but the wrong word went to the VDP before.
+    text = refused(tried, 0x1580, "_DATA, sor3_r16(0xFFF710)", "_DATA, 0u")
+    assert "device access 0 of 1, the original's 1, differs" in text
+
+
+def test_a_fixed_that_keeps_nothing(tried) -> None:  # type: ignore[no-untyped-def]
+    options = ("--fixed", "144E", "--fixed", "1452")
+    places = tried(0x1440, [0], *options)[2]
+    assert "fixed:00144E" in places and "fixed:001452" not in places
+    insns = {f"{pc}": f"{pc:06X} 0" for pc in (0x144E, 0x1452)}
+    row = {"001440": {"insns": {"us": insns}}}
+    waivers = ["00144E", "001452", "001999"]
+    assert run.idle_fixed(row, {"us": places}, waivers) == waivers[1:]
 
 
 def test_an_editions_number_must_show(tried) -> None:  # type: ignore[no-untyped-def]

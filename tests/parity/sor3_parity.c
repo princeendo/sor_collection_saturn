@@ -409,6 +409,7 @@ static uint32_t differing(const uint8_t *ref, uint32_t low, uint32_t high, uint3
 static void dev_log(uint32_t addr, uint32_t value, uint8_t size, uint8_t read);
 static void forget_copies(void);
 static uint32_t g_stack; /* the entry's A7 */
+static bool g_wait_differs; /* the C was halted for what the harness found, not for a stop of its own */
 
 void sor_yield_frame(void) {
     if (g_waits == g_wait_max) longjmp(g_out, WAITED);
@@ -418,6 +419,7 @@ void sor_yield_frame(void) {
         uint32_t first = 0u;
         const uint32_t differ = differing(ref, g_frames[g_waits].low & 0xFFFFu, g_stack & 0xFFFFu, &first);
         if (differ != 0u) {
+            g_wait_differs = true;
             halt("%u bytes of work RAM differ at frame wait %u, first $FF%04X: %02X, the original %02X", (unsigned)differ,
                  (unsigned)g_waits + 1u, (unsigned)first, g_wram[first], ref[first]);
         }
@@ -668,7 +670,7 @@ static int candidate(const replay_state_t *in, const replay_result_t *ref, bool 
     memcpy(g_wram, in->wram, sizeof g_wram);
     g_stack = in->a[7];
     g_waits = g_dev_count = g_dev_reads = g_sounds = 0u;
-    g_asked_dropped = false;
+    g_asked_dropped = g_wait_differs = false;
     g_vdp = (vdp_t){0};
     memset(g_noted, 0, sizeof g_noted);
     g_stopped = -1;
@@ -691,7 +693,8 @@ static bool passed(void) {
 }
 
 /* Whether the C did what the original did. False also for a state that the original cannot run, and
- * for one with a changed field at which the C stops: the game need not have it. */
+ * for one with a changed field at which the C stops: the game need not have it. What was wrong before
+ * the stop counts all the same. */
 static bool check(const replay_state_t *in, unsigned long number, const char *what, bool plain) {
     g_total++;
     replay_read_seed = (uint32_t)number;
@@ -715,7 +718,11 @@ static bool check(const replay_state_t *in, unsigned long number, const char *wh
     }
     bool says;
     const int how = candidate(in, &g_ref, &says);
-    if (how == HALTED && g_field_changed) {
+    uint32_t same = 0u;
+    while (same < g_dev_count && same < g_ref.write_count && same_accesses(&g_dev[same], 1u, &g_ref.writes[same], 1u)) same++;
+    /* A C that was halted has made too few accesses, but none of its own. */
+    const bool accesses_differ = same != g_dev_count || (how != HALTED && same != g_ref.write_count);
+    if (how == HALTED && g_field_changed && !g_wait_differs && !accesses_differ) {
         g_left_out++;
         return false;
     }
@@ -736,11 +743,9 @@ static bool check(const replay_state_t *in, unsigned long number, const char *wh
         WHY("%u bytes of work RAM differ, first $FF%04X: %02X, the original %02X; ", (unsigned)differ, (unsigned)first,
             g_wram[first], g_ref.end.wram[first]);
     }
-    if (how != HALTED && !same_accesses(g_dev, g_dev_count, g_ref.writes, g_ref.write_count)) {
-        uint32_t i = 0u;
-        while (i < g_dev_count && i < g_ref.write_count && same_accesses(&g_dev[i], 1u, &g_ref.writes[i], 1u)) i++;
-        WHY("device access %u of %u, the original's %u, differs%s; ", (unsigned)i, (unsigned)g_dev_count, (unsigned)g_ref.write_count,
-            i < g_dev_count && i < g_ref.write_count && g_dev[i].addr == DMA_MARK && g_ref.writes[i].addr == DMA_MARK
+    if (accesses_differ) {
+        WHY("device access %u of %u, the original's %u, differs%s; ", (unsigned)same, (unsigned)g_dev_count, (unsigned)g_ref.write_count,
+            same < g_dev_count && same < g_ref.write_count && g_dev[same].addr == DMA_MARK && g_ref.writes[same].addr == DMA_MARK
                 ? " (the work RAM that a DMA takes)" : "");
     }
     if (n != 0u) {
@@ -788,7 +793,9 @@ enum { FIELD, FIELD_AFTER_WAIT, WRITTEN_BACK, KINDS };
 static const struct { uint8_t first, last, all; } k_ways[] = {{0u, 0u, 0xFFu}, {0x80u, 0u, 0u}, {0u, 0x01u, 0u}};
 enum { WAYS = sizeof k_ways / sizeof k_ways[0] };
 static uint8_t g_done[KINDS][WAYS][0x400000 / 2];
-static bool g_fixed[0x400000 / 2]; /* --fixed */
+static bool g_fixed[0x400000 / 2], g_kept[0x400000 / 2]; /* --fixed, and where it kept a byte from a change */
+
+static bool is_fixed(uint32_t pc) { return g_fixed[pc >> 1] && (g_kept[pc >> 1] = true); }
 
 typedef struct { uint16_t at, next; } byte_t; /* `next` 0: the last one */
 static byte_t g_bytes[0x10000];
@@ -828,7 +835,7 @@ static int changed(const replay_state_t *in, unsigned long number, const char *w
 
 static void add_field(uint32_t since, uint32_t kind, uint32_t pc, uint16_t at, size_t *bytes) {
     bool open = false;
-    if (g_fixed[pc >> 1]) return;
+    if (is_fixed(pc)) return;
     for (unsigned w = 0u; w < WAYS; w++) open = open || g_done[kind][w][pc >> 1] < CHANGES;
     if (!open || *bytes + 1u == sizeof g_bytes / sizeof g_bytes[0]) return;
     uint16_t *const of = &g_field_of[pc >> 1];
@@ -874,7 +881,8 @@ static void again(const replay_state_t *in, unsigned long number) {
         if (p != 0u) continue;
         for (size_t i = 0u; i < t->count; i++) {
             const uint16_t at = t->touched[i];
-            if (t->how[at] != READ || STACK(at) || dead(at) || g_writer[at] == 0u || g_fixed[g_writer[at] >> 1] || g_fixed[t->by[at] >> 1] || g_ref.end.wram[at] != in->wram[at]) continue;
+            if (t->how[at] != READ || STACK(at) || dead(at) || g_writer[at] == 0u || g_ref.end.wram[at] != in->wram[at]) continue;
+            if (is_fixed(g_writer[at]) || is_fixed(t->by[at])) continue;
             back[at] = 0xFFu;
             has_back = true;
             add_field(0u, WRITTEN_BACK, g_writer[at], at, &bytes);
@@ -1326,6 +1334,7 @@ int main(int argc, char **argv) {
     if (ran == NULL) return 2;
     for (uint32_t pc = 0; pc < sizeof g_ran; pc++) {
         if (g_ran[pc] & 2u) fprintf(ran, "%06X\n", (unsigned)pc * 2u);
+        if (g_kept[pc]) fprintf(ran, "fixed:%06X\n", (unsigned)pc * 2u);
     }
     for (size_t k = 0; k < g_jump_count; k++) {
         if (g_jumps[k].passed) fprintf(ran, "%06X>%06X\n", (unsigned)g_jumps[k].site, (unsigned)g_jumps[k].to);

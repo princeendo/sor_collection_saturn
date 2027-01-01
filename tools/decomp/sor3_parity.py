@@ -198,6 +198,36 @@ def numbers(
     return out, used
 
 
+def fixed(
+    facts: Mapping[str, Mapping[str, Any]], ed: str, places: Iterable[str]
+) -> dict[str, set[str]]:
+    """Where the instructions of each @fixed lie in this edition: any row's, for a call
+    can read them."""
+    return {
+        w: {
+            f"{int(pc):06X}"
+            for f in facts.values()
+            for pc, name in f["insns"].get(ed, {}).items()
+            if waived(name.split(" ")[0], [w])
+        }
+        for w in places
+    }
+
+
+def idle_fixed(
+    facts: Mapping[str, Mapping[str, Any]],
+    ran: Mapping[str, set[str]],
+    places: Iterable[str],
+) -> list[str]:
+    """The @fixed that kept no byte from being changed in any edition."""
+    left = set(places)
+    for ed, here in ran.items():
+        for w, pcs in fixed(facts, ed, places).items():
+            if any(f"fixed:{pc}" in here for pc in pcs):
+                left.discard(w)
+    return sorted(left)
+
+
 def body(source: str, row: str) -> tuple[int, int]:
     """Where the row's function lies in its file: from its tag to the next routine's."""
     tag = f"@routine {'JP ' if row.startswith('JP') else ''}${row.removeprefix('JP')}"
@@ -494,24 +524,14 @@ class Batch:
         found = [f for f in found if f.exists()]
         return self.files("us", at) if ed == "eu" and not found else found
 
-    def fixed(self, ed: str, places: Sequence[str]) -> list[str]:
-        """The options for @fixed: any row's instructions, for a call can read them."""
-        found = {
-            (w, pc)
-            for w in places
-            for f in self.facts.values()
-            for pc, name in f["insns"].get(ed, {}).items()
-            if waived(name.split(" ")[0], [w])
-        }
-        return [x for _, pc in sorted(found) for x in ("--fixed", f"{int(pc):X}")]
-
     def replay(self, row: Row, ed: str, program: Path) -> tuple[bool, str, set[str]]:
         at = row.at[ed]
         s = row.spec
         ran = self.home / "build" / f"ran-{os.getpid()}-{row.name}-{ed}-{program.name}"
         options = [*s.options, *(fault_at(row.facts, ed, s.faults) if s.faults else ())]
         options += numbers(row.facts, ed, s.alike)[0]
-        options += self.fixed(ed, s.fixed)
+        for pcs in fixed(self.facts, ed, s.fixed).values():
+            options += [x for pc in sorted(pcs) for x in ("--fixed", pc)]
         for one, regs in (("--returns", s.returns), ("--unread", s.unread)):
             options += [one, ",".join(regs)] if regs else []
         for low, high in s.dead:
@@ -560,6 +580,11 @@ class Batch:
         if unused := sorted(set(row.spec.alike) - used):
             good = False
             out.append(f"  @alike, and no other number there: {', '.join(unused)}")
+        if not self.late and (kept := idle_fixed(self.facts, ran, row.spec.fixed)):
+            good = False
+            out.append(
+                f"  @fixed, and nothing there to leave as it is: {', '.join(kept)}"
+            )
         if left and good:
             shown = ", ".join(left[:12]) + (
                 f" and {len(left) - 12} more" * (len(left) > 12)

@@ -10,7 +10,8 @@
 - Found with it: the game reads what Nemesis leaves at `$FFF800` ([known unknowns](docs/known_unknowns.md)); the C does not write it yet.
 - Review round 2 (10 issues, all confirmed). Each replay now runs again with other work RAM on both sides, at the entry and at each wait; an edition's own number must show; a DMA's source is compared. 13 wrong C that had passed are refused; of 546 planted faults the 76 that pass are the same program. One place of the C mended: `$001A98` extends the sign of the address at +`$7C`. The C is 9.03 B an instruction on the Saturn.
 - Nemesis's table comes before batch 24, not 77.
-- Next: round 3; then the lift in waves.
+- Review round 3: a changed replay whose difference first showed at a frame wait had been left out as if the C had stopped; it counts now, and so does a wrong device access before a stop. A `@fixed` that keeps nothing is refused. No wrong C in the 69 rows.
+- Next: the lift in waves.
 
 ## 2026-12-31 — Warning cleanup and Stage 1
 
