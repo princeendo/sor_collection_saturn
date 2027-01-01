@@ -416,3 +416,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M2.3-demo-halt` | 3 | `88e1b721` (branch) | 1, older than the branch: the Japanese *SoR2* halts in Stage 8 (`$01EE12`) | 0 | No | An open item and a task of its own, `M2.3-jp-throw`; the reviewer's runs of Japan and Europe are in the record |
 | `M2.3-demo-halt` | 4 | `82d7a5b8` (branch) | 1: a note says that all the Japanese whole-game routes, played on, halt in Stage 8; three of the five do | 0 | No | Mended |
 | `M2.3-demo-halt` | 5 | `b1c97437` (branch) | 0 | 0 | Yes (1 in all) | 104 more host runs in all editions pass; the demo runs at `385ec728` have equal work RAM too (read later) |
+| `M2.3-demo-halt` | 6 | `5a47b6ca` (branch) | 1: the join measured at 57 VBlanks loads Skate's pack, not Max's | 1: the same | No | Mended, and Max measured: 75 VBlanks. 24 more joins after Stage 1 in Japan and Europe pass; read errors halt and show no wrong picture |
