@@ -580,6 +580,11 @@ Unknown: the time on a console's drive, and that the demo plays there at all: th
 A second player who joins just while the next section's objects are read, and picks a character who is not loaded, holds the lit picture for one frame: 0.95 s in Mednafen without the cartridge. Unknown on a console.
 Check with the next kit: launch *SoR2* and touch nothing for two demos; lose a game in Stage 2 or later, then wait for the demo, and start a new game.
 
+## *SoR2* in Japan: the fight of Stage 8 halts (M2.3-jp-throw, 2027-01-01)
+
+**Confirmed (Host):** with the Japanese cartridge the native game halts in Stage 8 (`native code outside the slice at $01EE12`): a throw of enemy kind `$30` that only a Japanese console plays was never lifted (`$01EE12`, `$01EE56`, `$01EE8C`).
+Three whole-game routes, each followed by its own last third twice more, halt at ticks 143,043, 194,597 and 183,676. Two of them pass so in the USA and Europe. On the Saturn it is inferred from the same C.
+
 ## *SoR3*'s lift: what the queue leaves open (M4.2c-queue, 2026-12-31)
 
 [Record](../research/m4.2-sor3-enumeration.md).
