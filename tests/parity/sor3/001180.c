@@ -1,4 +1,5 @@
 /*
+ * @mutant sor3_w8(PALETTE_NEW, 1u) => sor3_w16(PALETTE_NEW, 0x0100u)
  * @mutant >> 3 => >> 4
  * @mutant & 0x0EEEu =>
  * @mutant colour >> 12 => colour >> 11

@@ -1,6 +1,8 @@
 /*
  * @try D4.l=64 D6.l=0..3E7/21
+ * @try D2.w=100
  * @returns D5 D6
+ * @mutant digit + cell => digit - cell
  * @mutant *rest >= unit => *rest > unit
  */
 #include "sor3_b022.h"

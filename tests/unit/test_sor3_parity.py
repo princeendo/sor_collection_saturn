@@ -12,9 +12,10 @@ import pytest
 
 from tools.decomp import sor3_parity as run
 from tools.decomp.editions import Token
+from tools.decomp.m68k_decode import decode
 from tools.decomp.sor3_brief import brief
 from tools.decomp.sor3_m42 import REPO
-from tools.decomp.sor3_rows import alike, told_apart, want
+from tools.decomp.sor3_rows import alike, told_apart, want, with_usas
 from tools.pack import spak
 
 ROW = 0x1000
@@ -62,14 +63,14 @@ SOR3_SPEC(001200) {
     sor3_w16(0xFFF700, (uint16_t)in->d[0]);
     sor3_dev_write(SOR3_VDP_DATA, (uint16_t)in->d[0], 2u);
     sor3_w8(0xFFF501, 0xFFu);
-    sor_yield_frame();
+    do sor_yield_frame(); while (sor3_r8(0xFFF501) != 0u);
     sor3_w16(0xFFF700, 0u);
     return true;
 }
 /* $001220: the wait, the word at $001008 to $FFF700. */
 SOR3_SPEC(001220) {
     sor3_w8(0xFFF501, 0xFFu);
-    sor_yield_frame();
+    do sor_yield_frame(); while (sor3_r8(0xFFF501) != 0u);
     const uint8_t *const p = sor3_data(0x1008u, 2u);
     sor3_w16(0xFFF700, sor3_be16(p));
     return true;
@@ -94,6 +95,59 @@ SOR3_SPEC(001280) {
     (void)sor3_data(0x100Cu, 2u);
     if (in->d[0] != 0u) (void)sor3_stream_size(0x1700u);
     sor3_w16(0xFFF700, sor3_be16(p));
+    return true;
+}
+/* $001400: TST.W $FFF710; CLR.B $FFF710; CLR.B $FFF720. */
+SOR3_SPEC(001400) {
+    sor3_w8(0xFFF710, 0u);
+    sor3_w8(0xFFF720, 0u);
+    return true;
+}
+/* $001410: bit 0 of $FFF701 to 0; if it was, bit 0 of $FFF700 too. */
+SOR3_SPEC(001410) {
+    const uint8_t was = sor3_r8(0xFFF701);
+    sor3_w8(0xFFF701, was & 0xFEu);
+    if ((was & 1u) == 0u) sor3_w8(0xFFF700, sor3_r8(0xFFF700) & 0xFEu);
+    return true;
+}
+/* $001420: $FFF700 to 1 and to 0. */
+SOR3_SPEC(001420) { sor3_w8(0xFFF700, 0u); return true; }
+/* $001430: $FFF710 to $FFF712 and to 0. */
+SOR3_SPEC(001430) {
+    sor3_w16(0xFFF712, sor3_r16(0xFFF710));
+    sor3_w16(0xFFF710, 0u);
+    return true;
+}
+/* $001440: $FFF710 to $FFF712, the wait, $FFF710 to $FFF714, $FFF716 to 0. */
+SOR3_SPEC(001440) {
+    uint16_t v = sor3_r16(0xFFF710);
+    sor3_w16(0xFFF712, v);
+    sor3_w16(0xFFF716, 0u);
+    sor3_w8(0xFFF501, 0xFFu);
+    do sor_yield_frame(); while (sor3_r8(0xFFF501) != 0u);
+    v = sor3_r16(0xFFF710);
+    sor3_w16(0xFFF714, v);
+    sor3_w16(0xFFF716, 0u);
+    return true;
+}
+/* $001470: if $FFF710 is 5 (Japan: 6), $FFF712 to 1. */
+SOR3_VALUE(uint16_t, k_five, 5, 6, 5);
+SOR3_SPEC(001470) {
+    if (sor3_r16(0xFFF710) == SOR3_ED(k_five)) sor3_w16(0xFFF712, 1u);
+    return true;
+}
+/* $001480: a colour to the palette, and a DMA of 32 bytes from there. */
+SOR3_SPEC(001480) {
+    sor3_w16(0xFFFA00, 0x0123u);
+    sor3_dev_write(SOR3_VDP_CTRL, 0x93109400u, 4u);
+    sor3_dev_write(SOR3_VDP_CTRL, 0x950096FDu, 4u);
+    sor3_dev_write(SOR3_VDP_CTRL, 0x977Fu, 2u);
+    sor3_dev_write(SOR3_VDP_CTRL, 0xC0000080u, 4u);
+    return true;
+}
+/* $0014C0: D2 and $FFF710, added, to $FFF712. */
+SOR3_SPEC(0014C0) {
+    sor3_w16(0xFFF712, (uint16_t)(in->d[2] + sor3_r16(0xFFF710)));
     return true;
 }
 """
@@ -123,6 +177,18 @@ def cartridge(ed: str) -> bytes:
     put(0x1250, 0x7005, 0x4E75)
     put(0x1260, 0x4238, 0xF700, 0x08F8, 0x0007, 0xF701, 0x4E75)
     put(0x1280, 0x31F8, 0x1008, 0xF700, 0x4E75)
+    put(0x1400, 0x4A78, 0xF710, 0x4238, 0xF710, 0x4238, 0xF720, 0x4E75)
+    put(0x1410, 0x08B8, 0, 0xF701, 0x6606, 0x08B8, 0, 0xF700, 0x4E75)
+    put(0x1420, 0x11FC, 1, 0xF700, 0x4238, 0xF700, 0x4E75)
+    put(0x1430, 0x3238, 0xF710, 0x31C1, 0xF712, 0x4278, 0xF710, 0x4E75)
+    put(0x1440, 0x31F8, 0xF710, 0xF712, 0x4278, 0xF716, 0x4EB8, 0x11B8)
+    put(0x144E, 0x31F8, 0xF710, 0xF714, 0x4278, 0xF716, 0x4E75)
+    put(0x1470, 0x0C78, 6 if ed == "jp" else 5, 0xF710, 0x6606)
+    put(0x1478, 0x31FC, 1, 0xF712, 0x4E75)
+    put(0x1480, 0x31FC, 0x0123, 0xFA00)
+    put(0x1486, 0x23FC, 0x9310, 0x9400, 0x00C0, 4, 0x23FC, 0x9500, 0x96FD, 0x00C0, 4)
+    put(0x149A, 0x33FC, 0x977F, 0x00C0, 4, 0x23FC, 0xC000, 0x0080, 0x00C0, 4, 0x4E75)
+    put(0x14C0, 0xD478, 0xF710, 0x31C2, 0xF712, 0x4E75)
     put(0x1808, 0x4EB8, 0x11B8, 0x31C0, 0xF702, 0x60FE)  # reads D0 after a wait
     put(0x1800, 0x31C0, 0xF702)  # a caller that reads D0: MOVE.W D0,$FFF702
     put(0x1804, 0x60FE)  # the others' caller, for ever
@@ -264,7 +330,7 @@ def test_waits_sound_and_data(tried) -> None:  # type: ignore[no-untyped-def]
     assert not tried(
         0x1140, [5], source=SOURCE.replace("request(in->d[0])", "request(1u)")
     )[0]
-    assert tried(0x1060, [0])[0]
+    assert tried(0x1060, [0, 2])[0]
     # An object's address that is 0 is no work RAM.
     null = SOURCE.replace(
         "(uint16_t)in->d[0]);\n    return", "sor3_r16(12u));\n    return"
@@ -285,8 +351,8 @@ def test_each_wait_is_compared(tried) -> None:  # type: ignore[no-untyped-def]
     assert "differ at frame wait 1, first $FFF701: 00, the original 07" in text
     write = "    sor3_dev_write(SOR3_VDP_DATA, (uint16_t)in->d[0], 2u);\n"
     late = SOURCE.replace(write, "").replace(
-        "sor_yield_frame();\n    sor3_w16(0xFFF700, 0u);",
-        f"sor_yield_frame();\n{write}    sor3_w16(0xFFF700, 0u);",
+        "!= 0u);\n    sor3_w16(0xFFF700, 0u);",
+        f"!= 0u);\n{write}    sor3_w16(0xFFF700, 0u);",
     )
     assert "device access 0 of 2" in tried(0x1200, [7], source=late)[1]
     flag = "2u);\n    sor3_w8(0xFFF501, 0xFFu);"
@@ -295,7 +361,8 @@ def test_each_wait_is_compared(tried) -> None:  # type: ignore[no-untyped-def]
     # Bytes of the cartridge held over a wait.
     assert tried(0x1220, [0])[0]
     get = "    const uint8_t *const p = sor3_data(0x1008u, 2u);\n"
-    wait = "    sor3_w8(0xFFF501, 0xFFu);\n    sor_yield_frame();\n"
+    wait = "    sor3_w8(0xFFF501, 0xFFu);\n"
+    wait += "    do sor_yield_frame(); while (sor3_r8(0xFFF501) != 0u);\n"
     held = SOURCE.replace(wait + get, get + wait)
     assert "heap-use-after-free" in tried(0x1220, [0], source=held)[1]
 
@@ -338,7 +405,81 @@ def test_a_write_of_what_was_there(tried) -> None:  # type: ignore[no-untyped-de
         "    sor3_w8(0xFFF701, sor3_r8(0xFFF701) | 0x80u);\n",
     ):
         ok, text, _ = tried(0x1260, [0], *set_bit, source=SOURCE.replace(line, ""))
-        assert not ok and "spoilt 0 frame 1: 1 bytes of work RAM differ" in text
+        assert not ok and "spoilt " in text
+        assert "frame 1: 1 bytes of work RAM differ" in text
+
+
+def refused(tried: Any, row: int, old: str, new: str, *options: str) -> str:
+    """What the run says of C with NEW in the place of OLD; the C as it is passes."""
+    ok, text, _ = tried(row, [0], *options)
+    assert ok, text
+    start = SOURCE.index(f"SOR3_SPEC({row:06X})")
+    assert old in SOURCE[start:]
+    wrong = SOURCE[:start] + SOURCE[start:].replace(old, new, 1)
+    ok, text, _ = tried(row, [0], *options, source=wrong)
+    assert not ok
+    return str(text)
+
+
+def test_a_write_too_many(tried) -> None:  # type: ignore[no-untyped-def]
+    # A byte that the original does not touch, and one that it only reads.
+    for at in (0xFFF720, 0xFFF710):
+        old, new = (f"sor3_w{n}(0x{at:X}, 0u)" for n in (8, 16))
+        assert "spoilt 0 frame 1: 1 bytes" in refused(tried, 0x1400, old, new)
+
+
+def test_a_missing_write_however_it_hides(tried) -> None:  # type: ignore[no-untyped-def]
+    # Behind a branch on a bit that the original writes back too.
+    write = "sor3_w8(0xFFF700, sor3_r8(0xFFF700) & 0xFEu)"
+    assert "$FFF700 changed at the entry" in refused(tried, 0x1410, write, "{}")
+    # Another value in between, and a byte that was read long before.
+    assert "spoilt 0" in refused(tried, 0x1420, "sor3_w8(0xFFF700, 0u);", "")
+    capture = ("--try", "-", "FFF710.w=5")
+    for options in ((), capture):
+        text = refused(tried, 0x1430, "sor3_w16(0xFFF710, 0u);", "", *options)
+        assert "$FFF710" in text
+
+
+def test_what_changes_during_a_wait(tried) -> None:  # type: ignore[no-untyped-def]
+    held = refused(tried, 0x1440, "    v = sor3_r16(0xFFF710);\n", "")
+    assert "$FFF710 changed at frame wait 1, for $00144E" in held
+    # @fixed: what that instruction reads is left as it is.
+    old = "    v = sor3_r16(0xFFF710);\n"
+    source = SOURCE.replace(old, "")
+    assert tried(0x1440, [0], "--fixed", "144E", source=source)[0]
+    last = "    sor3_w16(0xFFF716, 0u);\n    return"
+    assert "spoilt 0" in refused(tried, 0x1440, last, "    return")
+    once = refused(tried, 0x1440, "while (sor3_r8(0xFFF501) != 0u)", "while (false)")
+    assert "1 frame waits, the original 2" in once
+
+
+def test_an_editions_number_must_show(tried) -> None:  # type: ignore[no-untyped-def]
+    usas = ("--number", "1470", "0C780005F710")
+    at_the_border = ("--try", "-", "FFF710.w=5..6")
+    ok, text, _ = tried(0x1470, [0], *usas, ed="jp")
+    assert not ok and "with the USA's number at $001470 every replay ends the" in text
+    assert tried(0x1470, [0], *usas, *at_the_border, ed="jp")[0]
+    forgot = SOURCE.replace("k_five, 5, 6, 5", "k_five, 5, 5, 5")
+    assert not tried(0x1470, [0], *usas, *at_the_border, ed="jp", source=forgot)[0]
+
+
+def test_a_dma_takes_what_is_there(tried) -> None:  # type: ignore[no-untyped-def]
+    write = "    sor3_w16(0xFFFA00, 0x0123u);\n"
+    start = "    sor3_dev_write(SOR3_VDP_CTRL, 0xC0000080u, 4u);\n"
+    at = SOURCE.index(write)
+    late = SOURCE[:at] + SOURCE[at:].replace(write, "").replace(start, start + write)
+    assert tried(0x1480, [0])[0]
+    text = tried(0x1480, [0], source=late)[1]
+    assert "differs (the work RAM that a DMA takes)" in text
+
+
+def test_a_term_that_is_always_0(tried) -> None:  # type: ignore[no-untyped-def]
+    # A field is changed by the run itself; an argument has to be tried.
+    try_ = ("--try", "-", "D2.w=3")
+    text = refused(tried, 0x14C0, " + sor3_r16(0xFFF710)", "", *try_)
+    assert "$FFF710 changed at the entry, for $0014C0" in text
+    ok, text, _ = tried(0x14C0, [0])
+    assert not ok and "D2 is 0 in every replay, and the original reads it" in text
 
 
 def test_a_streams_size_is_an_ask(tried) -> None:  # type: ignore[no-untyped-def]
@@ -359,13 +500,28 @@ def test_directives() -> None:
     assert spec.faults == "015D88"
     # Japan's instruction lies elsewhere; Europe's code leaves it out.
     code = {"us": {"89480": "015D88 1"}, "jp": {"93146": "015D88 0"}, "eu": {}}
-    row = {"insns": code}
+    row: dict[str, Any] = {"insns": code}
     assert run.fault_at(row, "us", "015D88") == ["--faults", "15D88"]
     assert run.fault_at(row, "jp", "015D88") == ["--faults", "16BDA"]
     assert run.fault_at(row, "eu", "015D88") == []
     with pytest.raises(SystemExit):
         run.fault_at(row, "us", "015D8A")
+    row["numbers"] = {"jp": {"16BDA": "0C780005F710"}}
+    asked = ["--number", "16BDA", "0C780005F710"]
+    assert run.numbers(row, "jp", []) == (asked, set())
+    assert run.numbers(row, "jp", ["015D88"]) == ([], {"015D88"})
+    assert run.numbers(row, "us", ["015D88"]) == ([], set())
+    values = "D1.b=0..1 A0+1C.w+=F000 A0+12.l!=0 FFF710.w=0..8/2 D0.l=? x4"
+    assert run.read_spec(f"/*\n * @mutant a => b\n * @try {values}\n */").tries
+    many = " * @try D0.w=0\n" * 65
+    with pytest.raises(SystemExit):
+        run.read_spec(f"/*\n * @mutant a => b\n{many} */")
     for wrong in (
+        "@try D0.w=0,1",
+        "@try D0.w=0..4,8",
+        "@try D0=1",
+        "@try F710.w=1",
+        "@try from 01BCD2",
         "@retuns D0",
         "@unreached 001000",
         "@unread D0",
@@ -433,6 +589,25 @@ def test_what_one_edition_leaves_out_or_sends_elsewhere() -> None:
     assert [n.split(" ")[0] for n in left] == ["000010", "000014", "000016"]
     beside, goes = "other code beside it", "goes elsewhere"
     assert marks["jp"] == {"32": beside, "34": beside, "36": goes}
+
+
+def test_an_instruction_with_the_usas_numbers() -> None:
+    def both(us: list[int], jp: list[int]) -> str:
+        a, b = (struct.pack(f">{len(x)}H", *x).rjust(0x300, b"\0") for x in (us, jp))
+        at = 0x300 - 2 * len(us)
+        x, y = decode(a, at), decode(b, 0x300 - 2 * len(jp))
+        assert x is not None and y is not None
+        return with_usas(a, b, x, y)
+
+    compare = [0x0C78, 5, 0xF710]
+    assert both(compare, [0x0C78, 6, 0xF710]) == "0c780005f710"
+    assert both(compare, compare) == ""
+    # LEA of a table, by its address; a distance from the instruction is no number.
+    assert both([0x41F9, 0, 0x0280], [0x41F9, 0, 0x0290]) == "41f900000280"
+    assert both([0x41FA, 0xFFF0], [0x41FA, 0xFFE0]) == ""
+    # A branch has two ways of its own; another length cannot be put in its place.
+    assert both([0x6600, 0xFF80], [0x6600, 0xFF70]) == ""
+    assert both(compare, [0x0C38, 5, 0xF710]) != ""
 
 
 def test_brief_shows_each_editions_number() -> None:

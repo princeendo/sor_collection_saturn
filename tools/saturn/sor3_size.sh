@@ -19,8 +19,8 @@ cp src/common/exec_switch.S "$out/src/exec_switch.sx"
 cp src/common/sor_fiber.S "$out/src/sor_fiber_sh2.sx"
 cp src/stub_game/main.c "$out/src/stub_game_main.c"
 printf '#define SAT_AUDIO_TRACK "AUDIO/S3_00.ADP"\n' > "$out/src/sat_audio_track.h"
-# Every routine that a batch's header declares and that no lifted C calls yet (one that has a
-# caller is kept by it, or is part of it), and a platform that does nothing.
+# Every tagged routine that no lifted C leads to yet (one that has a caller is kept by it, or is
+# part of it), and a platform that does nothing.
 {
     echo '#include "sor3_packs.h"'
     for h in src/sor3/game/sor3_b[0-9]*.h; do echo "#include \"${h##*/}\""; done
@@ -41,11 +41,7 @@ extern const void *const sor3_roots[];
 const void *const sor3_roots[] = {
     (const void *)sor3_pack_open, (const void *)sor3_pack_close, (const void *)sor3_packs_ready,
 C
-    sed -n 's/^[a-z][a-z0-9_ ]*[ *]\(sor3_[a-z0-9_]*\)(.*/\1/p' src/sor3/game/sor3_b[0-9]*.h |
-        while read -r name; do
-            uses=$(cat src/sor3/game/*.c | grep -ow "$name" | wc -l)
-            [ "$uses" -gt 1 ] || echo "    (const void *)$name,"
-        done
+    ./invenv.sh python -m tools.saturn.sor3_size --roots | sed 's/.*/    (const void *)&,/'
     echo '};'
 } > "$out/src/sor3_roots.c"
 docker run --rm --platform=linux/amd64 --network=none --user "$(id -u):$(id -g)" \

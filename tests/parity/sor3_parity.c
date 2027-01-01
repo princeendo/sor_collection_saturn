@@ -13,6 +13,9 @@
  *                     CAPTURES), whose entry can be another row's (see set_up())
  *   --returns R,..    registers that callers read: D0.b D0.w D0 A1 or a flag X N Z V C
  *   --unread R,..     registers that a caller seems to read and does not use
+ *   --number PC HEX   the instruction at PC with the USA's number in it: some replay must end
+ *                     otherwise with it, or a C that forgot this edition's number would pass
+ *   --fixed PC        the run does not change what the instruction at PC reads or writes back
  *   --dead LO HI      work RAM bytes left out of the comparison
  *   --waits N         run through N frame waits; the next one ends both sides (default 8)
  *   --leaves An       the routine ends with JMP (An) to where An pointed at its entry
@@ -36,9 +39,9 @@
  *     It runs on through FOLLOW_WAITS - 1 frame waits.
  *   - Each register of --returns is spoilt in what the spec sees, its low byte, second byte and high
  *     word each for itself; the spec must then say no.
- * At each frame wait work RAM is compared too, and the wait has its place among the device accesses.
- * Each replay that passed runs again with the bytes spoilt that the original wrote and that already
- * had the value: C without that write would have passed.
+ * At each frame wait work RAM is compared too, and the wait has its place among the device accesses;
+ * so has each DMA from work RAM, with the bytes that it takes.
+ * Each replay that passed runs again with work RAM changed: see "changed work RAM" below.
  */
 #define _POSIX_C_SOURCE 200809L /* alarm() */
 #include <ctype.h>
@@ -57,7 +60,9 @@
 #include "sor3_packs.h"
 #include "sor3_spec.h"
 
-enum { TRY_CAPTURES = 24, FOLLOWED = 24, FOLLOW = 20000, FOLLOW_WAITS = 3, MAX_INSNS = 20000000, WAIT_FLAG = 0xF501 };
+enum { TRY_CAPTURES = 24, FOLLOWED = 24, FOLLOW = 20000, FOLLOW_WAITS = 3, MAX_INSNS = 20000000, CHANGED_INSNS = 65536, WAIT_FLAG = 0xF501 };
+static bool g_field_changed; /* see "changed work RAM" */
+static uint32_t g_ref_insns, g_plain_insns; /* of this replay, and of the one without a change */
 
 uint8_t g_wram[0x10000];
 uint8_t sor3_edition;
@@ -94,29 +99,42 @@ static uint32_t g_fault_at, g_ref_off; /* --faults; after which instruction ther
 enum { WAIT_MARK = 0x01000000 }; /* the wait's place among the accesses: no 68000 address */
 static struct { uint8_t *wram; uint32_t low; } *g_frames;
 
-/* The bytes that a replay writes before an earlier instruction has read them, and with the value
- * that they have already: C without that write would pass. */
-static uint64_t g_steps, g_first_step, g_touched[0x10000]; /* the step that last read or wrote a byte */
-static bool g_read_now[0x10000];                          /* that step has only read it */
-static struct { uint16_t at; bool read; } g_idle[0x10000];
-static size_t g_idle_count;
+/* What the original did first with each byte of work RAM after its entry ([0]) and after each frame
+ * wait ([1] on), and which instruction; and which wrote it last. */
+enum { NOTHING, READ, WRITTEN };
+typedef struct {
+    uint8_t how[0x10000];
+    uint32_t by[0x10000];
+    uint16_t touched[0x10000]; /* the bytes with a `how`, in order */
+    size_t count;
+    uint8_t quiet[0x10000]; /* a copy from the plain replay: 0xFF for a byte that it did not read first */
+} since_t;
+static since_t *g_since;
+static uint32_t g_writer[0x10000];
+static uint32_t g_pc;
+static bool g_blind; /* CLR and Scc read what they overwrite; nothing comes of it */
 
+static void touch(uint32_t a, uint8_t how) {
+    for (uint32_t p = g_ref_waits; g_since[p].how[a] == NOTHING; p--) {
+        since_t *const t = &g_since[p];
+        t->how[a] = how;
+        t->by[a] = g_pc;
+        t->touched[t->count++] = (uint16_t)a;
+        if (p == 0u) break;
+    }
+}
 static uint8_t wram_read(uint32_t a) {
     a &= 0xFFFFu;
-    if (g_touched[a] < g_first_step) g_touched[a] = g_steps, g_read_now[a] = true;
+    if (!g_blind) touch(a, READ);
     return g_ref.end.wram[a];
 }
 static void wram_write(uint32_t a, uint8_t v) {
     a &= 0xFFFFu;
-    const bool read = g_touched[a] == g_steps && g_read_now[a]; /* CLR, ANDI, BSET: read by the same instruction */
-    if ((g_touched[a] < g_first_step || read) && g_ref.end.wram[a] == v) {
-        g_idle[g_idle_count].at = (uint16_t)a;
-        g_idle[g_idle_count++].read = read;
-    }
-    g_touched[a] = g_steps;
-    g_read_now[a] = false;
+    touch(a, WRITTEN);
+    g_writer[a] = g_pc;
     g_ref.end.wram[a] = v;
 }
+static void change_wram(uint8_t *wram, uint32_t since);
 
 /* What the replays that passed ran. */
 static uint8_t g_ran[0x400000 / 2];   /* 1 in this replay, 2 in one that passed */
@@ -126,6 +144,49 @@ static struct { uint32_t site, to; bool passed; } g_jumps[8192];
 static size_t g_jump_count;
 
 static uint16_t rom16(uint32_t a) { return (uint16_t)(g_rom[a] << 8 | g_rom[a + 1u]); }
+
+static bool dead(uint32_t i);
+
+/* The VDP's control port as far as a DMA from work RAM needs it: both sides log the block that it
+ * takes, for the order of the writes to it is seen nowhere else. Only if the routine itself gave the
+ * length and the source. */
+enum { DMA_MARK = 0x02000000 };
+typedef struct {
+    uint8_t reg[32];
+    uint32_t given;
+    bool second;
+} vdp_t;
+static vdp_t g_ref_vdp, g_vdp;
+
+static bool vdp_word(vdp_t *v, uint16_t w, const uint8_t *wram, uint32_t *sum) {
+    if (!v->second && (w & 0xC000u) == 0x8000u) {
+        v->reg[w >> 8 & 0x1Fu] = (uint8_t)w;
+        v->given |= 1u << (w >> 8 & 0x1Fu);
+        return false;
+    }
+    v->second = !v->second;
+    if (v->second || (w & 0x80u) == 0u || (v->reg[23] & 0x80u) != 0u || (v->given >> 19 & 0x1Fu) != 0x1Fu) return false;
+    const uint32_t from = (uint32_t)v->reg[23] << 17 | (uint32_t)v->reg[22] << 9 | (uint32_t)v->reg[21] << 1;
+    const uint32_t size = 2u * ((uint32_t)v->reg[20] << 8 | v->reg[19]);
+    if (from < 0xE00000u) return false;
+    *sum = 2166136261u;
+    for (uint32_t i = 0u; i < (size == 0u || size > 0x10000u ? 0x10000u : size); i++) {
+        const uint32_t at = (from + i) & 0xFFFFu;
+        if (!dead(at)) *sum = (*sum ^ wram[at] ^ at << 8) * 16777619u;
+    }
+    return true;
+}
+/* Whether this access starts such a DMA. */
+static bool vdp_sees(vdp_t *v, uint32_t addr, uint32_t value, uint8_t size, bool read, const uint8_t *wram, uint32_t *sum) {
+    addr &= 0x00FFFFFFu;
+    if (addr < 0xC00000u || addr >= 0xC00008u) return false;
+    if (read || addr < 0xC00004u) {
+        v->second = false;
+        return false;
+    }
+    const bool first = size == 4u && vdp_word(v, (uint16_t)(value >> 16), wram, sum);
+    return (size != 1u && vdp_word(v, (uint16_t)value, wram, sum)) || first;
+}
 
 /* A device or cartridge that no routine reads: a state that no game reaches. */
 static uint32_t dev_read(void *ctx, uint32_t addr, uint8_t size) {
@@ -139,6 +200,8 @@ static uint32_t dev_read(void *ctx, uint32_t addr, uint8_t size) {
         ((replay_bus_t *)ctx)->bad = true;
         return 0u;
     }
+    uint32_t sum;
+    (void)vdp_sees(&g_ref_vdp, addr, 0u, size, true, NULL, &sum);
     return replay_read(ctx, addr, size);
 }
 static uint8_t dev_read8(void *ctx, uint32_t a) { return (uint8_t)dev_read(ctx, a, 1u); }
@@ -146,8 +209,16 @@ static uint16_t dev_read16(void *ctx, uint32_t a) { return (uint16_t)dev_read(ct
 static uint32_t dev_read32(void *ctx, uint32_t a) { return dev_read(ctx, a, 4u); }
 
 static void dev_write(void *ctx, uint32_t addr, uint32_t v, uint8_t size) {
-    if ((addr & 0x00FFFFFFu) < 0xE00000u) replay_log(ctx, addr, v, size);
-    else for (unsigned i = 0u; i < size; i++) wram_write(addr + i, (uint8_t)(v >> 8u * (size - 1u - i)));
+    if ((addr & 0x00FFFFFFu) < 0xE00000u) {
+        replay_result_t *const out = ((replay_bus_t *)ctx)->out;
+        uint32_t sum;
+        replay_log(ctx, addr, v, size);
+        if (vdp_sees(&g_ref_vdp, addr, v, size, false, out->end.wram, &sum) && out->write_count < REPLAY_MAX_WRITES) {
+            out->writes[out->write_count++] = (replay_write_t){DMA_MARK, sum, 0u, 0u};
+        }
+    } else {
+        for (unsigned i = 0u; i < size; i++) wram_write(addr + i, (uint8_t)(v >> 8u * (size - 1u - i)));
+    }
 }
 static void dev_write8(void *ctx, uint32_t a, uint8_t v) { dev_write(ctx, a, v, 1u); }
 static void dev_write16(void *ctx, uint32_t a, uint16_t v) { dev_write(ctx, a, v, 2u); }
@@ -155,6 +226,7 @@ static void dev_write32(void *ctx, uint32_t a, uint32_t v) { dev_write(ctx, a, v
 
 static void begin(m68k_t *cpu, replay_bus_t *bus, const replay_state_t *in, replay_result_t *out) {
     replay_begin(cpu, bus, g_rom, (uint32_t)g_rom_size, in, out);
+    g_ref_vdp = (vdp_t){0};
     cpu->bus.read8 = dev_read8;
     cpu->bus.read16 = dev_read16;
     cpu->bus.read32 = dev_read32;
@@ -185,21 +257,18 @@ static uint32_t sound_answer(uint32_t calls) {
 }
 static uint32_t g_ref_sounds, g_sounds;
 
-static void spoil_idle(replay_state_t *s, bool read) {
-    for (size_t i = 0; i < g_idle_count; i++) {
-        const uint32_t at = g_idle[i].at;
-        const bool stack = at >= (g_ref.stack_low & 0xFFFFu) && at < (s->a[7] & 0xFFFFu) + replay_frame;
-        if (!stack && at != WAIT_FLAG && (read || !g_idle[i].read)) s->wram[at] ^= 0xFFu;
-    }
-}
-
 static void reference(const replay_state_t *in) {
     static m68k_t cpu;
     replay_bus_t bus;
     begin(&cpu, &bus, in, &g_ref);
     cpu.bus.fast_wram = NULL; /* so that every access is seen */
-    g_first_step = ++g_steps;
-    g_idle_count = 0u;
+    for (uint32_t p = 0u; p <= g_wait_max; p++) {
+        for (size_t i = 0u; i < g_since[p].count; i++) {
+            g_since[p].how[g_since[p].touched[i]] = NOTHING;
+            g_writer[g_since[p].touched[i]] = 0u;
+        }
+        g_since[p].count = 0u;
+    }
     g_ref_waited = false;
     g_ref_off = 0u;
     uint32_t last = 0u;
@@ -211,7 +280,9 @@ static void reference(const replay_state_t *in) {
     g_ref.stack_low = in->a[7];
     if (!replay_in_wram(in->a[7])) return;
     const uint32_t up = in->a[7] + replay_frame;
-    for (uint32_t n = 0u; n < MAX_INSNS; n++) {
+    /* With a changed field the original can go round for ever. */
+    const uint32_t most = g_field_changed ? g_plain_insns + CHANGED_INSNS : MAX_INSNS;
+    for (g_ref_insns = 0u; g_ref_insns < most; g_ref_insns++) {
         const uint32_t pc = cpu.pc & 0x00FFFFFFu;
         if (pc == g_wait_poll) {
             if (g_ref_waits == g_wait_max) {
@@ -224,6 +295,7 @@ static void reference(const replay_state_t *in) {
                 memcpy(g_frames[g_ref_waits].wram, g_ref.end.wram, sizeof g_ref.end.wram);
                 g_frames[g_ref_waits++].low = g_ref.stack_low;
                 g_ref.end.wram[WAIT_FLAG] = 0u;
+                change_wram(g_ref.end.wram, g_ref_waits);
             }
         }
         const bool sound = pc == SOUND_TICK || pc == SOUND_REQUEST || pc == SOUND_START;
@@ -244,7 +316,8 @@ static void reference(const replay_state_t *in) {
         } else {
             note(pc);
             op = rom16(pc);
-            g_steps++;
+            g_pc = pc;
+            g_blind = ((op & 0xFF00u) == 0x4200u || (op & 0xF0C0u) == 0x50C0u) && (op & 0x38u) != 8u;
             (void)m68k_step(&cpu);
         }
         const uint32_t to = cpu.pc & 0x00FFFFFFu;
@@ -310,6 +383,12 @@ void sor3_bad_address(uint32_t addr) {
     halt("work RAM asked for at $%06X, which is odd or not work RAM", (unsigned)(addr & 0xFFFFFFu));
 }
 
+/* The routine that is being compared wrote these bytes (sor3_w8 and sor3_w16, not memcpy). */
+static uint8_t g_noted[0x10000];
+void sor3_note_write(uint32_t addr, uint32_t size) {
+    for (; size != 0u; size--) g_noted[(addr + size - 1u) & 0xFFFFu] = 1u;
+}
+
 static bool dead(uint32_t i) {
     for (size_t k = 0; k < g_deads; k++) {
         if (i >= g_dead[k][0] && i <= g_dead[k][1]) return true;
@@ -346,6 +425,7 @@ void sor_yield_frame(void) {
     dev_log(WAIT_MARK, 0u, 0u, 0u);
     g_wram[WAIT_FLAG] = 0u;
     g_waits++;
+    change_wram(g_wram, g_waits);
 }
 
 unsigned sor3_spec_dropped(void) {
@@ -365,7 +445,9 @@ uint32_t sor3_spec_stream_before(uint32_t at) {
 
 static void dev_log(uint32_t addr, uint32_t value, uint8_t size, uint8_t read) {
     if (g_dev_count == REPLAY_MAX_WRITES) halt("too many device accesses");
-    g_dev[g_dev_count++] = (replay_write_t){addr == WAIT_MARK ? addr : addr & 0x00FFFFFFu, value, size, read};
+    g_dev[g_dev_count++] = (replay_write_t){addr == WAIT_MARK || addr == DMA_MARK ? addr : addr & 0x00FFFFFFu, value, size, read};
+    uint32_t sum;
+    if (size != 0u && vdp_sees(&g_vdp, addr, value, size, read != 0u, g_wram, &sum)) dev_log(DMA_MARK, sum, 0u, 0u);
 }
 void sor3_dev_write(uint32_t addr, uint32_t value, uint8_t size) { dev_log(addr, value, size, 0u); }
 uint32_t sor3_dev_read(uint32_t addr, uint8_t size) {
@@ -587,6 +669,8 @@ static int candidate(const replay_state_t *in, const replay_result_t *ref, bool 
     g_stack = in->a[7];
     g_waits = g_dev_count = g_dev_reads = g_sounds = 0u;
     g_asked_dropped = false;
+    g_vdp = (vdp_t){0};
+    memset(g_noted, 0, sizeof g_noted);
     g_stopped = -1;
     sor3_late_count = 0u;
     *says = false;
@@ -606,7 +690,8 @@ static bool passed(void) {
     return true;
 }
 
-/* Whether the C did what the original did. False also for a state that the original cannot run. */
+/* Whether the C did what the original did. False also for a state that the original cannot run, and
+ * for one with a changed field at which the C stops: the game need not have it. */
 static bool check(const replay_state_t *in, unsigned long number, const char *what, bool plain) {
     g_total++;
     replay_read_seed = (uint32_t)number;
@@ -630,6 +715,10 @@ static bool check(const replay_state_t *in, unsigned long number, const char *wh
     }
     bool says;
     const int how = candidate(in, &g_ref, &says);
+    if (how == HALTED && g_field_changed) {
+        g_left_out++;
+        return false;
+    }
     const uint32_t low = g_ref.stack_low & 0xFFFFu, high = in->a[7] & 0xFFFFu;
     uint32_t first = 0u;
     const uint32_t differ = differing(g_ref.end.wram, low, high, &first);
@@ -650,7 +739,9 @@ static bool check(const replay_state_t *in, unsigned long number, const char *wh
     if (how != HALTED && !same_accesses(g_dev, g_dev_count, g_ref.writes, g_ref.write_count)) {
         uint32_t i = 0u;
         while (i < g_dev_count && i < g_ref.write_count && same_accesses(&g_dev[i], 1u, &g_ref.writes[i], 1u)) i++;
-        WHY("device access %u of %u, the original's %u, differs; ", (unsigned)i, (unsigned)g_dev_count, (unsigned)g_ref.write_count);
+        WHY("device access %u of %u, the original's %u, differs%s; ", (unsigned)i, (unsigned)g_dev_count, (unsigned)g_ref.write_count,
+            i < g_dev_count && i < g_ref.write_count && g_dev[i].addr == DMA_MARK && g_ref.writes[i].addr == DMA_MARK
+                ? " (the work RAM that a DMA takes)" : "");
     }
     if (n != 0u) {
         if (g_shown++ < 5u) printf("  %s %lu frame %u: %s\n", what, number, (unsigned)in->frame, why);
@@ -679,23 +770,234 @@ static void spoil_returns(const replay_state_t *in) {
     }
 }
 
-/* Once more with the bytes spoilt that the original wrote and that had the value already: first with
- * those too that the same instruction read (a bit set that was set), and if the original cannot run
- * that, without them. */
-static void again(const replay_state_t *in, unsigned long number) {
+/* --- changed work RAM ---
+ * What a replay cannot show as it was recorded, because a byte had the value already or nothing came
+ * in between. Each replay that passed runs again
+ *   - with every byte changed that the original did not read first, at the entry and at each frame
+ *     wait: a write missing in the C, or one too many, shows;
+ *   - with every byte changed that the original had read and wrote with the value it had before;
+ *   - with every byte changed that the C wrote and the original only read;
+ *   - with the bytes changed that one instruction reads first, or writes back as they were, each in
+ *     three ways (k_ways): a field that the C does not read, or reads with another sign or width, or
+ *     holds in a local variable over a wait. An instruction is through with a way after
+ *     CHANGES / PASSED replays that passed, or CHANGES that did not count.
+ * In all but the first the original can go another way. That is a replay like any other, but one at
+ * which the original cannot run or the C stops (an odd address, no case for a jump) does not count. */
+enum { CHANGES = 32, PASSED = 8, MAX_FIELDS = 4096 };
+enum { FIELD, FIELD_AFTER_WAIT, WRITTEN_BACK, KINDS };
+static const struct { uint8_t first, last, all; } k_ways[] = {{0u, 0u, 0xFFu}, {0x80u, 0u, 0u}, {0u, 0x01u, 0u}};
+enum { WAYS = sizeof k_ways / sizeof k_ways[0] };
+static uint8_t g_done[KINDS][WAYS][0x400000 / 2];
+static bool g_fixed[0x400000 / 2]; /* --fixed */
+
+typedef struct { uint16_t at, next; } byte_t; /* `next` 0: the last one */
+static byte_t g_bytes[0x10000];
+typedef struct {
+    uint32_t pc, since, kind;
+    uint16_t first, last;
+} field_t;
+static field_t g_fields[MAX_FIELDS];
+static size_t g_field_count;
+static uint16_t g_field_of[0x400000 / 2];
+
+static uint32_t g_quiet_waits; /* the frame waits of the plain replay */
+static enum { AS_IT_WAS, QUIET, LIST } g_change;
+static uint32_t g_list_since;
+static uint8_t g_list[0x10000]; /* the change of each byte */
+
+static void change_wram(uint8_t *wram, uint32_t since) {
+    const uint8_t *const by = g_change == QUIET && since <= g_quiet_waits ? g_since[since].quiet
+                            : g_change == LIST && since == g_list_since   ? g_list : NULL;
+    if (by != NULL) for (uint32_t i = 0u; i < 0x10000u; i++) wram[i] ^= by[i];
+}
+
+/* One more replay with the change that is set. 1: it passed, 0: it did not count, -1: it failed. */
+static int changed(const replay_state_t *in, unsigned long number, const char *what) {
     static replay_state_t s;
-    if (!g_ref.supported) return;
-    for (unsigned read = 2u; read-- != 0u;) {
-        s = *in;
-        spoil_idle(&s, read != 0u);
-        if (memcmp(s.wram, in->wram, sizeof s.wram) == 0) return;
-        const unsigned long out = g_left_out;
-        (void)check(&s, number, "spoilt", false);
-        if (g_left_out == out) return;
-        g_left_out--; /* no state of the game's */
-        g_total--;
-        reference(in); /* the bytes again */
+    const unsigned long out = g_left_out, late = g_try_late;
+    s = *in;
+    change_wram(s.wram, 0u);
+    const bool good = check(&s, number, what, false);
+    g_change = AS_IT_WAS;
+    g_try_late = late;
+    if (g_left_out == out) return good ? 1 : -1;
+    g_left_out--;
+    g_total--;
+    return 0;
+}
+
+static void add_field(uint32_t since, uint32_t kind, uint32_t pc, uint16_t at, size_t *bytes) {
+    bool open = false;
+    if (g_fixed[pc >> 1]) return;
+    for (unsigned w = 0u; w < WAYS; w++) open = open || g_done[kind][w][pc >> 1] < CHANGES;
+    if (!open || *bytes + 1u == sizeof g_bytes / sizeof g_bytes[0]) return;
+    uint16_t *const of = &g_field_of[pc >> 1];
+    const uint16_t here = (uint16_t)++*bytes;
+    g_bytes[here] = (byte_t){at, 0u};
+    if (*of == 0u) {
+        if (g_field_count == MAX_FIELDS) return;
+        g_fields[g_field_count++] = (field_t){pc, since, kind, here, here};
+        *of = (uint16_t)g_field_count;
+    } else {
+        field_t *const f = &g_fields[*of - 1u];
+        g_bytes[f->last].next = here;
+        f->last = here;
     }
+}
+
+static void show_numbers(const replay_state_t *in);
+
+static void again(const replay_state_t *in, unsigned long number) {
+    static uint8_t back[0x10000], only[0x10000];
+    if (!g_ref.supported || g_late) return;
+    const uint32_t low = g_ref.stack_low & 0xFFFFu, size = in->a[7] + replay_frame - g_ref.stack_low;
+#define STACK(at) ((((at) - low) & 0xFFFFu) < size)
+    size_t bytes = 0u;
+    bool has_back = false, has_only = false;
+    g_field_count = 0u;
+    g_quiet_waits = g_ref_waits;
+    g_plain_insns = g_ref_insns;
+    memset(back, 0, sizeof back);
+    for (uint32_t p = 0u; p <= g_ref_waits; p++) {
+        since_t *const t = &g_since[p];
+        memset(t->quiet, 0xFF, sizeof t->quiet);
+        for (uint32_t i = 0u; i < size; i++) t->quiet[(low + i) & 0xFFFFu] = 0u;
+        size_t k = g_field_count;
+        for (size_t i = 0u; i < t->count; i++) {
+            const uint16_t at = t->touched[i];
+            if (t->how[at] != READ || STACK(at)) continue;
+            t->quiet[at] = 0u;
+            if (dead(at)) continue;
+            add_field(p, p == 0u ? FIELD : FIELD_AFTER_WAIT, t->by[at], at, &bytes);
+        }
+        for (; k < g_field_count; k++) g_field_of[g_fields[k].pc >> 1] = 0u;
+        if (p != 0u) continue;
+        for (size_t i = 0u; i < t->count; i++) {
+            const uint16_t at = t->touched[i];
+            if (t->how[at] != READ || STACK(at) || dead(at) || g_writer[at] == 0u || g_fixed[g_writer[at] >> 1] || g_fixed[t->by[at] >> 1] || g_ref.end.wram[at] != in->wram[at]) continue;
+            back[at] = 0xFFu;
+            has_back = true;
+            add_field(0u, WRITTEN_BACK, g_writer[at], at, &bytes);
+        }
+        for (; k < g_field_count; k++) g_field_of[g_fields[k].pc >> 1] = 0u;
+    }
+    for (uint32_t i = 0u; i < 0x10000u; i++) {
+        only[i] = g_noted[i] != 0u && g_writer[i] == 0u && g_since[0].how[i] == READ && !STACK(i) ? 0xFFu : 0u;
+        has_only = has_only || only[i] != 0u;
+    }
+    show_numbers(in);
+    g_change = QUIET;
+    (void)changed(in, number, "spoilt");
+    g_field_changed = true;
+    g_list_since = 0u;
+    if (has_back) {
+        memcpy(g_list, back, sizeof g_list);
+        g_change = LIST;
+        (void)changed(in, number, "spoilt");
+    }
+    if (has_only) {
+        memcpy(g_list, only, sizeof g_list);
+        g_change = LIST;
+        (void)changed(in, number, "spoilt");
+    }
+    for (size_t i = 0u; i < g_field_count; i++) {
+        const field_t *const f = &g_fields[i];
+        const uint32_t first = g_bytes[f->first].at;
+        for (unsigned w = 0u; w < WAYS; w++) {
+            uint8_t *const done = &g_done[f->kind][w][f->pc >> 1];
+            if (*done >= CHANGES) continue;
+            memset(g_list, 0, sizeof g_list);
+            for (uint32_t b = f->first; b != 0u; b = g_bytes[b].next) g_list[g_bytes[b].at] = k_ways[w].all;
+            g_list[first] ^= k_ways[w].first;
+            g_list[g_bytes[f->last].at] ^= k_ways[w].last;
+            g_list_since = f->since;
+            g_change = LIST;
+            char what[96];
+            snprintf(what, sizeof what, "$FF%04X changed at %s%.0u, for $%06X:", (unsigned)first, f->since == 0u ? "the entry" : "frame wait ",
+                     (unsigned)f->since, (unsigned)f->pc);
+            const int is = changed(in, number, what);
+            *done = (uint8_t)(is != 0 && (f->kind != WRITTEN_BACK || (g_ran[f->pc >> 1] & 1u) != 0u) ? *done + PASSED : *done + 1);
+        }
+    }
+    g_field_changed = false;
+}
+
+/* --- numbers of one edition --- */
+static struct {
+    uint32_t pc, size;
+    uint8_t other[10];
+    bool shown;
+} g_numbers[256];
+static size_t g_number_count;
+
+/* Whether the original ends otherwise than in `was`, as far as the C is held to it. */
+static bool ends_otherwise(const replay_state_t *in, const replay_result_t *was) {
+    if (!g_ref.supported) return false; /* nobody knows what the C would do */
+    const uint32_t low = (was->stack_low < g_ref.stack_low ? was->stack_low : g_ref.stack_low) & 0xFFFFu, high = in->a[7] & 0xFFFFu;
+    for (size_t i = 0u; i < g_return_count; i++) {
+        if (((reg_get(&was->end, g_returns[i].reg) ^ reg_get(&g_ref.end, g_returns[i].reg)) & g_returns[i].mask) != 0u) return true;
+    }
+    if (was->end.pc != g_ref.end.pc || !same_accesses(was->writes, was->write_count, g_ref.writes, g_ref.write_count)) return true;
+    for (uint32_t i = 0u; i < 0x10000u; i++) {
+        if (was->end.wram[i] != g_ref.end.wram[i] && !(i >= low && i < high) && !dead(i)) return true;
+    }
+    return false;
+}
+
+static void show_numbers(const replay_state_t *in) {
+    static replay_result_t was;
+    size_t todo[sizeof g_numbers / sizeof g_numbers[0]], count = 0u;
+    for (size_t i = 0u; i < g_number_count; i++) {
+        if (!g_numbers[i].shown && (g_ran[g_numbers[i].pc >> 1] & 1u) != 0u) todo[count++] = i;
+    }
+    if (count == 0u) return;
+    was = g_ref;
+    for (size_t i = 0u; i < count; i++) {
+        const size_t k = todo[i];
+        uint8_t own[sizeof g_numbers[k].other];
+        memcpy(own, g_rom + g_numbers[k].pc, g_numbers[k].size);
+        memcpy(g_rom + g_numbers[k].pc, g_numbers[k].other, g_numbers[k].size);
+        reference(in);
+        memcpy(g_rom + g_numbers[k].pc, own, g_numbers[k].size);
+        g_numbers[k].shown = ends_otherwise(in, &was);
+    }
+}
+
+/* --- arguments ---
+ * A data register that was 0 in every replay, and that the original does not read for nothing: an
+ * argument that the C may have left out. */
+enum { SAMPLES = 8 };
+static replay_state_t g_sample[SAMPLES];
+static size_t g_samples;
+static uint32_t g_reg_seen[8];
+
+static void see_registers(const replay_state_t *in) {
+    for (unsigned r = 0u; r < 8u; r++) g_reg_seen[r] |= in->d[r];
+    if (g_samples < SAMPLES && g_ref.supported) g_sample[g_samples++] = *in;
+}
+static bool arguments_tried(void) {
+    static replay_result_t was;
+    bool good = true;
+    for (unsigned r = 0u; r < 8u; r++) {
+        bool read = false;
+        for (size_t i = 0u; i < g_samples && g_reg_seen[r] == 0u && !read; i++) {
+            replay_state_t *const s = &g_sample[i];
+            reference(s);
+            was = g_ref;
+            for (unsigned k = 0u; k < 2u && !read; k++) {
+                s->d[r] = k == 0u ? 1u : 0x1234u;
+                reference(s);
+                s->d[r] = 0u;
+                /* The value itself can still be in the register at the end. */
+                reg_set(&g_ref.end, r, reg_get(&was.end, r));
+                read = ends_otherwise(s, &was);
+            }
+        }
+        if (!read) continue;
+        printf("  D%u is 0 in every replay, and the original reads it: try another value\n", r);
+        good = false;
+    }
+    return good;
 }
 
 /* --- chosen values --- */
@@ -834,8 +1136,12 @@ static void try_out(const captures_t *from, const char *text) {
                 s = *base;
                 s.pc = g_entry;
                 for (size_t i = 0; i < count; i++) if (!sets[i].unless) set_apply(&sets[i], sets[i].random ? random32() : value[i], &s);
-                if (check(&s, c, "try", false) && !g_ref_waited && g_ref.supported) spoil_returns(&s);
-                again(&s, c);
+                const unsigned long number = g_total; /* other answers of the devices each time */
+                if (check(&s, number, "try", false)) {
+                    see_registers(&s);
+                    if (!g_ref_waited && g_ref.supported) spoil_returns(&s);
+                    again(&s, number);
+                }
                 size_t i = 0u;
                 while (i < count && (sets[i].random || sets[i].hi - value[i] < sets[i].step)) value[i] = sets[i].lo, i++;
                 if (i == count) break;
@@ -898,6 +1204,15 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--dead") == 0 && left >= 2 && g_deads < 16u) {
             g_dead[g_deads][0] = (uint32_t)strtoul(argv[++i], NULL, 16) & 0xFFFFu;
             g_dead[g_deads++][1] = (uint32_t)strtoul(argv[++i], NULL, 16) & 0xFFFFu;
+        } else if (strcmp(argv[i], "--number") == 0 && left >= 2 && g_number_count < 256u && strlen(argv[i + 2]) <= 20u) {
+            g_numbers[g_number_count].pc = (uint32_t)strtoul(argv[++i], NULL, 16);
+            const char *hex = argv[++i];
+            for (unsigned byte; sscanf(hex, "%2x", &byte) == 1; hex += 2) {
+                g_numbers[g_number_count].other[g_numbers[g_number_count].size++] = (uint8_t)byte;
+            }
+            g_number_count++;
+        } else if (strcmp(argv[i], "--fixed") == 0 && left >= 1) {
+            g_fixed[(strtoul(argv[++i], NULL, 16) & 0x3FFFFFu) >> 1] = true;
         } else if (strcmp(argv[i], "--waits") == 0 && left >= 1) {
             g_wait_max = (uint32_t)strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--leaves") == 0 && left >= 1) {
@@ -925,7 +1240,8 @@ int main(int argc, char **argv) {
     sor3_edition = all.edition;
     g_wait_poll = sor3_edition == SOR3_JP ? 0x00220Au : 0x0011C0u;
     g_frames = calloc(g_wait_max + 1u, sizeof *g_frames);
-    if (g_frames == NULL) abort();
+    g_since = calloc(g_wait_max + 1u, sizeof *g_since);
+    if (g_frames == NULL || g_since == NULL) abort();
     for (uint32_t k = 0u; k < g_wait_max; k++) {
         g_frames[k].wram = malloc(sizeof g_wram);
         if (g_frames[k].wram == NULL) abort();
@@ -946,14 +1262,14 @@ int main(int argc, char **argv) {
     size_t followed = own.count < FOLLOWED ? own.count : FOLLOWED;
     uint32_t *const callers = malloc((own.count + 1u) * sizeof *callers);
     size_t caller_count = 0u;
-    if (callers == NULL) abort();
+    bool *const held = calloc(own.count + 1u, sizeof *held); /* the captures that passed */
+    if (callers == NULL || held == NULL) abort();
     for (size_t c = 0; c < own.count; c++) {
         const bool spread = followed != 0u && c * followed / own.count != (c + 1u) * followed / own.count;
         if (!check(&own.at[c], c, "capture", true)) continue;
-        if (g_ref_waited || !g_ref.supported || g_late) {
-            again(&own.at[c], c);
-            continue;
-        }
+        held[c] = true;
+        see_registers(&own.at[c]);
+        if (g_ref_waited || !g_ref.supported || g_late) continue;
         size_t k = 0u;
         while (k < caller_count && callers[k] != g_ref.end.pc) k++;
         if (k == caller_count || spread) {
@@ -961,12 +1277,20 @@ int main(int argc, char **argv) {
             find_live(&own.at[c]);
             spoil_returns(&own.at[c]);
         }
-        again(&own.at[c], c);
     }
     free(callers);
     const unsigned long plain = g_total, plain_out = g_left_out;
     bool good = g_passed + g_left_out == g_total && (plain_out == 0u || (g_unreplayable && 2u * plain_out <= plain));
-    g_trying = true;
+    g_trying = true; /* from here on data may come late, which would hide a pack that lacks a capture's */
+    for (size_t c = 0; c < own.count && !g_late; c++) {
+        bool says;
+        if (!held[c]) continue;
+        replay_read_seed = (uint32_t)c;
+        reference(&own.at[c]);
+        (void)candidate(&own.at[c], &g_ref, &says);
+        again(&own.at[c], c);
+    }
+    free(held);
     for (size_t t = 0; t < try_count; t++) {
         captures_t from = own;
         if (strcmp(tries[t][0], "-") != 0) {
@@ -985,6 +1309,12 @@ int main(int argc, char **argv) {
             good = false;
         }
     }
+    for (size_t k = 0; k < g_number_count && !g_late; k++) {
+        if (g_numbers[k].shown) continue;
+        printf("  with the USA's number at $%06X every replay ends the same: try a value that shows it\n", (unsigned)g_numbers[k].pc);
+        good = false;
+    }
+    if (!g_late && !arguments_tried()) good = false;
     if (g_fault_at != 0u && g_faults == 0u) {
         printf("  no replay came to the fault at $%06X\n", (unsigned)g_fault_at);
         good = false;

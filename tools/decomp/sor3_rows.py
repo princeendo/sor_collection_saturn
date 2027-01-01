@@ -7,8 +7,10 @@ least, and go both ways at each conditional branch. An instruction that is not a
 in all editions they must run in each edition where it is another one: with another
 constant, another address of data or work RAM, a jump, call or branch to other code, or
 other code right before or after it (where one edition has instructions that another one
-leaves out). So what the C forgot of one edition shows as a replay that fails or that is
-missing, not as nothing.
+leaves out). ``numbers`` has each of Japan's and Europe's instructions that holds
+another number or address than the USA's, as it would be with the USA's: some replay
+must end otherwise with that, or a C with the USA's number would pass. So what the C
+forgot of one edition shows as a replay that fails or that is missing, not as nothing.
 
 Needs what ``sor3_m42.sh`` leaves (the manifests and traces, 4 to 10 minutes) and writes
 one file beside them that all authors share:
@@ -22,12 +24,12 @@ import argparse
 import json
 import sys
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Container, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from tools.decomp.editions import Alignment, Program
-from tools.decomp.m68k_decode import KIND_BRANCH
+from tools.decomp.m68k_decode import KIND_BRANCH, KIND_PLAIN, Insn
 from tools.decomp.sor3_m42 import (
     PAST_END,
     READ_JUMPS,
@@ -113,6 +115,22 @@ def branches(p: Program, pc: int) -> list[int]:
     return sorted({insn.target, pc + insn.length})
 
 
+def with_usas(
+    us: bytes, theirs: bytes, a: Insn, b: Insn, code: Container[int] = ()
+) -> str:
+    """Instruction b with the numbers and absolute addresses of the USA's a, in
+    hexadecimal; nothing if that changes nothing, or if it is no number: where a branch,
+    a jump or an address relative to the instruction goes, or an address of `code`."""
+    own = theirs[b.pc : b.pc + b.length]
+    if a.length != b.length or b.kind != KIND_PLAIN:
+        return ""
+    new = bytearray(us[a.pc : a.pc + a.length])
+    for kind, at, size, address in b.operands:
+        if kind in ("pcrel", "pcidx") or (kind != "index" and address in code):
+            new[at : at + size] = own[at : at + size]
+    return "" if new == own else new.hex()
+
+
 def leads(ed: Edition) -> dict[int, set[int]]:
     """Computed jump or call -> every target that a table or a route gives it."""
     out: dict[int, set[int]] = defaultdict(set)
@@ -161,6 +179,7 @@ def table(us: Edition, jp: Edition, eu: Edition) -> dict[str, dict[str, Any]]:
                 "jumps": {ed: [] for ed in eds},
                 "ways": {ed: [] for ed in eds},
                 "marks": none,
+                "numbers": none,
                 "data": [],
             }
             continue
@@ -193,6 +212,17 @@ def table(us: Edition, jp: Edition, eu: Edition) -> dict[str, dict[str, Any]]:
                     if t < SOUND_BASE
                 ]
         here["insns"], here["marks"] = told_apart(cells)
+        here["numbers"] = {
+            ed: {
+                f"{pc:06X}": new
+                for pc in programs[ed].own[start]
+                if len(names[ed][pc]) == 6  # it is the USA's too
+                and (a := both.a.graph.decode(int(names[ed][pc], 16)))
+                and (b := programs[ed].graph.decode(pc))
+                and (new := with_usas(both.a.rom, programs[ed].rom, a, b, names[ed]))
+            }
+            for ed, start in at.items()
+        }
         here["data"] = sorted(
             {
                 x

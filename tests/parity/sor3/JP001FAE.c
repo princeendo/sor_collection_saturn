@@ -1,7 +1,9 @@
 /*
  * @returns A0
+ * @try FFFB13.b=0 A0+0.l=? x20
  * @try FFFB13.b=1 A0+0.l=? A2+0.l=1000..1040/2 x8
  * @mutant (held & 0x80u) => (held & 0x40u)
+ * @mutant sor3_r8(pad) & 0xDFu => sor3_r8(pad) & 0xDEu
  * @mutant at + 2u => at + 1u
  * @mutant first == second => first != second
  * @mutant << 2 => << 1

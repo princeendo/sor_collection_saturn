@@ -1,5 +1,7 @@
 /*
  * @returns A3
+ * @fixed 001BBE the count goes with A3, the place in the list, which the C takes from it
+ * @fixed 001C06 the same
  * @try D2.w=140..240 D3.w=100
  * @try D2.w=0..100 D3.w=100
  * @try D2.w=100 D3.w=20..200

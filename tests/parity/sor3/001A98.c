@@ -13,9 +13,13 @@
  * @try A0+12.l!=0 A0+2.w=100 A0+6.w=FE00..FF00/40 A0+1E.b=10 A0+5B.b=0
  * @try A0+12.l!=0 A0+12.l+=1000 A0+1C.w+=F000 A0+1E.b=10
  * @try A0+12.l!=0 A0+1E.b=0..F
+ * @mutant (int16_t)y > 0x200 => (int16_t)y > 0x201
+ * @mutant (sor3_r16(object) & 0xFFFEu) => (sor3_r8(object + 1u) & 0xFEu)
  * @mutant (int16_t)y > 0x200 => y > 0x200
  * @mutant (uint32_t)(int16_t)sor3_r16(object + 0x1Cu) => sor3_r16(object + 0x1Cu)
  * @try A0+12.l!=0 A0+6.w=100..200/20 A0+1E.b=10
+ * @try A0+12.l!=0 A0+6.w=17F..182 A0+1E.b=10
+ * @try A0+12.l!=0 A0+0.w=100 A0+1E.b=10
  */
 #include "sor3_b002.h"
 #include "sor3_spec.h"

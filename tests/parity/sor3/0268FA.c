@@ -1,5 +1,6 @@
 /*
  * @try A0+0.w=0..E
+ * @mutant state <= 4 => (uint16_t)state <= 4
  * @mutant if (!follows(object)) return; =>
  * @mutant sor3_r16(part + 2u) + 8u => sor3_r16(part + 2u)
  */

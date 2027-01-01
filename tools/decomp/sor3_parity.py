@@ -13,7 +13,11 @@ which:
                               or from another's (for a row that no route ran)
     @unreached PLACES why     what no replay can run: 01C90C, 01C900-01C910,
                               01C8FE>01C906
+    @alike PLACES why         an instruction whose other number in one edition can
+                              show in nothing that the C is held to
     @mutant OLD => NEW        a change of the row's C that some replay must reject
+    @fixed PLACES why         an instruction whose bytes of work RAM the run must not
+                              change: a value there goes with something else
     @dead FFF800 FFF9FF why   work RAM that nothing reads
     @waits N                  frame waits to run through (8)
     @leaves A6                it ends with JMP (A6)
@@ -27,8 +31,9 @@ which:
 
 A row passes if in each of its editions every replay agrees, if the replays ran every
 instruction of its own, went both ways at every conditional branch and took every target
-of its computed jumps that the manifest or a route knows (``sor3_rows.py``), and if a
-replay rejects each mutant.
+of its computed jumps that the manifest or a route knows (``sor3_rows.py``), if each of
+Japan's and Europe's numbers made a difference in some replay, and if a replay rejects
+each mutant.
 
 Everything it makes lies in local/sor3-lift/: ``packs`` and ``rows.json`` once for all,
 ``caps/bNNN`` (the captures of a batch: delete them when it is done) and ``build``.
@@ -70,6 +75,13 @@ CFLAGS += ["-DSOR3_CHECKED", "-DSOR3_LATE_READS", "-DSOR_GAME_ID=3"]
 CFLAGS += ["-DSOR3_PACKS_MAX=400u", "-DSOR3_SPANS_MAX=20000u"]
 SANITIZE = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"]
 PLACE = r"(?:JP|EU)?[0-9A-F]{6}"
+# A value of a @try (set_parse() in sor3_parity.c): one number, one range or "?".
+HEX = r"[0-9A-Fa-f]+"
+VALUE = re.compile(
+    rf"x\d+|(?:[DA][0-7](?:\+{HEX})?|[Ff][Ff]{HEX})\.[bwl]"
+    rf"(?:!={HEX}|\+?=(?:\?|{HEX}(?:\.\.{HEX}(?:/{HEX})?)?))"
+)
+TRIES = 64  # lines of @try that the run takes
 
 
 @dataclass
@@ -78,6 +90,8 @@ class Spec:
     unread: list[str] = field(default_factory=list)
     tries: list[tuple[str, str]] = field(default_factory=list)  # row or "", values
     unreached: list[str] = field(default_factory=list)
+    alike: list[str] = field(default_factory=list)
+    fixed: list[str] = field(default_factory=list)
     mutants: list[tuple[str, str]] = field(default_factory=list)
     dead: list[tuple[str, str]] = field(default_factory=list)
     without: list[str] = field(default_factory=list)
@@ -100,11 +114,15 @@ def read_spec(text: str) -> Spec:
             out.unread.append(words[0])
         elif name == "@try":
             row = words[1] if words[:1] == ["from"] and len(words) > 2 else ""
-            out.tries.append((row, " ".join(words[2 if row else 0 :])))
-        elif name == "@unreached" and len(words) > 1:
+            values = words[2 if row else 0 :]
+            out.tries.append((row, " ".join(values)))
+            ok = bool(values) and all(VALUE.fullmatch(v) for v in values)
+            if len(out.tries) > TRIES:
+                raise SystemExit(f"more than {TRIES} lines of @try")
+        elif name in ("@unreached", "@alike", "@fixed") and len(words) > 1:
             found = re.match(rf"({PLACE}(?:[->]{PLACE})?)\s+\S", rest)
             ok = found is not None
-            out.unreached += [found[1]] if found else []
+            getattr(out, name[1:]).extend([found[1]] if found else [])
         elif name == "@mutant" and (m := re.fullmatch(r"(.+?) =>(?: (.*))?", rest)):
             out.mutants.append((m[1], m[2] or ""))
         elif name == "@dead" and len(words) > 2:
@@ -121,7 +139,7 @@ def read_spec(text: str) -> Spec:
         else:
             ok = False
         if not ok:
-            raise SystemExit(f"not a directive, or no reason given: {line}")
+            raise SystemExit(f"not a directive, no reason given, or no value: {line}")
     if not out.mutants:
         raise SystemExit("a spec needs a @mutant")
     return out
@@ -163,6 +181,21 @@ def fault_at(row: Mapping[str, Any], ed: str, place: str) -> list[str]:
         if n.split(" ")[0] == place
         for x in ("--faults", f"{int(pc):X}")
     ]
+
+
+def numbers(
+    row: Mapping[str, Any], ed: str, places: Iterable[str]
+) -> tuple[list[str], set[str]]:
+    """The options for this edition's own numbers, and those of the waivers that one of
+    them needs."""
+    out, used = [], set()
+    for pc, usas in row["numbers"].get(ed, {}).items():
+        name = row["insns"][ed][f"{int(pc, 16)}"].split(" ")[0]
+        if by := {w for w in places if waived(name, [w])}:
+            used |= by
+        else:
+            out += ["--number", pc, usas]
+    return out, used
 
 
 def body(source: str, row: str) -> tuple[int, int]:
@@ -211,11 +244,14 @@ def with_inner(
     row: Mapping[str, Any], inner: Iterable[Mapping[str, Any]]
 ) -> dict[str, Any]:
     """The facts of a row and of the rows inside it, as one."""
-    out = {**row, "insns": {}, "jumps": {}, "ways": {}}
+    out = {**row, "insns": {}, "jumps": {}, "ways": {}, "numbers": {}}
     parts = [row, *inner]
     for ed in row["at"]:
         out["insns"][ed] = {
             pc: name for p in parts for pc, name in p["insns"].get(ed, {}).items()
+        }
+        out["numbers"][ed] = {
+            pc: new for p in parts for pc, new in p["numbers"].get(ed, {}).items()
         }
         for key in ("jumps", "ways"):
             out[key][ed] = [j for p in parts for j in p[key].get(ed, ())]
@@ -458,11 +494,24 @@ class Batch:
         found = [f for f in found if f.exists()]
         return self.files("us", at) if ed == "eu" and not found else found
 
+    def fixed(self, ed: str, places: Sequence[str]) -> list[str]:
+        """The options for @fixed: any row's instructions, for a call can read them."""
+        found = {
+            (w, pc)
+            for w in places
+            for f in self.facts.values()
+            for pc, name in f["insns"].get(ed, {}).items()
+            if waived(name.split(" ")[0], [w])
+        }
+        return [x for _, pc in sorted(found) for x in ("--fixed", f"{int(pc):X}")]
+
     def replay(self, row: Row, ed: str, program: Path) -> tuple[bool, str, set[str]]:
         at = row.at[ed]
         s = row.spec
         ran = self.home / "build" / f"ran-{os.getpid()}-{row.name}-{ed}-{program.name}"
         options = [*s.options, *(fault_at(row.facts, ed, s.faults) if s.faults else ())]
+        options += numbers(row.facts, ed, s.alike)[0]
+        options += self.fixed(ed, s.fixed)
         for one, regs in (("--returns", s.returns), ("--unread", s.unread)):
             options += [one, ",".join(regs)] if regs else []
         for low, high in s.dead:
@@ -505,6 +554,12 @@ class Batch:
             good &= ok
             out.append(f"{ed} {text.strip()}")
         left, idle = missing(row.facts, ran, row.spec.unreached)
+        if self.late:  # no changed work RAM, so less runs; the plain run asks for it
+            left = []
+        used = {w for ed in ran for w in numbers(row.facts, ed, row.spec.alike)[1]}
+        if unused := sorted(set(row.spec.alike) - used):
+            good = False
+            out.append(f"  @alike, and no other number there: {', '.join(unused)}")
         if left and good:
             shown = ", ".join(left[:12]) + (
                 f" and {len(left) - 12} more" * (len(left) > 12)

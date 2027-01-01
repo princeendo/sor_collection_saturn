@@ -235,7 +235,7 @@ void sor3_object_draw(uint32_t object) {
     void (*const draw)(uint32_t, uint32_t, uint32_t, uint16_t, uint16_t) = flipped ? sor3_sprites_flipped : sor3_sprites;
     sor3_w8(object + 0x5Bu, more & 0xFBu);
     if ((more & 4u) != 0u) {
-        const uint32_t own = 0xFF0000u | sor3_r16(object + 0x7Cu);
+        const uint32_t own = sor3_r16_address(object + 0x7Cu);
         draw(object, own + 2u, sor3_r16(own) + 1u, x, y);
     }
     draw(object, frame + 6u, count, x, y);
