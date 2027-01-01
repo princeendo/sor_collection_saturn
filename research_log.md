@@ -1,5 +1,13 @@
 # Research Log
 
+## 2027-01-01 — M2.3-jp-throw: the Japanese *SoR2* stopped at its last boss (Host, Emulator)
+
+- [Record](research/m2.3-jp-throw.md), D-174. On a Japanese console only, the last boss throws a small object as he gets up; its three routines were listed as "Japan only" and never lifted, so every Japanese game halted there (`$01EE12`). Lifted. The three whole-game routes that halted now pass through the ending, and a new kept route plays from Stage 8 to the demo.
+- Both cartridges' code compared: nothing else is missing in Japan or Europe. A second kept route runs two Japan-only pieces that no route ran (the counts on the paused game, the name SAMMY after a game over).
+- Mednafen, Japan, `none`, Streamed, stopped with the object in the air: picture equal, work RAM as the host's, 0 lists dropped.
+- The new code first broke the link of the shipping build, and the route build did not show it. `sor2_flow_area.c` is compiled for size now (3,520 B free). Open: a console.
+- Storage: both disc builds, the emulator run, the packs and the host runs of this task were deleted; nothing was archived.
+
 ## 2026-12-31 — M2.3-demo-halt: *SoR2* stopped at its own demo (Host, Emulator)
 
 - [Record](research/m2.3-demo-halt.md), D-173. Launched and left alone, `SOR2.BIN` halted at frame 5,195: the demo names its player, Axel, and sends his tiles in the same frame, and the residency rule answered the miss with a read over the next frames. It now reads at once.
