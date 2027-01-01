@@ -6,6 +6,138 @@
 - Mednafen: USA, both cart settings in Streamed, `none` in Synthesized; Host: every edition, and the demo after a game over in Stage 1 without Axel, and a join while objects are read. A second fault, found in review: after a game over in Stage 2 to 8 the next demo or new game halted (`$1BBE80`, read before the stage word is written); `COMMON.PAK` holds that stream now. The host run had not seen it because it brought the packs up to date before the VBlank handler, the Saturn after it. It has the Saturn's order now, and seven more routes. *SoR1*, left alone for three demos, passes.
 - The demo then equals the reference on the host at every tick, and in Mednafen in picture and work RAM. Open: a console, and a new kit (the program has had the fault since 2026-12-09).
 
+## 2026-12-31 — Warning cleanup and Stage 1
+
+**Host, macOS arm64.** Starting at 1a38ba93, the host PSG object used
+Homebrew Clang 23 (minimum macOS 26.0) while the link used Apple Clang++ 17
+(15.5). Compile that object as C11 with the link driver. Both now report
+15.5 via `otool -l`. Include the command in the tool cache stamp. A trial
+using Homebrew Clang++ for both flagged out-of-range indices in ymfm's
+OPL rhythm path on an OPN specialization where rhythm_enable returns zero.
+Kept the existing Apple C++ driver and left vendor sources unchanged.
+
+Pinned Yaul GCC 11.2.0 now sees an explicit SoR1 fallthrough, unsigned
+SoR2 arithmetic and the pack tables only in the cart build. Also compiled
+sor2_sat_main.c with SOR2_CART_PACKS, SOR2_MAX_PACKS=24u and -Werror.
+A minimal SH-2 link reproduced the .bss warning after the uncached alias.
+Explicit AT retained the same physical address. llvm-readelf confirmed four
+ordered LOAD segments per executable with .bss immediately after .uncached,
+zero file bytes for .bss and all ends below 0x06100000.
+
+**Full build.** Ran the [full development disc command](docs/building.md#full-development-disc)
+with all three pack flags, six inputs and the existing 77 streams. No warnings.
+Both SHA-256 lists passed. ISO, raw BIN, staged disc and symbols matched
+the previous build byte for byte. Kept the existing verified media, new
+maps and test evidence and removed duplicate outputs and test build scratch.
+The scripted text launcher exposed an unused shelf callback. Guarded it
+with the caller's condition and independently rebuilt the seed, scripted and
+ordinary launchers. All three matched their disc binaries without warnings.
+Doctor, board, scoped Ruff and mypy passed. Host pytest: 1,113 passed.
+The changed cache test also passed separately.
+
+**Saturn emulator, Mednafen 1.32.1, North America, full cache emulation.**
+The ordinary BIN/CUE booted to the 3D shelf without a RAM cart. Gameplay
+used separate scripted test images, with the same verified packs. Used
+isolated saves and muted output. Followed the [M3.3 gate procedure](research/m3.3-sor1-verification.md)
+with BUP_SEED=1 and m33e_both.pad. Ran exec_gate bup-both for 210 seconds
+each with none and extram4. Both passed 17/17 at tick 5180. SoR1 Adam
+and SoR2 Skate each registered Stage 1. SoR1 launched a second time.
+Six switches passed CRC checks with no retries. Both foreign saves survived.
+SOR_COLL_01 CRC was daee4c0e in both runs.
+
+**Stock memory combat checks.** Streamed, Smooth, held life, timing runs
+with sound output off. Each test compares one held frame against the
+matching host route at 5-bit color precision.
+
+- SoR1 `sor1_slice_check.sh 1p-adam 3200 OUT`: 0 of 71,680 pixels and
+  0 compared RAM bytes differed (standard script exclusions). Ten late
+  commits, five with display on, none past VBlank on a lit screen.
+  One dropped VDP1 list at frame 916, with minimum plot slack -3 lines
+  at 915. This can hold sprites for one frame.
+- SoR2 `2p-ab-brawl` with m22b_launch.pad, P1=0, P2=2, STOP_TICK=3600,
+  HOLD_LIFE=1 and END_MARK=1. `sor2_slice_picture.sh` at tick 3600
+  matched all 71,680 pixels for Axel and Blaze. Nine late commits, none
+  on lit pictures. No dropped lists. Three expected D-107 lost ticks.
+- Both probes reported zero audio starvation, CD errors, residency misses
+  or failures. These checks do not establish uninterrupted 60 fps, later
+  stage behavior, audible quality or console acceptance.
+
+## 2026-12-31 — Apple Silicon collection build (Host and Saturn emulator)
+
+At dcd6f53e on macOS 26.5.2 arm64, followed [the build steps](docs/building.md)
+with Colima 0.10.3 VZ/Rosetta, Docker Engine 29.5.2, pinned Yaul 1.0.0
+GCC 11.2.0 and container xorriso 1.5.4. Doctor passed. A direct -m2 -mb
+probe produced a big-endian SuperH object. Boot diagnostic matched EXP-0003.
+All six inputs, artwork and existing 77 streams came from verified private
+inputs. No fresh music render. The three pack flags and AUDIO_DIR enabled
+the complete development image. SoR3 pack readback passed for US, JP and EU.
+
+Host xorriso 1.5.8.pl02 extracted the 366,704,640-byte ISO. Its tree matched
+staging. Checked both manifest CRCs, sizes and CRCs for all four programs
+and 140 assets, eight present editions and five playable flags. Both SHA-256
+lists, raw sector verification and all 179,055 ISO payload comparisons passed.
+ISO SHA-256 `48c03430c779d73a3f5d5e44db37a202ae5fa27cf62da1cc6e838522f540eb95`.
+Kept images, staged disc, maps and logs. Removed readback, compilation scratch
+and verified duplicate pack trees. Rechecked both checksum lists.
+
+Warnings remain. Host sn76489.o targets macOS 26.0 while linked for 15.5.
+GCC reports possible fallthrough in sor1_b54, signedness in sor2_draw and
+sor2_item_pass and unused constants in sor2_sat_main. The linker reports
+backward movement before .bss. The script places .uncached at a high alias.
+llvm-readelf -l showed ordered, non-overlapping physical LOAD segments for
+all four ELFs within High WRAM. SoR2 ended highest at 0x060f7a40.
+
+Mednafen 1.32.1, muted run_bench.sh, -ss.cart none, NA region, 24 wall
+seconds: final frame showed the launcher shelf with SoR1 USA selected and
+SoR3 locked. This checks boot only. No gameplay, timing or hardware claim.
+
+## 2026-12-31 — Sanitizer startup and complete host suite (Host)
+
+macOS 26.5.2 arm64, Python 3.12.7, pytest 9.2.0. Apple Clang 17's
+`-fsanitize=address,undefined` empty main stalled before entry. macOS sample
+showed ASan examining dyld mappings, allocating through Block_copy and
+re-entering initialization while holding its lock. Homebrew LLVM 23.1.8
+selected in the virtual environment passed both doctor probes within the
+unchanged timeout. Deliberate signed overflow and heap overrun each produced
+the expected diagnostic. [Setup and rollback](docs/project_checks.md#macos-sanitizer-startup-timeout).
+
+First complete run: 1,111 passed, one failure, one skip. LLVM diagnosed two
+definitions of g_wram in the SoR2 options fixture and linked memory module.
+Removed the fixture definition and verified both compilers with the original
+assertions. Restored ymfm source, license and README from shared-local
+(24 SHA-256 checks passed). The synthetic SoR3 sound test then passed.
+Plex health passed after the read. Final `./invenv.sh pytest -ra --durations=10`
+with a fresh cache passed all 1,113 tests in 553.41 seconds. No skips.
+Optional SH-2 GCC and xorriso were absent from PATH. Host results only.
+
+## 2026-12-31 — Storage baseline (Host)
+
+On macOS arm64, matched EXP-0104 metrics and five probe hashes, verified nine
+Yaul layers against the pinned manifest and archived the Janus installer and
+probe evidence with a manifest, restoration notes and SHA-256 checksums.
+Verified on the destination and compared probe members to the source before
+removing expanded SDKs, downloads, caches and archived scratch. Build allocation
+fell from 2,610,348 to 110,352 KiB (du -sk, including validation logs).
+Transferred 172,491,215 bytes including metadata. Retained Blink and GNU Make
+for host probes, stage packs and reference evidence. Matching payloads in
+separate test paths or pack slots are still meaningful.
+
+All existing project archive checksum lists passed, including the shared inputs
+and seven sign-off kits. All 16 disc images had distinct hashes. Nextcloud
+exposes the same volume. No remote deletions. Plex health passed.
+Restore into empty scratch per the private dated EXP-0104 README and the
+[replay notes](research/experiments/EXP-0104/replay.md). Restore policy edits
+before commit with git restore on the edited tracked files only after checking
+the diff, or revert the policy commit after publication.
+
+Python 3.12.7 and Apple Clang 17: project_check board, the plain C11
+probe, storage dry run, scoped Ruff and mypy checks and ten project/storage
+tests passed via ./invenv.sh. Optional SH-2 GCC and xorriso absent from PATH.
+Doctor failed its 15-second ASan+UBSan timeout. A standalone empty C main
+with the same flags also spun in ASan initialization before main (sampled
+with macOS sample). The broader pytest run was stopped after 117 passes in
+198 seconds during audio analysis. No full-suite or console claim.
+
 ## 2026-12-31 — M4.2c-queue: what has to be lifted from *SoR3* (Host)
 
 - [Record](research/m4.2-sor3-enumeration.md), [queue](research/m4.2-lift-queue.tsv), [triage](research/m4.2-never-ran-triage.tsv). 57,357 instructions of the USA's program and 3,142 that only Japan has, without the sound driver: 160 batches in 15 waves, each with files of its own. No code is lifted yet.

@@ -65,23 +65,13 @@ from separate output paths under `local/` or `build/`.
   for the GitHub Pages showcase is tracked intentionally (keep raw high-res
   scans under `local/art/` untracked). Track non-sensitive metadata, clean-room
   assets, documented verification records, and synthetic fixtures.
-- Colin's agents on another machine can pull the untracked `local/` folder from
-  his homelab (Colin, 2026-12-27; about 700 MB): `shared-local/` in the archive
-  `/mnt/HD/Seagate22TB/filebrowser-inbox/Archives/StreetsOfRageCollection-Saturn/`.
-  Learn how to connect from the private repository
-  `princeendo/remote_server_maintenance` (`AGENTS.md`). If you cannot read that
-  repository, or cannot reach the homelab as it describes, skip this: do not
-  guess at access, and go on with work that needs no local assets. From this
-  repository's root, with the SSH user, key and host that it names:
-  `rsync -a --ignore-existing --rsync-path="sudo -n rsync" -e "ssh <options>" <user>@<host>:<archive>/shared-local/local/ local/`.
-  Check the files against `shared-local/SHA256SUMS`. The copy on Colin's Mac is
-  the source: after `local/` changes there, copy it again and renew the sums.
-  Never publish these files or commit them.
-- Keep the working folder small. When a milestone's figures are recorded, delete
-  temporary build folders (`build/<program>.XXXXXX`), emulator captures (`.mov`,
-  `.wav`) and traces. Keep only small evidence: final-screen images, logs,
-  console photos and videos, and staged card images under `build/hardware-*`.
-  Remove an agent worktree and its branch once its work is on `main`.
+- For private inputs consult ignored `local_agent_guidance.md` and the private
+  remote_server_maintenance AGENTS.md. If unavailable, never guess access.
+  Pull shared-local with rsync --ignore-existing and verify SHA256SUMS.
+  Only refresh it from Colin's complete authoritative Mac inputs after changes,
+  renewing and verifying sums. Never overwrite it with a partial checkout.
+- Follow the storage rules below. Remove an agent worktree and its branch
+  once its work is on main and no unmerged or local work remains.
 - Visual explanations are local HTML files only. Use the vendored
   [visual-explainer skill](.claude/skills/visual-explainer/SKILL.md): write
   `build/explainers/<name>.src.html` and render it with
@@ -94,3 +84,44 @@ from separate output paths under `local/` or `build/`.
   and unresolved questions in [docs/known_unknowns.md](docs/known_unknowns.md).
 - Commit and push each completed task. Commit and push intermediate checkpoints
   when they capture useful, verified progress.
+
+## Storage review is part of done
+
+Review significant leftovers at session start, after each experiment or substantial
+task, after producing builds, captures, video or other large outputs, when a build
+or release is superseded, and at closeout. Clean as you go. Standing authority
+covers private archival and removal of unnecessary generated files and verified
+duplicates here and on the homelab without routine confirmation. Ask only about
+genuinely unclear ownership, value, dependencies or recovery.
+
+1. Inventory with `git status --short --ignored`, `git worktree list` and
+   `du -sk build/* local/*` where present. Check producers, running jobs,
+   consumers, logs, sign-off records and site links before deciding.
+   Run `./invenv.sh python -m tools.storage_review` for a read-only build
+   summary and SHA-256 candidates. It skips nested repositories and mounts.
+   A match alone does not establish redundancy.
+2. Keep current and known-good comparisons, active packs, host references,
+   frequent inputs and tools. Preserve originals, ROMs, BIOS, saves, user work,
+   independent backups, releases, distribution sets, referenced files, tracked
+   showcase media and anything uncertain. Keep small evidence, final screens,
+   logs, console photos/videos and staged build/hardware-* card images.
+3. Archive valuable superseded builds, costly inactive inputs and significant
+   captures or unique diagnostics under the private project root by UTC date
+   and purpose. Use a new directory, relative manifest, SHA256SUMS and restore
+   notes. Verify destination bytes against local sums and check archive members
+   against sources before removing local copies. Keep private details out of Git.
+4. After recording results remove obsolete reproducible build scratch (including
+   build/<program>.XXXXXX), caches, spent traces, intermediate packs and redundant
+   emulator recordings without research or presentation value. Never infer
+   disposability from age, name, size or ignore status.
+5. Remove redundant copies automatically only after fresh size and SHA-256
+   matches on both sides. Compare complete directory inventories including hidden
+   entries, relative paths, types and link targets. Resolve mounts and Nextcloud
+   aliases on the backing host and check device/inode identities. Skip aliases,
+   hard links and required copies within kits. Recheck before removal and retain
+   an accessible verified copy plus required backups.
+6. Prefer recoverable deletion. Never empty Trash, rewrite history, touch other
+   projects or change shared services. On outage or failed verification preserve
+   affected files and report it. Follow private maintenance health checks, run
+   relevant project checks and record significant actions, totals and recovery
+   in TASKS.md and research_log.md before committing and pushing.
