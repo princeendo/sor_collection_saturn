@@ -1,5 +1,11 @@
 # Research Log
 
+## 2027-01-01 — Storage: an overtaken kit and song-test results leave the Mac (Host)
+
+- Deleted from this Mac at Colin's word, after all files matched the homelab's by SHA-256: `build/hardware-m23-sor2` (34 files, 844 MB; archive folder `...-2026-12-23-m23-hardware-test`) and
+  `local/m31c-songs`, `local/m31c-songs2`, `local/m23-songs`, `local/m23-songs-r2` (1,354 files, 155 MB; in `shared-local/local/`). To restore, copy them back from there. Keep the archive's copies: they are the only ones now.
+- Also deleted: the old build folder `build/m23v-1p-air-44159.GvVK80` (69 MB).
+
 ## 2026-12-31 — Warning cleanup and Stage 1
 
 **Host, macOS arm64.** Starting at 1a38ba93, the host PSG object used
