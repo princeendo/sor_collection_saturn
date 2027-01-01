@@ -783,21 +783,22 @@ static void spoil_returns(const replay_state_t *in) {
  *   - with every byte changed that the original had read and wrote with the value it had before;
  *   - with every byte changed that the C wrote and the original only read;
  *   - with the bytes changed that one instruction reads first, or writes back as they were, each in
- *     three ways (k_ways): a field that the C does not read, or reads with another sign or width, or
- *     holds in a local variable over a wait. An instruction is through with a way after
- *     CHANGES / PASSED replays that passed, or CHANGES that did not count.
+ *     four ways (k_ways): a field that the C does not read, or reads with another sign or width, or
+ *     holds in a local variable over a wait, or a test for 0 that it left out. An instruction is
+ *     through with a way after CHANGES / PASSED replays that passed, or CHANGES that did not count.
  * In all but the first the original can go another way. That is a replay like any other, but one at
  * which the original cannot run or the C stops (an odd address, no case for a jump) does not count. */
 enum { CHANGES = 32, PASSED = 8, MAX_FIELDS = 4096 };
 enum { FIELD, FIELD_AFTER_WAIT, WRITTEN_BACK, KINDS };
-static const struct { uint8_t first, last, all; } k_ways[] = {{0u, 0u, 0xFFu}, {0x80u, 0u, 0u}, {0u, 0x01u, 0u}};
+/* `was`: the bits that were set, so that all of it becomes 0. */
+static const struct { uint8_t first, last, all, was; } k_ways[] = {{0u, 0u, 0xFFu, 0u}, {0x80u, 0u, 0u, 0u}, {0u, 0x01u, 0u, 0u}, {0u, 0u, 0u, 0xFFu}};
 enum { WAYS = sizeof k_ways / sizeof k_ways[0] };
 static uint8_t g_done[KINDS][WAYS][0x400000 / 2];
 static bool g_fixed[0x400000 / 2], g_kept[0x400000 / 2]; /* --fixed, and where it kept a byte from a change */
 
 static bool is_fixed(uint32_t pc) { return g_fixed[pc >> 1] && (g_kept[pc >> 1] = true); }
 
-typedef struct { uint16_t at, next; } byte_t; /* `next` 0: the last one */
+typedef struct { uint16_t at, next; uint8_t was; } byte_t; /* `next` 0: the last one */
 static byte_t g_bytes[0x10000];
 typedef struct {
     uint32_t pc, since, kind;
@@ -833,14 +834,14 @@ static int changed(const replay_state_t *in, unsigned long number, const char *w
     return 0;
 }
 
-static void add_field(uint32_t since, uint32_t kind, uint32_t pc, uint16_t at, size_t *bytes) {
+static void add_field(uint32_t since, uint32_t kind, uint32_t pc, uint16_t at, uint8_t was, size_t *bytes) {
     bool open = false;
     if (is_fixed(pc)) return;
     for (unsigned w = 0u; w < WAYS; w++) open = open || g_done[kind][w][pc >> 1] < CHANGES;
     if (!open || *bytes + 1u == sizeof g_bytes / sizeof g_bytes[0]) return;
     uint16_t *const of = &g_field_of[pc >> 1];
     const uint16_t here = (uint16_t)++*bytes;
-    g_bytes[here] = (byte_t){at, 0u};
+    g_bytes[here] = (byte_t){at, 0u, was};
     if (*of == 0u) {
         if (g_field_count == MAX_FIELDS) return;
         g_fields[g_field_count++] = (field_t){pc, since, kind, here, here};
@@ -867,6 +868,7 @@ static void again(const replay_state_t *in, unsigned long number) {
     memset(back, 0, sizeof back);
     for (uint32_t p = 0u; p <= g_ref_waits; p++) {
         since_t *const t = &g_since[p];
+        const uint8_t *const was = p == 0u ? in->wram : g_frames[p - 1u].wram;
         memset(t->quiet, 0xFF, sizeof t->quiet);
         for (uint32_t i = 0u; i < size; i++) t->quiet[(low + i) & 0xFFFFu] = 0u;
         size_t k = g_field_count;
@@ -875,7 +877,7 @@ static void again(const replay_state_t *in, unsigned long number) {
             if (t->how[at] != READ || STACK(at)) continue;
             t->quiet[at] = 0u;
             if (dead(at)) continue;
-            add_field(p, p == 0u ? FIELD : FIELD_AFTER_WAIT, t->by[at], at, &bytes);
+            add_field(p, p == 0u ? FIELD : FIELD_AFTER_WAIT, t->by[at], at, p != 0u && at == WAIT_FLAG ? 0u : was[at], &bytes);
         }
         for (; k < g_field_count; k++) g_field_of[g_fields[k].pc >> 1] = 0u;
         if (p != 0u) continue;
@@ -885,7 +887,7 @@ static void again(const replay_state_t *in, unsigned long number) {
             if (is_fixed(g_writer[at]) || is_fixed(t->by[at])) continue;
             back[at] = 0xFFu;
             has_back = true;
-            add_field(0u, WRITTEN_BACK, g_writer[at], at, &bytes);
+            add_field(0u, WRITTEN_BACK, g_writer[at], at, was[at], &bytes);
         }
         for (; k < g_field_count; k++) g_field_of[g_fields[k].pc >> 1] = 0u;
     }
@@ -915,7 +917,12 @@ static void again(const replay_state_t *in, unsigned long number) {
             uint8_t *const done = &g_done[f->kind][w][f->pc >> 1];
             if (*done >= CHANGES) continue;
             memset(g_list, 0, sizeof g_list);
-            for (uint32_t b = f->first; b != 0u; b = g_bytes[b].next) g_list[g_bytes[b].at] = k_ways[w].all;
+            uint8_t set = 0u;
+            for (uint32_t b = f->first; b != 0u; b = g_bytes[b].next) {
+                g_list[g_bytes[b].at] = k_ways[w].all | (k_ways[w].was & g_bytes[b].was);
+                set |= g_bytes[b].was;
+            }
+            if (k_ways[w].was != 0u && set == 0u) continue; /* 0 already */
             g_list[first] ^= k_ways[w].first;
             g_list[g_bytes[f->last].at] ^= k_ways[w].last;
             g_list_since = f->since;

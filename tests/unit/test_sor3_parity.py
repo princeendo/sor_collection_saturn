@@ -5,6 +5,9 @@ from __future__ import annotations
 import shutil
 import struct
 import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -190,6 +193,13 @@ SOR3_SPEC(001580) {
     (void)sor3_index(0x1580u, sor3_r16(0xFFF710), 1u, 1u);
     return true;
 }
+/* $0015A0: if $FFF710 is not 0, $FFF712 to 1; the wait; the same with $FFF714. */
+SOR3_SPEC(0015A0) {
+    if (sor3_r16(0xFFF710) != 0u) sor3_w16(0xFFF712, 1u);
+    wait();
+    if (sor3_r16(0xFFF710) != 0u) sor3_w16(0xFFF714, 1u);
+    return true;
+}
 """
 
 
@@ -235,6 +245,8 @@ def cartridge(ed: str) -> bytes:
     put(0x1540, 0x0C78, 5, 0xF710, 0x6D06, 0x31FC, 1, 0xF712, 0x4EB8, 0x11B8, 0x4E75)
     put(0x1560, 0x1238, 0xF711, 0x4238, 0xF710, 0x4EB8, 0x11B8, 0x4E75)
     put(0x1580, 0x33F8, 0xF710, 0x00C0, 0, 0x4E75)
+    put(0x15A0, 0x4A78, 0xF710, 0x6706, 0x31FC, 1, 0xF712, 0x4EB8, 0x11B8)
+    put(0x15B0, 0x4A78, 0xF710, 0x6706, 0x31FC, 1, 0xF714, 0x4E75)
     put(0x1808, 0x4EB8, 0x11B8, 0x31C0, 0xF702, 0x60FE)  # reads D0 after a wait
     put(0x1800, 0x31C0, 0xF702)  # a caller that reads D0: MOVE.W D0,$FFF702
     put(0x1804, 0x60FE)  # the others' caller, for ever
@@ -253,7 +265,12 @@ def tried(tmp_path_factory: pytest.TempPathFactory):  # type: ignore[no-untyped-
     objects = [build.object(p) for p in [*common, *lookup, *base]]
 
     def go(
-        row: int, d0: list[int], *options: str, source: str = SOURCE, ed: str = "us"
+        row: int,
+        d0: list[int],
+        *options: str,
+        source: str = SOURCE,
+        ed: str = "us",
+        f710: int = 0,
     ) -> tuple[bool, str, set[str]]:
         rom = cartridge(ed)
         (tmp / "rom").write_bytes(rom)
@@ -265,6 +282,7 @@ def tried(tmp_path_factory: pytest.TempPathFactory):  # type: ignore[no-untyped-
         stream = struct.pack(">3I", 4, 0, 0)
         (tmp / "all").write_bytes(rom.ljust(0x300000, b"\0") + index + stream)
         wram = bytearray(0x10000)
+        wram[0xF710:0xF712] = struct.pack(">H", f710)
         caller = {0x1120: 0x1800, 0x1250: 0x1808}.get(row, 0x1804)
         wram[0xFE00:0xFE0C] = struct.pack(">3I", *[caller] * 3)
         with (tmp / "caps").open("wb") as f:
@@ -455,14 +473,16 @@ def test_a_write_of_what_was_there(tried) -> None:  # type: ignore[no-untyped-de
         assert "frame 1: 1 bytes of work RAM differ" in text
 
 
-def refused(tried: Any, row: int, old: str, new: str, *options: str) -> str:
+def refused(
+    tried: Any, row: int, old: str, new: str, *options: str, f710: int = 0
+) -> str:
     """What the run says of C with NEW in the place of OLD; the C as it is passes."""
-    ok, text, _ = tried(row, [0], *options)
+    ok, text, _ = tried(row, [0], *options, f710=f710)
     assert ok, text
     start = SOURCE.index(f"SOR3_SPEC({row:06X})")
     assert old in SOURCE[start:]
     wrong = SOURCE[:start] + SOURCE[start:].replace(old, new, 1)
-    ok, text, _ = tried(row, [0], *options, source=wrong)
+    ok, text, _ = tried(row, [0], *options, source=wrong, f710=f710)
     assert not ok
     return str(text)
 
@@ -516,6 +536,18 @@ def test_a_value_held_over_the_waits_of_a_loop(tried) -> None:  # type: ignore[n
 )
 def test_what_first_shows_at_a_wait(tried, row, old, new) -> None:  # type: ignore[no-untyped-def]
     assert "differ at frame wait 1" in refused(tried, row, old, new)
+
+
+def test_a_test_for_0_left_out(tried) -> None:  # type: ignore[no-untyped-def]
+    # No flipped bits turn the $1234 of the capture into 0.
+    test = "if (sor3_r16(0xFFF710) != 0u) "
+    for write, where in (
+        ("712", "the entry, for $0015A0"),
+        ("714", "wait 1, for $0015B0"),
+    ):
+        write = f"sor3_w16(0xFFF{write}, 1u)"
+        text = refused(tried, 0x15A0, test + write, write, f710=0x1234)
+        assert where in text
 
 
 def test_what_was_wrong_before_a_stop(tried) -> None:  # type: ignore[no-untyped-def]
@@ -606,12 +638,40 @@ def test_directives() -> None:
         "@retuns D0",
         "@unreached 001000",
         "@unread D0",
+        "@unread D0 D1 why",
         "@dead FFF800 FFF9FF",
     ):
         with pytest.raises(SystemExit):
             run.read_spec(f"/*\n * @mutant a => b\n * {wrong}\n */")
     with pytest.raises(SystemExit):
         run.read_spec("/*\n * @try D0.w=0\n */")
+
+
+def test_two_rows_with_one_function_and_one_mutant(tmp_path: Path) -> None:
+    if shutil.which("clang") is None:
+        pytest.skip("clang not available")
+    source = tmp_path / "both.c"
+    tags = "/* @routine $001000\n * @routine $001010 */\n"
+    source.write_text(tags + "int main(void) { return 2; }\n")
+    rows: Any = [
+        SimpleNamespace(name=n, source=source, at=["us"], spec=run.Spec())
+        for n in ("001000", "001010")
+    ]
+    batch = object.__new__(run.Batch)
+    batch.build, batch.rows = run.Build(tmp_path), rows
+    batch.objects = {source: source}
+    batch.specs = [batch.build.object(source, f"int x{n};") for n in range(2)]
+    both = threading.Barrier(2, timeout=60)  # neither is through before the other ran
+
+    def replay(row: Any, ed: str, program: Path) -> tuple[bool, str, set[str]]:
+        both.wait()
+        return False, "", set()
+
+    batch.replay = replay  # type: ignore[method-assign]
+    with ThreadPoolExecutor(2) as pool:
+        assert (
+            list(pool.map(lambda r: batch.reject(r, ("2;", "3;")), rows)) == [True] * 2
+        )
 
 
 def test_mutants_and_literals() -> None:

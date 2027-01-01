@@ -2,7 +2,7 @@
 
 ## 2026-12-31 — M4.2d-harness: how a lifted *SoR3* function is checked (Host)
 
-- [Record](research/m4.2d-harness.md), [guide for authors](docs/m4.2-lifting-guide.md). Batch 1 and one file each of batches 2, 11, 14 and 22 pass in all editions: 69 rows, 1,169 instructions, 560,995 replays, 162 mutants rejected (after round 2).
+- [Record](research/m4.2d-harness.md), [guide for authors](docs/m4.2-lifting-guide.md). Batch 1 and one file each of batches 2, 11, 14 and 22 pass in all editions: 69 rows, 1,169 instructions, 563,322 replays, 162 mutants rejected (after round 5).
 - A row passes only if its replays ran every instruction of its own, both ways of its branches, every known target of its jumps, and what differs in the edition that has it (D-172). Registers that callers read are found by spoiling them.
 - The timed search moved to `src/sor3/game/sor3_data.c`; the bench built with it is the same ISO byte for byte, so `S` = 233 stands.
 - Open: nothing ran on a Saturn or as a whole game; for a fault of the original's own the C stops, until Colin decides otherwise.
@@ -11,6 +11,7 @@
 - Review round 2 (10 issues, all confirmed). Each replay now runs again with other work RAM on both sides, at the entry and at each wait; an edition's own number must show; a DMA's source is compared. 13 wrong C that had passed are refused; of 546 planted faults the 76 that pass are the same program. One place of the C mended: `$001A98` extends the sign of the address at +`$7C`. The C is 9.03 B an instruction on the Saturn.
 - Nemesis's table comes before batch 24, not 77.
 - Review round 3: a changed replay whose difference first showed at a frame wait had been left out as if the C had stopped; it counts now, and so does a wrong device access before a stop. A `@fixed` that keeps nothing is refused. No wrong C in the 69 rows.
+- Review round 5: both reviewers lifted real rows. A left-out test for 0 passed on `$002698`, because the changed replays only flipped bits; what an instruction reads is now also set to 0, at the entry and at each wait. Two rows that share a function and a mutant no longer delete each other's object.
 - Next: the lift in waves.
 
 ## 2026-12-31 — Warning cleanup and Stage 1

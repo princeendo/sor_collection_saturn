@@ -112,6 +112,7 @@ def read_spec(text: str) -> Spec:
             out.returns += words
         elif name == "@unread" and len(words) > 1:
             out.unread.append(words[0])
+            ok = not re.fullmatch(r"(?:[AD][0-7](?:\.[bwl])?|[CVZNX]),?", words[1])
         elif name == "@try":
             row = words[1] if words[:1] == ["from"] and len(words) > 2 else ""
             values = words[2 if row else 0 :]
@@ -601,8 +602,9 @@ class Batch:
 
     def reject(self, row: Row, mutant: tuple[str, str]) -> bool:
         text = mutate(row.source.read_text(), row.name, *mutant)
-        # A mutant may leave a name unused; two authors never build the same one.
-        changed = self.build.object(row.source, text, "-Wno-error")
+        # A mutant may leave a name unused. Two rows can share a function and a mutant:
+        # with the row's name each has an object of its own, and deletes only that.
+        changed = self.build.object(row.source, text, f"-Wno-error -DROW_{row.name}")
         objects = [changed if s == row.source else o for s, o in self.objects.items()]
         program = self.build.program([*objects, self.specs[self.rows.index(row)]])
         editions = [ed for ed in row.at if ed not in row.spec.without]
