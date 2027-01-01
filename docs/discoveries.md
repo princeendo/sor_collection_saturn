@@ -1859,7 +1859,7 @@ machine (`tools/pack/sor2_residency.py`): 208,146 LZ and art accesses,
   the slots, two beside `MENU`).
 - **Duel:** option `$FC44` = 2(n−1) reads stage n's backdrop streams
   (all 8 options). Every Duel also reads `$1BBE80`, which only `STG1.PAK`
-  holds.
+  held then (now `MENU` and `COMMON`, D-173).
 - **Player 2 presence is its state word:** `$FC6A` is 4 in one-player games
   too. `$F000` < `$36` means in play; `$34` is the join picker, where
   `$F00C` follows the cursor.

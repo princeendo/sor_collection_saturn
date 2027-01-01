@@ -16,9 +16,10 @@ cartridge alone.
   one index entry, the gap bytes included.
 - Stage packs: the LZ streams each stage unpacks after the menus; streams
   three or more stages load go to ``COMMON.PAK``, streams loaded in the
-  menus to ``MENU.PAK`` (with a copy of the Stage 1 streams every
-  Duel loads, ``DUEL_LZ``), streams the ending loads to ``ENDING.PAK``. Object
-  packs per stage section (``$FC44``).
+  menus to ``MENU.PAK`` (with a copy of the streams every Duel loads,
+  ``DUEL_LZ``), the streams a set-up unpacks before it writes the stage
+  word to ``COMMON.PAK`` too (``SETUP_LZ``), streams the ending loads to
+  ``ENDING.PAK``. Object packs per stage section (``$FC44``).
 - ``CORE``: every byte not attributed to code, graphics, sound or fill, or
   read as data on the routes, plus the sound sequence data (less the Z80
   program, ``Z80_PROGRAM``), graphics DMA'd
