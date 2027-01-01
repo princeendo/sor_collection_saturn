@@ -192,6 +192,7 @@ seed(sat_diag_t *d)
 
 static bool s_song_heard;
 
+#ifndef LAUNCHER_GATE
 /* Streamed mode without the games' effects: 8 VBlanks, so never while the shelf is shown. */
 static void
 song_sound_on(void)
@@ -199,6 +200,7 @@ song_sound_on(void)
     (void)sat_audio_init(NULL);
     (void)sat_audio_set_mode(SAT_AUDIO_STREAMED, NULL); /* false: it has no effects */
 }
+#endif
 
 /* A disc without the song leaves the shelf silent; one that brings nothing does too, and sat_audio.c tries again. */
 static void

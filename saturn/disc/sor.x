@@ -129,7 +129,9 @@ SECTIONS
      PROVIDE_HIDDEN (__uncached_end = .);
   }
 
-  .bss (__data_end + SIZEOF (.uncached)) :
+  /* Return from the uncached alias to physical RAM. State the load
+   * address too, so ld need not infer it from the preceding high VMA. */
+  .bss (__data_end + SIZEOF (.uncached)) : AT (__data_end + SIZEOF (.uncached))
   {
      . = ALIGN (0x400);
      PROVIDE (__bss_start = .);

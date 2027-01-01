@@ -26,6 +26,35 @@ Repo-wide `ruff check .`, `ruff format --check .`, and `mypy` are clean
 (`TOOL-001` Done); historical `EXP-0001` through `EXP-0100` scripts remain
 excluded from Ruff under the `TOOL-001` contract.
 
+### macOS sanitizer startup timeout
+
+On macOS 26.5.2 arm64 with Apple Clang 17, the plain doctor probe passed
+while the sanitized empty program stalled before `main`. Sampling showed
+ASan re-entering initialization during a dyld allocation. If you reproduce
+this symptom, test a separate LLVM installation first. Homebrew LLVM 23.1.8
+passed with the same flags and 15-second limit.
+
+After `./setup_venv.sh`, install `llvm` with Homebrew if needed. Try the
+alternate compiler for one command before selecting it for this checkout:
+
+```sh
+PATH="$(brew --prefix llvm)/bin:$PATH" ./invenv.sh python -m tools.project_check doctor
+```
+
+Check that doctor reports the expected compiler and both probes pass. If
+`.venv/bin/clang` is unused, make the selection persist for wrapper commands:
+
+```sh
+ln -s "$(brew --prefix llvm)/bin/clang" .venv/bin/clang
+./invenv.sh python -m tools.project_check doctor
+./invenv.sh pytest -ra
+```
+
+The link is local to this virtual environment. Recreate it after rebuilding
+the environment if still needed. To undo, verify its target with
+`readlink .venv/bin/clang` and unlink only the link you created. Shells
+outside the environment still use their normal compiler.
+
 **DOC-001.** TASKS owns status. The board command reads the foundation
 and active tables, prints Ready work, and detects unknown IDs, cycles,
 duplicates, premature readiness or closure, stale blocked roll-ups and

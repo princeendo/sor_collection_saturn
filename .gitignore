@@ -43,6 +43,9 @@
 *.flac
 *.mp3
 *.mp4
+*.mov
+*.mkv
+*.webm
 *.xdelta
 *.bps
 *.ips

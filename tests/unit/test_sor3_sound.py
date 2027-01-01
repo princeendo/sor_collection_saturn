@@ -178,6 +178,8 @@ def test_a_tool_is_built_again_when_a_source_changed(tmp_path: Path) -> None:
     exe.with_name("a.sources").unlink()  # built before the check
     bgm.build_tool(exe, [source], str(tool))
     assert log.read_text() == "\n\n\n"
+    bgm.build_tool(exe, [source], "sh", str(tool))
+    assert log.read_text() == "\n\n\n\n"
 
 
 def notes(period: int, passes: int, move: int) -> list[tuple[int, int, int]]:

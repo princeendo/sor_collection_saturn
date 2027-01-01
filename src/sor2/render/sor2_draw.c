@@ -136,7 +136,7 @@ uint16_t sor2_draw_sprites(const sor2_sprite_words_t *w, bool h40, uint16_t srca
 #endif
                 if (line_n[y] < 20u) {
                     line_n[y]++;
-                    const uint32_t room = line_px[y] < WIDTH ? WIDTH - line_px[y] : 0u;
+                    const uint32_t room = line_px[y] < WIDTH ? (uint32_t)WIDTH - line_px[y] : 0u;
                     k = wd < room ? wd : room;
                     line_px[y] = (uint16_t)(line_px[y] + k);
                 }

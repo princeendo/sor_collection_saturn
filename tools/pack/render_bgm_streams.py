@@ -69,8 +69,10 @@ ONESHOT_SILENCE = 15.0  # the log must run this long past it, ending silent
 
 def build_tool(exe: Path, sources: Sequence[Path], *command: str) -> None:
     """Run ``command`` for ``exe`` unless its ``.sources`` file has the SHA-256 of
-    ``sources``. Dates would not do: several checkouts share the default --work."""
-    digest = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(sources)))
+    ``sources`` and the command. Several checkouts share the default --work."""
+    digest = hashlib.sha256(json.dumps(command).encode())
+    for source in sorted(sources):
+        digest.update(hashlib.sha256(source.read_bytes()).digest())
     stamp = exe.with_name(exe.name + ".sources")
     if exe.exists() and stamp.exists() and stamp.read_text() == digest.hexdigest():
         return
@@ -100,13 +102,26 @@ def tools_dir(work: Path) -> Path:
     build_tool(out / "sor3_sound_log", [log, *core], *c, str(log), str(mdrt / "m68k.c"))
     psg = REPO / "src/audio/sn76489.c"
     psg_o = out / "sn76489.o"
-    build_tool(psg_o, [psg, psg.with_suffix(".h")], *c, "-c", str(psg))
+    # Compile as C with the same driver that links the renderer. On macOS
+    # clang and clang++ on PATH can select different deployment targets.
+    cxx = "clang++"
+    build_tool(
+        psg_o,
+        [psg, psg.with_suffix(".h")],
+        cxx,
+        "-x",
+        "c",
+        "-std=c11",
+        "-O2",
+        "-c",
+        str(psg),
+    )
     render = REPO / "tools/audio/render_stream.cpp"
     chips = (str(ymfm / f"ymfm_{n}.cpp") for n in ("opn", "adpcm", "ssg"))
     build_tool(
         out / "render_stream",
         [render, psg, psg.with_suffix(".h"), *ymfm.iterdir()],
-        *("clang++", "-std=c++17", "-O2", f"-I{ymfm}", f"-I{psg.parent}"),
+        *(cxx, "-std=c++17", "-O2", f"-I{ymfm}", f"-I{psg.parent}"),
         *(str(render), *chips, str(psg_o)),
     )
     return out

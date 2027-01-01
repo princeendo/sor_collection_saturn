@@ -342,7 +342,7 @@ void sor1_scene_step(void) {
     case 0:
         sor1_w8(0xFFFA78u, 1u);
         if (by_language(1u, 0u) != 0u) sor1_w8(0xFFFA7Au, 1u);
-        /* fall through */
+        __attribute__((fallthrough));
     case 42:
         bits_clear(0xFFB84Bu, 0x40u);
         bits_clear(0xFFB8CBu, 0x40u);
