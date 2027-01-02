@@ -10,7 +10,25 @@ enum {
     TILES_NOW = 0xFFF4EA, /* of the five a VBlank */
     TILE = 32,
     PIECE = 2048,
+    CODES = 0xFFF800,     /* a word for each 8 bits that a stream's next code can begin with */
 };
+
+/* The original unpacks a stream's code table here first. Nothing in C needs it, but bosses count
+ * on from what the last stream left ($01A1BA). A word that no code begins stays as it was. */
+static void code_table(uint32_t src) {
+    const uint8_t *from = sor3_stream_table(src);
+    uint32_t pixel = 0u;
+    for (uint32_t row = *from++; row != 0xFFu; row = *from++) {
+        if (row >= 0x80u) { /* the pixel of the rows that follow */
+            pixel = row & 0xFu;
+            continue;
+        }
+        const uint32_t bits = row & 0xFu;
+        const uint16_t cell = (uint16_t)(bits << 8 | (row & 0x70u) | pixel);
+        uint32_t to = CODES + ((uint32_t)*from++ << (9u - bits));
+        for (uint32_t n = 1u << (8u - bits); n != 0u; n--, to += 2u) sor3_w16(to, cell);
+    }
+}
 
 /* @routine $001452
  * @inside $00149C
@@ -21,6 +39,7 @@ enum {
  * A Nemesis stream's tiles to the VDP, at the address set before. */
 void sor3_nemesis_vdp(uint32_t src) {
     const uint32_t size = sor3_stream_size(src);
+    code_table(src);
     for (uint32_t at = 0u; at < size; at += PIECE) {
         const uint32_t n = size - at < PIECE ? size - at : PIECE;
         sor3_dev_tiles(sor3_stream(src, at, n), n);
@@ -33,6 +52,7 @@ void sor3_nemesis_vdp(uint32_t src) {
  * A Nemesis stream's tiles to work RAM. */
 void sor3_nemesis(uint32_t src, uint32_t dst) {
     const uint32_t size = sor3_stream_size(src);
+    code_table(src);
     for (uint32_t at = 0u; at < size; at += PIECE) {
         const uint32_t n = size - at < PIECE ? size - at : PIECE;
         memcpy(&g_wram[(dst + at) & 0xFFFFu], sor3_stream(src, at, n), n);
@@ -84,6 +104,7 @@ void sor3_queue_add(uint16_t list) {
 void sor3_queue_start(void) {
     if (sor3_r32(STREAM) == 0u || sor3_r16(TILES_LEFT) != 0u) return;
     sor3_w16(TILES_LEFT, (uint16_t)(sor3_stream_size(sor3_r32(STREAM)) / TILE));
+    code_table(sor3_r32(STREAM));
 }
 
 /* @routine $0017CC

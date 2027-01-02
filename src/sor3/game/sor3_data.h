@@ -36,5 +36,7 @@ const uint8_t *sor3_data_missing(uint32_t addr, uint32_t len);
  * the caller's word is still to be added to each word. */
 uint32_t sor3_stream_size(uint32_t addr);
 const uint8_t *sor3_stream(uint32_t addr, uint32_t offset, uint32_t len);
+/* A Nemesis stream's code table as the cartridge has it, packed, to its $FF. Good as long. */
+const uint8_t *sor3_stream_table(uint32_t addr);
 
 #endif /* SOR3_DATA_H */

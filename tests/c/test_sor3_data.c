@@ -1,14 +1,16 @@
 /* Host test of SoR3's data access (M4.2d): src/sor3/game/sor3_{data,packs,late}.c.
  * argv: "list" PACK...  opens the packs and prints each span of the list; then reads lines
  *                       "ADDRESS LENGTH" and prints whether the bytes are the made-up cartridge's.
- *       "late" FILE     no pack: every read through the slots, against FILE (a *_ALL.PAK). */
+ *       "late" FILE     no pack: every read through the slots, against FILE (a *_ALL.PAK).
+ *       "codes" HOW STREAM FILE  a Nemesis stream through an unpacker (sor3_sys_b001.c): "ram",
+ *                       "vdp" or "queue"; prints what is then at $FFF800-$FFF9FF, $5A before. */
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define SOR3_DATA_ITSELF
-#include "sor3_game.h"
+#include "sor3_b001.h"
 #include "sor3_packs.h"
 
 uint8_t g_wram[0x10000];
@@ -27,6 +29,9 @@ void sor3_late_read(uint32_t sector, uint8_t *to) {
     const size_t at = (size_t)sector * 2048u;
     if (at < s_size) memcpy(to, s_file + at, s_size - at < 4096u ? s_size - at : 4096u);
 }
+
+void sor3_dev_write(uint32_t addr, uint32_t value, uint8_t size) { (void)addr, (void)value, (void)size; }
+void sor3_dev_tiles(const uint8_t *from, uint32_t size) { (void)from, (void)size; }
 
 static uint8_t *load(const char *path, size_t *size) {
     FILE *f = fopen(path, "rb");
@@ -96,7 +101,29 @@ static int late(void) {
 static int late(void) { return s_file == NULL || s_size == 0u; }
 #endif
 
+static int codes(const char *how, uint32_t stream, const char *file) {
+    uint8_t *const blob = load(file, &s_size);
+#if defined(SOR3_LATE_READS)
+    static uint8_t slots[SOR3_LATE_SLOTS * SOR3_LATE_SLOT_BYTES];
+    sor3_late_slots = slots;
+    s_file = blob;
+    (void)sor3_data(stream - 2048u, 1u); /* this slot ends with the stream's sector */
+#else
+    if (!sor3_pack_open(blob, (uint32_t)s_size)) return 3;
+#endif
+    if (setjmp(s_out) != 0) return 5;
+    memset(&g_wram[0xF800], 0x5A, 0x200u);
+    if (strcmp(how, "ram") == 0) sor3_nemesis(stream, 0xFF0000u);
+    if (strcmp(how, "vdp") == 0) sor3_nemesis_vdp(stream);
+    if (strcmp(how, "queue") == 0) {
+        sor3_w32(0xFFF490u, stream);
+        sor3_queue_start();
+    }
+    return fwrite(&g_wram[0xF800], 1u, 0x200u, stdout) == 0x200u ? 0 : 6;
+}
+
 int main(int argc, char **argv) {
+    if (argc == 5 && strcmp(argv[1], "codes") == 0) return codes(argv[2], (uint32_t)strtoul(argv[3], NULL, 0), argv[4]);
     if (argc == 3 && strcmp(argv[1], "late") == 0) {
         s_file = load(argv[2], &s_size);
         return late();

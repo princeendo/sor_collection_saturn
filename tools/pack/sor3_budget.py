@@ -766,7 +766,7 @@ NOTE = [
 class Section:
     """What a place needs in memory beside the players and the core, in bytes."""
 
-    load: int  # streams unpacked while it is set up, unpacked size
+    load: int  # streams unpacked while it is set up, unpacked, with their code tables
     play: int  # streams unpacked during play
     moving: int  # other art sent by DMA (weapons, water, signs)
     data: int  # plain data read there: object lists, palettes, block maps
@@ -1411,6 +1411,13 @@ def edition(
                 to = moved if how != "lent" else borrowed_art
                 to[use.place].append((use.source, use.source + use.length))
     sizes = {x: n for x in streams if (n := unpacked(rom, x)) is not None}
+    # A Nemesis stream's code table is an entry of its own in the pack (M4.2e-nemesis).
+    tables_of = {x: len(nemesis.code_table(rom, x[1])) for x in sizes if x[0] == "nem"}
+
+    def held(some: Sequence[Stream]) -> tuple[int, int]:
+        """The bytes and entries of these streams in a pack."""
+        beside = [tables_of[x] for x in some if x in tables_of]
+        return sum(sizes[x][1] for x in some) + sum(beside), len(some) + len(beside)
 
     there: dict[int, set[int]] = defaultdict(set)
     live: dict[int, set[int]] = defaultdict(set)
@@ -1550,13 +1557,11 @@ def edition(
         data = without(merge([*near(used), *wide]), merge([*packs, *dma]))
         if not (here or own or dma or data):
             continue
-        part = Section(
-            sum(sizes[x][1] for x in here if x not in during),
-            sum(sizes[x][1] for x in during),
-            *(size(dma), size(data), size(frames), art),
-        )
+        load, in_load = held([x for x in here if x not in during])
+        play, in_play = held(during)
+        part = Section(load, play, size(dma), size(data), size(frames), art)
         other = len(art) + len(frames) + len(dma)
-        part.entries = len(here) - len(during), len(during), len(data), other
+        part.entries = in_load, in_play, len(data), other
         sections[label] = part
         row: dict[str, Any] = {
             "load": part.load,

@@ -129,7 +129,7 @@ def row(load: int, play: int, plain: int, **more: Any) -> dict[str, Any]:
     return {**figures, "sum": load + room + after, "sum_in_play": after, **more}
 
 
-# Written out by hand: a tile is 32 B, the map 8.
+# Written out by hand: a tile is 32 B and its code table 1, the map 8.
 BUDGET = {
     "core": {"bytes": 4 + 16 + 8 + 180 + 1024 + 40, "with_index": 1400},
     "songs": {"bytes": 80, "with_index": 130},
@@ -142,12 +142,12 @@ BUDGET = {
     "whole_file": 0x200000 + 4096 + 2048,
     "in_no_pack": 8,
     "places": {
-        "0.0": row(40, 32, 80 + 10 + 3),
+        "0.0": row(41, 33, 80 + 10 + 3),
         "2.2": row(
-            *(32, 32, 32 + 9 + 2),
+            *(33, 33, 32 + 9 + 2),
             two_steps={"first": 4096, "second": 4096, "in_play": 6144},
         ),
-        "mode 1C": row(32, 0, 9),
+        "mode 1C": row(33, 0, 9),
         "6.0": row(0, 0, 4),
     },
     "free_with_the_next_section": [[26624 - 6 * 2048, "2.2", "0.0"]],
@@ -279,8 +279,11 @@ def test_what_goes_into_which_pack(roms: dict[str, bytes]) -> None:
     ids += [0x1220 | p for p in (FIRST, SET_UP, PLAIN, PLAY)]
     assert [*packs] == [*ids, 0x31C0 | SET_UP, 0x31C0 | PLAIN]  # and none for 6.0
     assert all((whole.data_offset + at) % 2048 == 0 for _, _, at, _ in whole.index)
-    assert [e[:2] for e in packs[0x1001].index] == [(0x1000, 16), (0x1400, 8)]
-    assert packs[0x1001].data == nemesis.unpack(NEM, 0)[0] + b"\x12\x34" * 4
+    # The tile, its code table two bytes on, and a map.
+    rows = [(0x1000, 16), (0x1002, 1), (0x1400, 8)]
+    assert [e[:2] for e in packs[0x1001].index] == rows
+    tile = nemesis.unpack(NEM, 0)[0]
+    assert packs[0x1001].data == tile + b"\xff\0\0\0" + b"\x12\x34" * 4
     # Art and animations that overlap are one span.
     assert [e[:2] for e in packs[0x1002].index] == [
         (0x200, 80),
@@ -289,6 +292,21 @@ def test_what_goes_into_which_pack(roms: dict[str, bytes]) -> None:
     ]
     assert [e[:2] for e in packs[0x1220].index] == [(0x603, 2)]
     assert [e[:2] for e in packs[0x31C2].index] == [(0x400, 9)]  # no art on a screen
+
+
+def test_a_code_table_over_a_late_read_stops_the_packer(
+    roms: dict[str, bytes],
+) -> None:
+    """Also of a stream in no place, which is in the file for late reads only."""
+    rom, layout = bytearray(roms["us"]), made_up(roms)
+    for length in (pack_sor3.TABLE_MAX, pack_sor3.TABLE_MAX + 1):
+        long = NEM[:2] + b"\x80" * (length - 1) + NEM[2:]
+        rom[0x1300 : 0x1300 + len(long)] = long
+        if length == pack_sor3.TABLE_MAX:
+            pack_sor3.whole_file(bytes(rom), layout, "us")
+            continue
+        with pytest.raises(ValueError, match="001300: a code table of 161 B"):
+            pack_sor3.whole_file(bytes(rom), layout, "us")
 
 
 def test_place_ids() -> None:
@@ -403,6 +421,10 @@ def flip(entries: list[spak.Entry]) -> list[spak.Entry]:
     return [spak.Entry(e.address, e.rom_bytes, wrong), *entries[1:]]
 
 
+def other_table(entries: list[spak.Entry]) -> list[spak.Entry]:
+    return [entries[0], spak.Entry(0x1002, 1, b"\xfe"), *entries[2:]]
+
+
 def grow(entries: list[spak.Entry]) -> list[spak.Entry]:
     return [*entries, spak.Entry(0x700, 2048, bytes(2048))]
 
@@ -415,10 +437,26 @@ def grow(entries: list[spak.Entry]) -> list[spak.Entry]:
         (0x1001, flip, "pack 1001: stream 001000 is not what the cartridge unpacks"),
         (0x1002, lambda e: e[1:], "pack 1002: 000200+80 missing"),
         (0x1001, lambda e: e[1:], "pack 1001: stream 001000 missing"),
+        (
+            0x1001,
+            other_table,
+            "pack 1001: stream 001002 is not what the cartridge unpacks",
+        ),
+        (
+            0x1001,
+            lambda e: [e[0], spak.Entry(0x1002, 0, b"\xff"), *e[2:]],
+            "pack 1001: stream 001002 is not what the cartridge unpacks",
+        ),
+        (
+            0x1001,
+            lambda e: [e[0], spak.Entry(0x1002, 2, b"\xff"), *e[2:]],
+            "pack 1001: stream 001002 is not what the cartridge unpacks",
+        ),
+        (0x1001, lambda e: [e[0], *e[2:]], "pack 1001: stream 001002 missing"),
         (CORE, lambda e: e[1:], "000004+4 is in no pack and no list"),
         (0x0106, grow, "too large: 0106: 4,096 B in whole sectors, 2,048 B there"),
         (0x0106, grow, "Axel: 2,122 B, 74 in the budget"),
-        (0x1002, grow, "0.0 in play: with index 2,320 B, 625 in the budget"),
+        (0x1002, grow, "0.0 in play: with index 2,337 B, 626 in the budget"),
         (0x1222, grow, "0.0 ahead in 2.2: 12,288 B free, 14,336 in the budget"),
     ],
 )
@@ -458,7 +496,7 @@ def test_the_check_finds_lost_and_foreign_files_and_packs(
     files["US.PAK"] = spak.build(spak.KIND_SOR3, 0, fewer, 2048, 2048)
     problems = check(files, mine, layout)
     assert "US.PAK: pack 1003 missing" in problems
-    assert "US.PAK: 0.0 streams in play: 0 B, 32 in the budget" in problems
+    assert "US.PAK: 0.0 streams in play: 0 B, 33 in the budget" in problems
 
 
 def test_the_check_finds_a_damaged_index_inside_the_file(
