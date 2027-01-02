@@ -18,7 +18,7 @@
  * @mutant s/sor2_w8(p + 3u, sor2_r8(STAGE + 1u));/sor2_w8(p + 3u, sor2_r8(STAGE));/
  * @mutant s/sor2_w8(p + 9u, 0u);/sor2_w8(p + 9u, 1u);/
  * @mutant s/if (e == TABLE_ENTRIES) return;/if (e == TABLE_ENTRIES - 1u) return;/
- * @mutant s/sor2_w16(p + 10u, sor2_r16(self + OBJ_KOS));/sor2_w16(p + 10u, sor2_r16(self + OBJ_PLACE + 2u));/
+ * @mutant s/sor2_w16(p + 10u, sor2_r16(self + OBJ_KOS));/sor2_w16(p + 10u, sor2_r16(self + OBJ_KOS + 2u));/
  * @mutant s/sor2_w8(p + 8u, sor2_r8(TABLE_6B));/sor2_w8(p + 8u, 0u);/
  * @mutant s/sor2_w8(p + 4u, sor2_r8(self + OBJ_KIND + 1u));/sor2_w8(p + 4u, sor2_r8(self + OBJ_KIND));/
  */
