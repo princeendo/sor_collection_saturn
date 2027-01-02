@@ -2372,3 +2372,10 @@ The native game halted there, so no Japanese game could be finished. Three whole
 **Rule:** "Japan only" in a coverage list means reachable. It is not closed until the code is lifted and a route in that region runs it.
 **Rule for builds:** a route build may use 32 KiB more of High WRAM than the shipping one. Link the shipping build too: this change first broke only that one.
 **Not covered:** a console. Record: [m2.3-jp-throw.md](../research/m2.3-jp-throw.md).
+
+## D-176 — *SoR3*'s packs carry each Nemesis stream's code table, because the game reads what the unpacker leaves (M4.2e-nemesis, 2027-01-02)
+
+**Confirmed (Host, all three cartridges).** The original builds a stream's code table at `$FFF800`–`$FFF9FF` and then uses the same block for other data: `$01A1BA` (Japan `$01AFF0`) counts on from a word of the last table, `$030F` in nine of the 22 recorded games, `$0201` in two.
+**Decision:** the packed table, at most 139 B, is an entry of its own at the stream's address + 2. Only the bytes that the game reads would have been smaller, but nobody can show which these are. The packs grow by 73 to 75 KB an edition and every one still fits.
+**Rule:** an unpacker's work area is part of what it leaves. Before it is waived in a comparison, look for everything else that reads the block.
+**Not covered:** a Saturn. Record: [m4.2e-nemesis.md](../research/m4.2e-nemesis.md).

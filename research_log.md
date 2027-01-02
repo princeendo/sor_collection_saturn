@@ -1,5 +1,12 @@
 # Research Log
 
+## 2027-01-02 — M4.2e-nemesis: the table that *SoR3*'s unpacker leaves (Host)
+
+- [Record](research/m4.2e-nemesis.md), D-176. Each Nemesis stream's packed code table is now in the packs, at the stream's address + 2, and the C unpacks it to `$FFF800` as the original does. The cheaper way, only the bytes that the game reads, was dropped: nobody can show which these are.
+- Equal to the cartridge's own code for every stream of the three editions, both unpackers and the queue, from packs and by late reads, and at all 8,300 tables of the 22 recorded games. Batch 1 passes in three editions with 47 mutants.
+- `US.PAK` and `EU.PAK` 6,612,452 B, `JP.PAK` 6,839,544 B; the late-read files are the same bytes. The budget was measured again. Open: a Saturn.
+- Storage: the trial packs, recordings and the size build were scratch and are deleted; the packs can be made again in a minute.
+
 ## 2027-01-01 — M2.3-jp-throw: the Japanese *SoR2* stopped at its last boss (Host, Emulator)
 
 - [Record](research/m2.3-jp-throw.md), D-174. On a Japanese console only, the last boss throws a small object before he gets up; its three routines were listed as "Japan only" and never lifted, so every Japanese game halted there (`$01EE12`). Lifted. The three whole-game routes that halted when they were played on now pass through the ending, and a new kept route plays from Stage 8 to the demo.
