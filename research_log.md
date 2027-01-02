@@ -1,5 +1,33 @@
 # Research Log
 
+## 2027-01-01 — M2.3-jp-throw: the Japanese *SoR2* stopped at its last boss (Host, Emulator)
+
+- [Record](research/m2.3-jp-throw.md), D-174. On a Japanese console only, the last boss throws a small object before he gets up; its three routines were listed as "Japan only" and never lifted, so every Japanese game halted there (`$01EE12`). Lifted. The three whole-game routes that halted when they were played on now pass through the ending, and a new kept route plays from Stage 8 to the demo.
+- Both cartridges' code compared: nothing else is missing in Japan or Europe. A second kept route runs two Japan-only pieces that no route ran (the counts on the paused game, the name SAMMY after a game over).
+- Mednafen, Japan, `none`, Streamed, stopped with the object in the air: picture equal, work RAM as the host's, 0 lists dropped. In review: the whole fight, the ending and the credits into the demo, with and without the 4 MiB cartridge, pictures equal.
+- Review round 6: Europe's last boss played on the host and in Mednafen, picture equal; its route `eu-stage8` is kept.
+- Review round 1: the object does not bounce (the texts and a comment said so; the code was right).
+- The new code first broke the link of the shipping build, and the route build did not show it. `sor2_flow_area.c` is compiled for size now (3,520 B free). Open: a console.
+- Storage: both disc builds, the emulator run, the packs and the host runs of this task were deleted; nothing was archived.
+
+## 2027-01-01 — Kit `SOR-M23B`: *SoR2* with the demo-halt repairs, and the span bench (Host, Emulator)
+
+- Built from `08da7bff` (`SOR1_PACKS=1 SOR2_PACKS=1 AUDIO_DIR=local/m33-audio sh saturn/disc/build_collection.sh`), staged in `build/hardware-m23b-sor2/` ([sign-off](research/m2.3b-hardware-signoff.md)); a copy is on the homelab. It boots to the shelf on both cart settings in Mednafen; the checks of its own image went no further.
+- `SPANBENCH` is byte for byte the image Mednafen ran on 2026-12-31 (BIN `eee3db48…20036b`).
+- Next: Colin's run. Japan's last boss (`M2.3-jp-throw`) is not on it.
+
+## 2027-01-01 — Storage: an overtaken kit and song-test results leave the Mac (Host)
+
+- Deleted from this Mac at Colin's word, after all files matched the homelab's by SHA-256: `build/hardware-m23-sor2` (34 files, 844 MB; archive folder `...-2026-12-23-m23-hardware-test`) and
+  `local/m31c-songs`, `local/m31c-songs2`, `local/m23-songs`, `local/m23-songs-r2` (1,354 files, 155 MB; in `shared-local/local/`). To restore, copy them back from there. Keep the archive's copies: they are the only ones now.
+- Also deleted: the old build folder `build/m23v-1p-air-44159.GvVK80` (69 MB).
+
+## 2026-12-31 — M2.3-demo-halt: *SoR2* stopped at its own demo (Host, Emulator)
+
+- [Record](research/m2.3-demo-halt.md), D-173. Launched and left alone, `SOR2.BIN` halted at frame 5,195: the demo names its player, Axel, and sends his tiles in the same frame, and the residency rule answered the miss with a read over the next frames. It now reads at once.
+- Mednafen: USA, both cart settings in Streamed, `none` in Synthesized; Host: every edition, and the demo after a game over in Stage 1 without Axel, and a join while objects are read. A second fault, found in review: after a game over in Stage 2 to 8 the next demo or new game halted (`$1BBE80`, read before the stage word is written); `COMMON.PAK` holds that stream now. The host run had not seen it because it brought the packs up to date before the VBlank handler, the Saturn after it. It has the Saturn's order now, and seven more routes. *SoR1*, left alone for three demos, passes.
+- The demo then equals the reference on the host at every tick, and in Mednafen in picture and work RAM. Open: a console, and a new kit (the program has had the fault since 2026-12-09).
+
 ## 2026-12-31 — M4.2d-harness: how a lifted *SoR3* function is checked (Host)
 
 - [Record](research/m4.2d-harness.md), [guide for authors](docs/m4.2-lifting-guide.md). Batch 1 and one file each of batches 2, 11, 14 and 22 pass in all editions: 69 rows, 1,169 instructions, 681,886 replays, 162 mutants rejected (after round 12).

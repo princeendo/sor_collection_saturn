@@ -560,11 +560,6 @@ The object of kind `$92` at `$FFEC80` is taken to state 2 (`$1438A`), whose fiel
 30 further runs of 3.2 did not fault. Open: whether a game played from the start gets there.
 - **For `M4.2`:** the lifted C must keep the slots side by side as the cartridge has them, and a fault here in a comparison run is not a fault of the port by itself.
 
-## *SoR2* halts when its demo begins (found in M4.2a-image, 2026-12-31)
-
-Confirmed (Saturn emulator, `none`, USA, Streamed): with nothing pressed after the launch, `SOR2.BIN` stops at frame 5,195, where the title gives way to the demo (mode `$08`), with `no pack holds $084CD0 (1056)` on the halt screen: a read of 1,056 B. Four of four runs, in the program as it ships and with an input script, before and after M4.2a.
-`sor2_layout.json` has `084CD0+2` in the core pack. Not known: which routine asks, the other editions and audio mode, a console. In work as `M2.3-demo-halt`.
-
 ## *SoR3*'s larger image on a console (M4.2a-image, 2026-12-31)
 
 Staging 847,872 B takes 3.6 s in Mednafen, 649,584 B 2.8 s. How long a console or a Satiator takes, and that the switch works there with an image this large, is open: for the first console kit with a real `SOR3.BIN`.
@@ -577,6 +572,24 @@ Open too, for `M4.3`: *SoR3* must have stopped its sound driver and its reads be
 - **To settle by the next console kit:** `S` on a console. If it is 10% slower there (256), `L` may be 51 at most; it was 49.7 in `hwcost`. The bench is ready ([text](../saturn/spanbench/README.md)). If it shows a miss, ask Colin.
 - **For the lift:** use the search that was timed, now `src/sor3/game/sor3_data.c` (the bench builds that file, and is the same byte for byte), over one aligned list of 12 B entries. Never `sat_spak_lookup_range`, *SoR2*'s way: in the same bench it took 404 cycles, 381 to 390 inline, a clear miss (two reviewers' runs, not kept). Any other lookup is timed in this bench first and must stay within 258. Where it lies matters a little (a reviewer's runs, round 5 and 6, not kept): four other links gave 232 to 233, five made so that the lookup's code, its variables, its page table and the list fall on the same cache sets gave 231 to 255. Keep the lookup's variables together in one line and off its code's sets (address bits 4 to 9).
 - **Open:** how often the game's other code pushes the lookup's 17 lines out of the cache. A search with none of them there costs about 110 cycles more (Modelled); the gate leaves that out by its own definition. The first native slice (`M4.3-emulator`) shows whole frames.
+
+## SoR2's attract demo on the console (M2.3-demo-halt, 2026-12-31)
+
+The demo's start is black for about 3.5 s in Mednafen without the cartridge (1.4 s with it), the original's for 0.27 s.
+Unknown: the time on a console's drive, and that the demo plays there at all: the program has had the fault since 2026-12-09.
+A second player who joins just while the next section's objects are read, and picks a character who is not loaded, holds the lit picture for one frame: 0.95 s with Skate and 1.25 s with Max in Mednafen without the cartridge (0.2 and 0.3 s with it), at the one moment tried. Picking a character who is not loaded at the continue screen does the same: about 1 s without the cartridge (`jp-pause-select`, frame 7,417). Unknown on a console.
+Check with the next kit: launch *SoR2* and touch nothing for two demos; lose a game in Stage 2 or later twice, once waiting for the demo and once starting a new game before the demo comes.
+
+## *SoR2* in Japan: a dead byte stops one comparison (M2.3-jp-throw, 2027-01-01)
+
+`2p-ab-brawl`, then its last third twice more, stops in Japan at tick 151,310: `$FFFC38`, the D7 that a fade saves, is `$02` in the reference and `$18` native (Host; the same before the task). Nothing reads it before it is written again (D-121), so the game is right; which caller's D7 is not modelled is open.
+
+Japan's *SoR2* shows two numbers of a player who presses A on the paused game (`$0078E6`): the enemies he has beaten since his last join or continue and since the character select, each times 100 (Host: two reviewers' runs of the reference; a continue clears the first only). On the Saturn the collection's pause menu hides that, but for the case below. Whether the menu should show the two numbers in the Japanese edition is Colin's to decide.
+
+## *SoR2*: paused without the menu after a time over (M2.3-pause-timeover, 2027-01-01)
+
+A Start during the 121 frames of the time over (`$007986`) opens the collection's pause menu. Resumed before they end, the game's pause flag `$FFFC3F` stays set, because no paused frame runs to clear it; when they end the game is paused with no menu, until another Start; L + R + Start should still return to the shelf (read from the code). Shown by a reviewer in Mednafen with the USA's cartridge, the clock run down in play (Start at tick 21,951 and 21,971; at 22,200 the picture is the host's, PAUSE and no menu), and on the host with Japan's. The original keeps the flag too; only the missing menu is ours.
+Unknown: Europe (the code is shared), and whether *SoR1*'s menu, which has its own flag, does it too.
 
 ## *SoR3*'s lift: what the queue leaves open (M4.2c-queue, 2026-12-31)
 

@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
+
 from tools.pack import sor2_residency as rz
+from tools.pack import spak
+
+REPO = Path(__file__).resolve().parents[2]
 
 REGS_ON = "0464" + "00" * 22  # VDP register 1 = $64: display on
 REGS_OFF = "0424" + "00" * 22
@@ -158,3 +165,45 @@ def test_c_section_table_matches_layout() -> None:
             for sec, objs in st["sections"].items()
         )
         assert arrays.get(st["stage"], []) == want, st["stage"]
+
+
+def test_a_miss_loads_its_pack_at_once(tmp_path: Path) -> None:
+    """tests/c/test_sor2_residency.c: the attract demo's set-up names its players
+    and their art is sent in the same frame, so the read over frames that the pack
+    would get in play comes too late (M2.3-demo-halt)."""
+    compiler = shutil.which("clang") or shutil.which("cc")
+    if compiler is None:
+        pytest.skip("C compiler not available")
+    names = "MENU COMMON STG1 STG2 STG3 STG4 STG5 STG6 STG7 STG8 OBJ1 OBJ2 OBJ3 OBJ4"
+    names += " OBJ5 OBJ6 OBJ7 P_MAX P_AXEL P_BLAZE P_SKATE ENDING"
+    kinds = {"P": spak.KIND_PLAYER, "O": spak.KIND_OBJECT}
+    first_words = []
+    for p, name in enumerate(names.split(), 1):
+        entry = spak.Entry(p << 16, 1056, bytes([p]) * 1056)
+        # enough more that a check of the pack's CRC takes several updates
+        more = spak.Entry((p << 16) + 0x1000, 6144, bytes(6144))
+        first_words.append(spak.Entry(p << 16, 2, bytes([p]) * 2))
+        kind = kinds.get(name[0], spak.KIND_STAGE)
+        (tmp_path / f"{name}.PAK").write_bytes(spak.build(kind, 0, [entry, more]))
+    core = spak.build(spak.KIND_CORE, 0, first_words)
+    (tmp_path / "CORE_US.PAK").write_bytes(core)
+    src = REPO / "src"
+    exe = tmp_path / "test_sor2_residency"
+    subprocess.run(
+        [
+            *(compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O1"),
+            *("-fsanitize=address,undefined", "-fno-sanitize-recover=all"),
+            *(f"-I{src / d}" for d in ("common", "sor2/game", "sor2/render")),
+            f"-I{src / 'sor2/saturn'}",
+            str(REPO / "tests" / "c" / "test_sor2_residency.c"),
+            str(src / "sor2" / "saturn" / "sor2_residency.c"),
+            str(src / "sor2" / "game" / "sor2_data.c"),
+            str(src / "sor2" / "render" / "sor2_vdp_port.c"),
+            str(src / "common" / "sat_spak.c"),
+            str(src / "common" / "sat_crc32.c"),
+            *("-o", str(exe)),
+        ],
+        check=True,
+    )
+    run = subprocess.run([exe, tmp_path], capture_output=True, text=True, check=False)
+    assert run.returncode == 0, run.stdout + run.stderr

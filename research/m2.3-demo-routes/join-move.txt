@@ -1,0 +1,44 @@
+# M2.3-demo-halt: 1p-brawl (../m2.2a-routes, life held) to tick 8,500, with a
+# second player who joins at tick 6,975, presses right twice (the first press
+# does nothing) and picks
+# while Stage 1's next objects (OBJ2, asked for at 6,986) are still being read.
+900:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S 60:DR 60:R 60:DR 1:RC 14:R 1:RB
+20:R 1:RC 14:R 1:RB 8:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 1:RC 14:R 1:RB
+20:R 1:RC 14:R 1:RB 8:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 1:RC 14:R 1:RB
+20:R 1:RC 14:R 1:RB 68:R 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B
+4:- 4:B 4:- 8:R 4:- 4:R 1:RB 47:- 1:A 59:- 4:L 4:LB 4:L 4:LB 4:L 4:LB
+4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB
+8:R 1:A 59:- 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 1:A 59:- 4:R 4:- 4:R
+1:RB 47:- 1:A 59:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:-
+4:B 4:- 4:R 30:U 30:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 6:LB 6:L 6:LB
+6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 30:D 30:R 6:DB 6:D 6:DB 6:D 6:DB 6:D 6:DB
+6:D 6:DB 6:D 60:- 6:UB 6:U 6:UB 6:U 6:UB 6:U 6:UB 6:U 6:UB 6:U 4:R 4:-
+4:R 1:RB 47:- 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 30:D 34:R 4:- 4:R 1:RB
+47:- 4:R 4:- 4:R 1:RB 47:- 180:DR 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB
+6:R 300:DR 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 12:R 4:- 4:R 1:RB 47:- 4:R 4:-
+4:R 1:RB 47:- 60:DR 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB
+4:L 4:LB 4:L 1:A 59:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 30:D
+30:R 60:L 6:UB 6:U 6:UB 6:U 6:UB 6:U 6:UB 6:U 6:UB 6:U 1:RC 14:R 1:RB 20:R
+1:RC 14:R 1:RB 8:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:A 59:-
+6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:UB 6:U 6:UB 6:U 6:UB 6:U
+6:UB 6:U 6:UB 6:U 6:DB 6:D 6:DB 6:D 6:DB 6:D 6:DB 6:D 6:DB 6:D 6:LB 6:L
+6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:UB 6:U 6:UB 6:U 6:UB 6:U 6:UB 6:U
+6:UB 6:U 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 60:DR 60:R 1:A 59:- 60:R 1:RC
+14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 60:DR 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R
+1:A 59:- 60:DR 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 68:R 60:DR 4:B 4:- 4:B 4:-
+4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 6:LB 6:L 6:LB 6:L 6:LB
+6:L 6:LB 6:L 6:LB 6:L 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 66:R 4:B
+4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 8:R 4:- 4:R
+1:RB 47:- 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB
+4:L 1:A 59:- 1:A 59:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B
+4:- 4:B 4:- 4:R 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB
+4:L 4:LB 4:L 1:A 59:- 6:DB 6:D 6:DB 6:D 6:DB 6:D 6:DB 6:D 6:DB 6:D 4:R
+4:- 4:R 1:RB 2:- 6:-/S 6:- 4:-/R 6:- 4:-/R 6:- 8:-/S 5:- 4:R 4:- 4:R 1:RB
+47:- 60:UR 4:R 4:- 4:R 1:RB 47:- 4:R 4:- 4:R 1:RB 47:- 60:R 1:RC 14:R 1:RB
+20:R 1:RC 14:R 1:RB 128:R 60:UR 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 30:D 30:R
+6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:A 59:- 30:D 30:R 1:A 59:-
+30:U 30:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:RB 6:R 6:RB 6:R
+6:RB 6:R 6:RB 6:R 6:RB 6:R 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB 4:L 4:LB
+4:L 4:LB 4:L 4:LB 4:L 1:A 59:- 60:DR 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R
+6:RB 6:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 66:L 6:LB 6:L 6:LB 6:L
+6:LB 6:L 4:LB

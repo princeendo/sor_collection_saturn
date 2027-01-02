@@ -1,0 +1,103 @@
+{
+  "milestone": "M2.3-hardware",
+  "title": "SoR2 after the halt at its demo, and the SoR3 speed test",
+  "staged_date": "2027-01-01",
+  "source_commit": "08da7bff, M2.3-demo-halt (SoR2 no longer stops at its demo, after a game over or at a join)",
+  "kit_dir": "build/hardware-m23b-sor2/",
+  "signoff_record": "research/m2.3b-hardware-signoff.md",
+  "caveat": "SOR-M23B replaces SOR1-M33E and holds both games; SoR3 is a placeholder. Known and not mended here: Japan's SoR2 stops in the fight with the last boss, so play the USA edition. Satiator read times say nothing about a pressed CD's.",
+  "images": [
+    {
+      "folder": "SOR-M23B",
+      "starts_as": "the whole collection: SoR1 and SoR2 native, USA, Streamed, Smooth",
+      "build_setting": "none",
+      "bin_sha256": "fbb64bb939fdd27ebc501e86e6edc5a552b2578d74dec50ea35379cea4b6a2ec",
+      "cue_sha256": "edc7095979b3743b7f4d5ab45c5d5b47c1a72c46fd2ff501fc45dbfb00317829",
+      "game_bin_sha256": "e24082ff1c35132277ee15e42d903495384b8040a814f2dfaa5917f554a8bcc4",
+      "launcher_bin_sha256": "a916ac89ef4ffd80d2f5c965e73bf07419c8fa790524a1479a0b8d0cc8ab4413"
+    },
+    {
+      "folder": "SPANBENCH",
+      "starts_as": "one screen of figures: how fast SoR3's data can be read from the slower memory",
+      "build_setting": "none",
+      "bin_sha256": "eee3db48b7a40144e4f5135fb27e7d482e488ffbe690f2fd31c3a55bd320036b",
+      "cue_sha256": "c8fa58178fb7b6d6df6b6c6f2f6df5701d030977a945acfda10e5b9e4d047962"
+    }
+  ],
+  "groups": [
+    {
+      "label": "A",
+      "title": "SoR2 left alone and after a game over",
+      "checks": [
+        {
+          "number": 1,
+          "title": "SoR2 left alone",
+          "how": "Start SoR2 (EDITION USA, START AT TITLE, AUDIO STREAMED) and touch no button. After about a minute and a half its demo begins: Axel plays Stage 1. The earlier kits should stop there with an error screen; this one goes on. The picture is black for a few seconds before it. Wait for the second demo, about two minutes later.",
+          "image": "SOR-M23B",
+          "cart": "4 MiB cartridge"
+        },
+        {
+          "number": 2,
+          "title": "Game over past Stage 1, then the demo",
+          "how": "Lose a game in Stage 2 or later (START AT on the launch card can begin there) and touch nothing until the demo has come.",
+          "image": "SOR-M23B",
+          "cart": "4 MiB cartridge"
+        },
+        {
+          "number": 3,
+          "title": "Game over past Stage 1, then a new game",
+          "how": "Lose another game in Stage 2 or later and start a new game before the demo comes. The stage comes up and plays, with no error screen.",
+          "image": "SOR-M23B",
+          "cart": "4 MiB cartridge"
+        },
+        {
+          "number": 4,
+          "title": "The same without the cartridge",
+          "how": "Repeat checks 1 and 3.",
+          "image": "SOR-M23B",
+          "cart": "no cartridge"
+        }
+      ]
+    },
+    {
+      "label": "B",
+      "title": "Player 2 joins",
+      "checks": [
+        {
+          "number": 5,
+          "title": "Joins while the stage moves on",
+          "how": "Alone in Stage 1, walk right and press Start on pad 2 while the screen scrolls; pick Max. The picture may stand still once for up to about a second and a quarter (a third of a second with the cartridge); the music goes on. Note any longer stop or an error screen.",
+          "image": "SOR-M23B",
+          "cart": "no cartridge"
+        }
+      ]
+    },
+    {
+      "label": "C",
+      "title": "Nothing else has changed",
+      "checks": [
+        {
+          "number": 6,
+          "title": "A short look at both games",
+          "how": "Play Stage 1 of SoR2 and Round 1 of SoR1. L+R+Start goes back to the shelf each time. Scores and choices from before are still there.",
+          "image": "SOR-M23B",
+          "cart": "4 MiB cartridge"
+        }
+      ]
+    },
+    {
+      "label": "D",
+      "title": "The speed test for SoR3",
+      "checks": [
+        {
+          "number": 7,
+          "title": "Two photos",
+          "how": "Take the cartridge out, switch the console off and on, and start SPANBENCH from the Satiator menu. When the figures no longer change, take one photo of the whole screen, readable. Switch off and on, start it again and take a second photo. The emulator says S 232.70 and L 49.00; up to S 258 and L 50 is fast enough. A little more than the emulator is expected. If one is over its limit, or a line says OVF or NEG, nothing is broken: send the photos.",
+          "image": "SPANBENCH",
+          "cart": "no cartridge",
+          "tall": true
+        }
+      ]
+    }
+  ]
+}

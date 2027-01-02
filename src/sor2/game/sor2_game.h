@@ -1221,8 +1221,15 @@ void sor2_chain_place_x(uint32_t self, uint32_t part, uint16_t d);
 uint32_t sor2_chain_next_x(uint32_t self, uint32_t obj, uint16_t d);
 /* $01E33E: a hit probe of an object at its chain slot. */
 void sor2_chain_hit_probe(uint32_t self, uint32_t part);
-/* $01ED60: enemy kind $30, state $1E: moves itself into the first enemy object. */
-void sor2_kind48_move_up(uint32_t self);
+/* $01ED60: enemy kind $30, state $1E: moves itself into the first enemy object; D3.B. */
+uint8_t sor2_kind48_move_up_d3(uint32_t self, uint8_t d3);
+/* $01EE12: enemy kind $30 drops an object (Japan only). */
+sor2_slot_t sor2_kind48_drop(uint32_t self, uint32_t dx, uint32_t height, uint16_t anim, uint16_t state,
+                             uint32_t speed_x, uint32_t speed_y);
+/* $01EE56: place the object it drops. */
+void sor2_kind48_drop_place(uint32_t obj, uint32_t self, uint32_t dx, uint32_t height, uint16_t anim);
+/* $01EE8C: kind $30, state $20: the dropped object. */
+void sor2_kind48_dropped_state(uint32_t self);
 /* $00C656: a player throwing the weapon it carries. */
 void sor2_player_weapon_throw(uint32_t self);
 /* $01A624: enemy kind $20, state $2A: rising with the object it holds. */

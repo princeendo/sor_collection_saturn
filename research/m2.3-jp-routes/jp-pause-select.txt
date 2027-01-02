@@ -1,0 +1,8 @@
+# M2.3-jp-throw: two things only a Japanese console does that no other kept
+# route has: the name SAMMY on the select screen after a game over (the player
+# stands still in Stage 1 and loses every life, about tick 6750, then the
+# cursor goes round over every character) and the counts that A shows on the
+# paused game ($0078E6). One player, no life hold.
+300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S
+5340:- 12:S
+60:- 6:R 30:- 6:R 30:- 6:R 30:- 6:L 30:- 6:B 300:- 12:S 30:- 6:A 60:- 6:B 30:- 12:S 300:-

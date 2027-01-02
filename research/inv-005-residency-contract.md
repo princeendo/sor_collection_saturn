@@ -101,7 +101,7 @@ sees the same values.
 | Character select (mode `$18`) | `MENU`, `P_BLAZE`, `P_SKATE` | `P_MAX`, `P_AXEL` |
 | Leaving select | (next phase) | each slot takes its cursor's character, **copied** from the slot or region holding it |
 | Stage *n* or attract demo (mode `$14` or `$08`, stage word < 16) | `COMMON`, `STG<n>`, objects of the last object-showing section ≤ `$FC44` and of the next one | slot *k*: `P_<kind k>` when player *k*'s state < `$36` (in play or picking); otherwise kept |
-| Duel (mode `$20`, option in `$FC44` = 2(*n*−1)) | `MENU`, `STG1`, `STG<n>` | as in a stage |
+| Duel (mode `$20`, option in `$FC44` = 2(*n*−1)) | `MENU`, `STG1`, `STG<n>` (as built: `MENU`, `STG<n>`) | as in a stage |
 | Ending (stage word ≥ 16 after Stage 8 has been played) | `ENDING`, `MENU` | kept, not used |
 
 Why each row is what it is:
@@ -119,7 +119,8 @@ Why each row is what it is:
 - **Duel** reads stage *n*'s backdrop streams for option 2(*n*−1). This
   was checked on all 8 options, `$00`–`$0E`. Every Duel also unpacks
   `$1BBE80`, which only `STG1.PAK` holds, so Duel holds `STG1` too (worst
-  380,928 B with `STG3`).
+  380,928 B with `STG3`). As built, `MENU` has a copy (`M2.3-load`) and
+  `COMMON` holds it in place of `STG1` (`M2.3-demo-halt`), so Duel needs no `STG1`.
 - **Ending:** after the credits the game unpacks six streams that only
   `MENU` and `STG1` hold (`M2.2a` review), so `MENU` is resident with
   `ENDING`; its first read is 10,518 ticks after the ending starts.
@@ -181,7 +182,8 @@ Other phases, from the other routes:
   the display is off. The demo writes the players' kinds 3 ticks after its
   mode. A hook at the mode change would read `P_MAX` (kind 0) for nothing
   (157,696 B in this replay). The hook must run after the demo set-up
-  writes the kinds (`$0060D6`).
+  writes the kinds (`$0060D6`). (`M2.3-load` ran it at the mode change, and
+  the game halted there: [m2.3-demo-halt.md](m2.3-demo-halt.md), 2026-12-31.)
 - **Mid-stage join** (`p2-join`): player 2 presses Start at 2161, and the
   picker opens on Blaze, already in slot 2. The cursor moves to Skate at
   2273, and the first Skate art read is at 2340: **67 ticks**, all in live

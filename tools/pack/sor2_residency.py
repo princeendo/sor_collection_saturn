@@ -28,7 +28,7 @@ contract.md``):
   (``SELECT_REGION``), the other two in the player slots: select animates
   whichever character each cursor is on. Leaving select, each slot takes
   its cursor's character, copied from wherever it is;
-- Duel (mode $20): ``MENU``, ``STG1`` (the stream ``$1BBE80`` every Duel
+- Duel (mode $20): ``MENU`` (with the stream ``$1BBE80`` every Duel
   unpacks) and ``STG<n>`` for the stage option ($FC44 = 2 * (n - 1));
 - after Stage 8 has been played and the stage word passes it: ``ENDING``
   and ``MENU`` (the game unpacks menu streams after the ending);
@@ -269,11 +269,9 @@ class Rule:
             return "select", ["MENU", *SELECT_REGION]
         if st.mode == DUEL_MODE:
             # Option $FFFD12 = $00-$0E (in $FC44) is stage n = option / 2 + 1's
-            # backdrop; every Duel also unpacks $1BBE80, which only STG1 holds.
+            # backdrop; every Duel also unpacks $1BBE80, which MENU holds.
             n = st.section // 2 + 1
-            return f"duel {st.section:02X}", list(
-                dict.fromkeys(["MENU", "STG1", f"STG{n}"])
-            )
+            return f"duel {st.section:02X}", ["MENU", f"STG{n}"]
         if st.stage >= ENDING_STAGE_WORD and played_stage8:
             return "ending", ["ENDING", "MENU"]
         return "menus", ["MENU"]

@@ -1859,7 +1859,7 @@ machine (`tools/pack/sor2_residency.py`): 208,146 LZ and art accesses,
   the slots, two beside `MENU`).
 - **Duel:** option `$FC44` = 2(n−1) reads stage n's backdrop streams
   (all 8 options). Every Duel also reads `$1BBE80`, which only `STG1.PAK`
-  holds.
+  held then (now `MENU` and `COMMON`, D-173).
 - **Player 2 presence is its state word:** `$FC6A` is 4 in one-player games
   too. `$F000` < `$36` means in play; `$34` is the join picker, where
   `$F00C` follows the cursor.
@@ -2353,3 +2353,22 @@ for each row the harness knows its instructions in each edition, those that are 
 **Confirmed (Host).** What callers read can be found by running too: with one changed register spoilt after the return, the caller goes another way. In batch 2's first file this showed seven results that the author had missed.
 **Confirmed (Host).** A recorded state hides faults because bytes already have the value, or nothing changes during a frame wait. Running each replay again with other work RAM on both sides shows them: 13 wrong versions of the C in eleven rows had passed before and were refused then.
 **Not covered:** a jump target that neither the graph nor a route knows (the C stops there, but nothing says so before); whole games. Record: [m4.2d-harness.md](../research/m4.2d-harness.md).
+
+## D-173 — *SoR2*'s demo changes a player's character in a stage that is under way, and the packs came too late (M2.3-demo-halt, 2026-12-31)
+
+**Confirmed (Host and Saturn emulator).** The attract demo's mode begins with both players' work RAM clear, so the residency rule loads Stage 1 and Max (kind 0). Three ticks later the set-up (`$005E74`) names Axel, and the VBlank handler of the same frame sends 1,056 B of his art from `$084CD0`.
+The rule took the change for a join in the middle of a stage and answered the miss with a read over frames, so the read found nothing: `no pack $084CD0`, the halt screen, at frame 5,195 of a game that nobody touches. A demo passes that if Axel is still loaded from a game before.
+A player who joins in play while the next section's objects are read met the same (`$0E968C`; Host, real packs).
+**Confirmed (Host and Saturn emulator), the second fault:** a stage's and the demo's set-up unpack `$1BBE80` before they write the stage word `$FFFC42`, and only `STG1` and `MENU` held it. After a game that ended in Stage 2 to 8 the next demo or new game halted (`no pack $1BBE80`).
+**What was run:** the first halt on the Saturn (Mednafen) for the USA, Streamed on `none` and `extram4` and Synthesized on `none`; in Japan and Europe on the host only. **Supported (history, no old build run):** the first fault dates from `507cc055` (2026-12-09).
+**Repaired:** on a miss nothing is read over frames, and `COMMON.PAK` holds `$1BBE80`. **Rule for the pack layout:** what a set-up reads before it writes the stage word belongs to every stage. **Rule for the next game:** a host model must bring its packs up to date where the Saturn does, after the VBlank handler; one step earlier hid this. *SoR1* reads all its packs at boot and does not have the fault.
+**Not covered:** a console. Record: [m2.3-demo-halt.md](../research/m2.3-demo-halt.md).
+
+## D-174 — *SoR2* in Japan: the last boss throws an object before he gets up, and "Japan only" routines were left as halts (M2.3-jp-throw, 2027-01-01)
+
+**Confirmed (Host; Saturn emulator, one route from Stage 8 into the demo).** On a Japanese console `$01E70A` leaves +`$C4` of enemy kind `$30` at 0. Still seated (`$01ED60`) he then throws a small object, which falls, lies still and blinks, and goes (`$01EE12`, `$01EE56`, `$01EE8C`). An export console sets +`$C4` to `$20`, and he never does.
+The native game halted there, so no Japanese game could be finished. Three whole-game routes, played on until they finish Stage 8 in Japan, run the throw, and so does the kept route `jp-stage8`. The USA and Europe editions do not have the fault.
+**Repaired:** the three routines are lifted. Japan now runs from Stage 8 through the ending and the credits to the demo, equal to the reference at every tick.
+**Rule:** "Japan only" in a coverage list means reachable. It is not closed until the code is lifted and a route in that region runs it.
+**Rule for builds:** a route build may use 32 KiB more of High WRAM than the shipping one. Link the shipping build too: this change first broke only that one.
+**Not covered:** a console. Record: [m2.3-jp-throw.md](../research/m2.3-jp-throw.md).

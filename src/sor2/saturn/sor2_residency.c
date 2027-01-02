@@ -361,9 +361,9 @@ bool sor2_res_update(void) {
     } else if ((play && stage < ENDING_WORD) || mode == M_DUEL) {
         for (unsigned i = 0; i < 2u; i++) w[i] = state[i] < OUT_OF_PLAY ? kind_pack(kind[i]) : -1;
     }
-    /* Object packs wanted while the same stage plays are read over frames:
-     * the game reads them thousands of ticks later (INV-005 "live"). */
-    const bool live = phase == PH_STAGE && s_phase == PH_STAGE && stage == s_stage;
+    /* Packs wanted while the same stage plays are read over frames: the game
+     * reads them later (INV-005 "live"). Not on a miss: it reads one now. */
+    const bool live = !s_force && phase == PH_STAGE && s_phase == PH_STAGE && stage == s_stage;
     if (mode == M_GAME && stage == ENDING_WORD - 2u) s_played8 = true;
 
     int8_t cur[2]; /* each player's pack once these changes are made */

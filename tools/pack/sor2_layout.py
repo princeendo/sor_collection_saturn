@@ -16,9 +16,10 @@ cartridge alone.
   one index entry, the gap bytes included.
 - Stage packs: the LZ streams each stage unpacks after the menus; streams
   three or more stages load go to ``COMMON.PAK``, streams loaded in the
-  menus to ``MENU.PAK`` (with a copy of the Stage 1 streams every
-  Duel loads, ``DUEL_LZ``), streams the ending loads to ``ENDING.PAK``. Object
-  packs per stage section (``$FC44``).
+  menus to ``MENU.PAK`` (with a copy of the streams every Duel loads,
+  ``DUEL_LZ``), the streams a set-up unpacks before it writes the stage
+  word to ``COMMON.PAK`` too (``SETUP_LZ``), streams the ending loads to
+  ``ENDING.PAK``. Object packs per stage section (``$FC44``).
 - ``CORE``: every byte not attributed to code, graphics, sound or fill, or
   read as data on the routes, plus the sound sequence data (less the Z80
   program, ``Z80_PROGRAM``), graphics DMA'd
@@ -55,7 +56,7 @@ MERGE_GAP = 16  # an index entry costs 16 bytes
 # (High WRAM plan, M2.3-audio; 8 KiB).
 Z80_PROGRAM = (0x0559C2, 0x2000)
 # Every Duel unpacks these Stage 1 streams with its stage's: MENU.PAK holds
-# a copy (Stage 1 reads them too, so STG1.PAK keeps them), and a Duel needs
+# a copy (every stage reads them too, SETUP_LZ below), and a Duel needs
 # MENU and STG<n> only (INV-005 recommendation 1; 720 bytes).
 DUEL_LZ = (0x1BBE80,)
 
@@ -64,6 +65,20 @@ def copy_duel_streams(stages: list[dict[str, Any]], menu: list[list[Any]]) -> No
     for st in stages:
         menu += [x for x in st["lz"] if int(x[0], 16) in DUEL_LZ and x not in menu]
     menu.sort(key=lambda x: int(x[0], 16))
+
+
+# The HUD tiles that a stage's and the demo's set-up ($007BD8, $005E74) unpack
+# before they write the stage word $FFFC42: it still names the last game's
+# stage, so every stage's packs must hold them (M2.3-demo-halt), not Stage 1's.
+SETUP_LZ = (0x1BBE80,)
+
+
+def move_setup_streams(stages: list[dict[str, Any]], common: list[list[Any]]) -> None:
+    for st in stages:
+        moved = [x for x in st["lz"] if int(x[0], 16) in SETUP_LZ]
+        st["lz"] = [x for x in st["lz"] if x not in moved]
+        common += [x for x in moved if x not in common]
+    common.sort(key=lambda x: int(x[0], 16))
 
 
 def merge(
@@ -136,6 +151,8 @@ def layout(rom: bytes, runs: Sequence[census.Run]) -> dict[str, Any]:
     ]
     menu_lz = streams(detail["menu_lz"])
     copy_duel_streams(stages, menu_lz)
+    common_lz = streams(detail["common_streams"])
+    move_setup_streams(stages, common_lz)
     sets = detail["core_sets"]
     core_set = (
         sets["high"]
@@ -155,7 +172,7 @@ def layout(rom: bytes, runs: Sequence[census.Run]) -> dict[str, Any]:
         "players": players,
         "objects": objects,
         "stages": stages,
-        "common_lz": streams(detail["common_streams"]),
+        "common_lz": common_lz,
         "menu_lz": menu_lz,
         "ending_lz": streams(
             {s: v for s, v in detail["ending_lz"].items() if s not in detail["menu_lz"]}

@@ -3,7 +3,7 @@
  * ($00762C, mode $14 of the table at $00118C). On its first call the
  * stage's set-up; then once a frame the players, enemies, items, camera,
  * background and area flow, the stage timer, and the time-over, game-over
- * and continue paths. Port writes go through sor2_vdp_* and
+ * and pause paths. Port writes go through sor2_vdp_* and
  * sor2_dev_write in the original's order and sizes; the version register
  * and the Z80 bus grant are read through sor2_dev_read. The interrupt
  * masking around the set-up's DMAs (ORI #$0700,SR; MOVE SR,-(A7) ...
@@ -27,7 +27,7 @@ enum {
     MODE_SET_UP = 0x80u,
     SCREEN_MODE = 0xFFFFFC00u, /* word: the main loop's next mode */
     MODE_GAME_OVER = 0x0028u,
-    CONTINUE = 0xFFFFFC3Fu,    /* byte: the continue screen is up */
+    PAUSED = 0xFFFFFC3Fu,      /* byte: the game is paused; the game over sets it too */
     FRAMES = 0xFFFFFC2Au,      /* word: frames played */
     TIMER = 0xFFFFFC3Cu,       /* two BCD bytes: seconds, then frames */
     TIMER_STOP = 0xFFFFFC3Eu,  /* byte: the timer is stopped */
@@ -41,8 +41,8 @@ enum {
     OBJ_ANIM = 0x0Eu,          /* word */
     OBJ_SPEED_Y = 0x2Eu,       /* long */
     OBJ_HOLD = 0x49u,          /* byte */
-    OBJ_CONTINUES = 0x4Cu,     /* word */
-    OBJ_CREDITS = 0x4Eu,       /* word */
+    OBJ_KOS = 0x4Cu,           /* word: enemies beaten since the last join or continue */
+    OBJ_KOS_ALL = 0x4Eu,       /* word: the same since the character select */
     OBJ_LIFE = 0x80u,          /* word */
     OBJ_LIVES = 0x82u,         /* word: negative, out of the game */
     OBJ_WAIT = 0x92u,          /* word */
@@ -56,8 +56,8 @@ enum {
     MODE2_DISPLAY = 0x40u,
     VERSION = 0xA10001u,
     VERSION_EXPORT = 0x80u,
-    CONTINUE_TEXT = 0x007958u,
-    TALLY_STEP = 0x007954u,    /* three BCD bytes added per credit: 100 */
+    PAUSE_TEXT = 0x007958u,
+    TALLY_STEP = 0x007954u,    /* three BCD bytes added per K.O.: 100 */
     TIMER_STEP = 0x0076EAu,    /* two BCD bytes subtracted a frame: 0001 */
     PANEL_SPEED = 0x00A572u,   /* long: the players' +$B0 at the start */
     STAGE_TILES = 0x1BBE80u,
@@ -165,11 +165,11 @@ void sor2_stage_time_over(sor2_left_t r) {
     sor2_script_object_play();
 }
 
-/* $007AA4: both players out: the continue screen flag, the sound $0119,
+/* $007AA4: both players out: the pause flag, the sound $0119,
  * the script object stopped, 300 frames ($001A18 with $012B), the script
  * object back and the next mode $28. */
 static void game_over(void) {
-    sor2_w8(CONTINUE, 0xFFu);
+    sor2_w8(PAUSED, 0xFFu);
     sor2_sound_request(0x0119u);
     sor2_script_object(0x0780u, 0x00A0u, 4u, 0x00A0u, 0x0060u, 0x1000u);
     sor2_wait_frames(0x012Bu);
@@ -193,39 +193,39 @@ static void tally(uint16_t count) {
     }
 }
 
-/* $0078E6: a player's continues (+$4C) and credits (+$4E) as six-digit
+/* $0078E6: a player's two K.O. counts (+$4C, +$4E) as six-digit
  * hundreds at `cmd_a` and `cmd_b` ($008F2C), with the tile $2F (plus the
  * tile base) after the first. */
-static void continue_counts(uint32_t self, uint32_t cmd_a, uint32_t cmd_b) {
-    tally(sor2_r16(self + OBJ_CONTINUES));
+static void ko_counts(uint32_t self, uint32_t cmd_a, uint32_t cmd_b) {
+    tally(sor2_r16(self + OBJ_KOS));
     sor2_draw_bcd6_at(TALLY, cmd_a);
     sor2_vdp_data((uint16_t)(0x2Fu + sor2_r16(FONT_BASE)));
-    tally(sor2_r16(self + OBJ_CREDITS));
+    tally(sor2_r16(self + OBJ_KOS_ALL));
     sor2_draw_bcd6_at(TALLY, cmd_b);
 }
 
-/* $007802: the continue screen's frame: the script object stopped, a
+/* $007802: the paused game's frame: the script object stopped, a
  * frame; on a Japanese console a player in the game pressing A shows its
  * counts ($0078E6); unless a player presses start, nothing more. Start:
  * the text at $007958 blanks the line, the script object back, the flag
  * $FFFC3F cleared and the sound 2. */
-static void continue_frame(void) {
+static void paused_frame(void) {
     sor2_script_object(0x0780u, 0x00A0u, 0u, 0x00A0u, 0x0060u, 0x1000u);
     sor2_wait_frames(0u);
     if ((sor2_r16(P1 + OBJ_LIVES) & 0x8000u) == 0u && (sor2_dev_read(VERSION, 1u) & VERSION_EXPORT) == 0u &&
         (sor2_r8(P1_PRESSED) & 0x40u) != 0u) {
-        continue_counts(P1, 0x50060003u, 0x50140003u);
+        ko_counts(P1, 0x50060003u, 0x50140003u);
     }
     if ((sor2_r8(P1_PRESSED) & 0x80u) == 0u) {
         if ((sor2_r16(P2 + OBJ_LIVES) & 0x8000u) == 0u && (sor2_dev_read(VERSION, 1u) & VERSION_EXPORT) == 0u &&
             (sor2_r8(P2_PRESSED) & 0x40u) != 0u) {
-            continue_counts(P2, 0x50300003u, 0x503E0003u);
+            ko_counts(P2, 0x50300003u, 0x503E0003u);
         }
         if ((sor2_r8(P2_PRESSED) & 0x80u) == 0u) return;
     }
-    sor2_draw_text_at(CONTINUE_TEXT);
+    sor2_draw_text_at(PAUSE_TEXT);
     sor2_script_object_play();
-    sor2_w8(CONTINUE, 0u);
+    sor2_w8(PAUSED, 0u);
     sor2_sound_request(2u);
 }
 
@@ -240,10 +240,10 @@ void sor2_stage_dma_with_bus(uint32_t len_regs, uint32_t src_regs, uint16_t cmd_
 }
 
 /* $007E9C's caller's part for one player: +$B0 from $00A572, no
- * continues used, the panel's X, then its entry ($007E9C). */
+ * K.O.s yet, the panel's X, then its entry ($007E9C). */
 static void player_start(uint32_t self, uint16_t x) {
     sor2_w32(self + 0xB0u, sor2_be32(sor2_data(PANEL_SPEED, 4u)));
-    sor2_w16(self + OBJ_CONTINUES, 0u);
+    sor2_w16(self + OBJ_KOS, 0u);
     sor2_w16(self + 0x0Au, x);
     sor2_player_enter(self);
 }
@@ -300,7 +300,7 @@ static void stage_set_up(uint8_t d3) {
  *
  * The stage frame, mode $14's handler, once a frame from the main loop
  * ($000490). On its first call ($FC02 bit 7 clear, then set) the stage's
- * set-up ($007BD8). While $FFFC3F is set, the continue screen's frame
+ * set-up ($007BD8). While $FFFC3F is set, the paused game's frame
  * ($007802). Else $FFFC2A is counted; when player 1 is out (+$A4
  * negative) and player 2 is out too (state $36 or +$A4 negative), the game
  * over ($007AA4). Else a frame ($001A18), the play frame's objects and
@@ -327,8 +327,8 @@ void sor2_stage_frame(uint8_t d3) {
         stage_set_up(d3);
         return;
     }
-    if (sor2_r8(CONTINUE) != 0u) {
-        continue_frame();
+    if (sor2_r8(PAUSED) != 0u) {
+        paused_frame();
         return;
     }
     sor2_w16(FRAMES, (uint16_t)(sor2_r16(FRAMES) + 1u));

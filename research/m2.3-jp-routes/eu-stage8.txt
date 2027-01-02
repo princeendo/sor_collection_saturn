@@ -1,0 +1,71 @@
+# M2.3-jp-throw: Europe, one player (Axel), started at Stage 8 (--start-stage 8),
+# life held. A reviewer's route: jp-stage8's inputs up to tick 15900, then
+# tools/host_ref/mdrt/sor2_bot.py's search (style air, seed 1) on the Europe reference,
+# until the boss is beaten (tick 23262); then nothing through the ending (from 25110)
+# and the credits, Start in the ranking (the title at 33021), and the title and the attract demo (from 33713) by themselves.
+# The boss reaches the test for his throw at tick 18588, and in Europe never throws.
+300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S 60:DR 60:R 60:R 60:UR 1:RC 14:R 1:RB 20:R 1:RC 14:R
+1:RB 8:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB
+6:R 6:RB 6:R 1:C 10:- 1:B 48:- 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L
+60:DR 60:UR 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 30:U 30:R 60:DR 1:A 59:- 1:LC 14:L 1:LB 20:L 1:LC 14:L 1:LB
+8:L 60:DR 1:BC 59:- 30:U 30:R 1:BC 59:- 60:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 60:UR 60:DR 30:U 30:R 1:RC
+14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 60:L 1:A 59:- 30:U 30:R 1:RC 30:R 29:- 60:L 1:RC 30:R 29:- 4:B 4:- 4:B 4:- 4:B 4:-
+4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 1:BC 59:- 60:L 1:A 59:- 1:RC 30:R 29:- 1:BC 59:- 1:A 59:- 1:A 59:- 60:UR 30:D 30:R
+30:D 30:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B 48:- 60:UR 1:A 59:- 1:A 59:- 60:L 1:RC 14:R 1:RB
+20:R 1:RC 14:R 1:RB 8:R 1:A 59:- 30:D 30:R 30:D 30:R 30:D 30:R 60:UR 60:DR 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B
+4:- 4:B 4:- 4:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 6:LB 6:L 6:LB 6:L
+6:LB 6:L 6:LB 6:L 6:LB 6:L 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L
+60:L 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 30:D 30:R 30:D 30:R 1:C 10:- 1:B 48:- 1:C 10:- 1:B 48:- 60:R 30:U
+30:R 60:- 1:C 10:- 1:B 48:- 60:- 1:A 59:- 30:D 30:R 1:BC 59:- 30:U 30:R 1:A 59:- 60:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB
+6:L 6:LB 6:L 60:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 1:A 59:- 60:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C
+10:- 1:B 48:- 60:DR 60:UR 1:A 59:- 60:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:-
+4:B 4:- 4:B 4:- 4:B 4:- 4:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 60:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L
+30:U 30:R 1:C 10:- 1:B 48:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 1:BC 59:- 60:L 60:R 6:LB 6:L
+6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B 48:- 30:D 30:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 6:LB 6:L 6:LB
+6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B 48:- 60:L 1:C 10:- 1:B 48:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:-
+4:B 4:- 4:R 60:- 1:C 10:- 1:B 48:- 30:D 30:R 1:A 59:- 60:DR 30:D 30:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 60:-
+4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R
+6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 60:DR 60:DR 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 1:C 10:- 1:B 48:-
+60:L 1:A 59:- 60:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:RC 30:R 29:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB
+6:L 1:RC 30:R 29:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:A 59:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B
+4:- 4:B 4:- 4:R 1:BC 59:- 1:A 59:- 60:UR 1:RC 30:R 29:- 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 60:DR 60:DR 6:LB
+6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B 48:- 60:DR 1:C 10:- 1:B 48:- 60:R 60:- 60:L 6:LB 6:L 6:LB 6:L 6:LB
+6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B 48:- 60:DR 60:DR 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B 48:- 1:RC
+14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 60:- 1:A 59:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B 48:- 4:B 4:-
+4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 1:BC 59:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B
+48:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 60:UR 1:RC 30:R 29:- 1:C 10:- 1:B 48:- 30:D 30:R 6:LB 6:L 6:LB 6:L
+6:LB 6:L 6:LB 6:L 6:LB 6:L 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB
+6:L 6:LB 6:L 1:BC 59:- 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 1:BC 59:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB
+6:L 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 60:L 1:A 59:-
+4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 60:UR 1:A 59:- 60:DR 1:A 59:- 1:A 59:- 1:BC 59:- 60:DR 6:LB
+6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B 48:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B
+48:- 60:- 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 1:A 59:- 30:D 30:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:LC
+14:L 1:LB 20:L 1:LC 14:L 1:LB 8:L 60:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:A 59:- 1:A 59:- 1:C 10:- 1:B 48:-
+1:A 59:- 1:BC 59:- 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 30:U 30:R 60:R 1:A 59:- 1:C 10:- 1:B 48:- 1:RC 14:R 1:RB 20:R
+1:RC 14:R 1:RB 8:R 1:A 59:- 1:BC 59:- 30:D 30:R 1:A 59:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 30:U 30:R 6:LB
+6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 30:U 30:R 6:LB 6:L 6:LB 6:L 6:LB
+6:L 6:LB 6:L 6:LB 6:L 1:A 59:- 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 1:BC 59:- 1:A 59:- 1:RC 30:R 29:- 6:LB 6:L
+6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:A 59:- 60:R 60:DR 60:UR 1:A 59:- 30:D 30:R 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B
+4:- 4:B 4:- 4:B 4:- 4:R 1:C 10:- 1:B 48:- 1:C 10:- 1:B 48:- 60:UR 1:C 10:- 1:B 48:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L
+6:LB 6:L 1:A 59:- 1:A 59:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 60:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB
+6:L 60:UR 1:LC 14:L 1:LB 20:L 1:LC 14:L 1:LB 8:L 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 1:C 10:- 1:B 48:- 6:LB 6:L 6:LB
+6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B 48:- 30:D 30:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:BC 59:- 1:C
+10:- 1:B 48:- 1:BC 59:- 60:R 1:C 10:- 1:B 48:- 30:U 30:R 1:RC 30:R 29:- 1:C 10:- 1:B 48:- 60:DR 4:B 4:- 4:B 4:- 4:B 4:-
+4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 30:U 30:R 60:DR 1:A 59:- 1:RC 14:R
+1:RB 20:R 1:RC 14:R 1:RB 8:R 30:U 30:R 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 6:LB 6:L 6:LB 6:L
+6:LB 6:L 6:LB 6:L 6:LB 6:L 60:UR 60:DR 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R
+6:RB 6:R 60:UR 30:D 30:R 60:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R
+30:D 30:R 1:BC 59:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:A 59:- 1:C 10:- 1:B 48:- 60:UR 4:B 4:- 4:B 4:- 4:B
+4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 60:DR 6:LB 6:L 6:LB 6:L 6:LB 6:L
+6:LB 6:L 6:LB 6:L 60:DR 60:UR 1:BC 59:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 1:A 59:- 1:BC 59:-
+6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:A 59:- 1:A 59:- 60:DR 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C
+10:- 1:B 48:- 30:U 30:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:A 59:- 30:U 30:R 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:-
+4:B 4:- 4:B 4:- 4:B 4:- 4:R 30:U 30:R 30:D 30:R 1:C 10:- 1:B 48:- 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 60:DR
+4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 1:BC 59:- 60:R
+1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 60:- 1:A 59:- 1:BC 59:- 60:UR 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:-
+4:B 4:- 4:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 60:DR 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 4:B 4:- 4:B
+4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 60:UR 6:LB 6:L 6:LB 6:L
+6:LB 6:L 6:LB 6:L 6:LB 6:L 1:A 59:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:B 4:- 4:R 1:A 59:- 60:DR 6:LB 6:L
+6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B 48:- 60:- 60:UR 1:A 59:- 60:L 1:C 10:- 1:B 48:- 6:LB 6:L 6:LB 6:L 6:LB
+6:L 6:LB 6:L 6:LB 6:L 1:C 10:- 1:B 48:- 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 60:L 1:BC 59:- 1:C 10:- 1:B 48:-
+1:C 10:- 1:B 48:- 60:DR 30:D 30:R 60:DR 60:UR 1:C 10:- 1:B 48:- 1:A 59:- 60:DR 1:BC 59:- 9800:- 12:S 5000:-

@@ -238,7 +238,7 @@ $007862	a	pointer-like value in data at $1C8ACC, $1C928C (no code reads it as a 
 $007872	a	pointer-like value in data at $1C4100, $1C6D4C (no code reads it as a code pointer); lands mid-code in $007620 (ran)	-	$1C4100#0 $1C6D4C#0 $1CD850#2 $1CE090#2	data-pointer
 $007882	a	pointer-like value in data at $1A85A6, $1A8F86 (no code reads it as a code pointer); lands mid-code in $007620 (ran)	-	$1A85A6#0 $1A8F86#0 $1A98D6#0 $1ABC32#0	data-pointer
 $0078AA	a	pointer-like value in data at $155A66, $15BA02 (no code reads it as a code pointer); lands mid-code in $007620 (ran)	-	$155A66#0 $15BA02#0 $15BA0E#0	data-pointer
-$0078E6	c	continue-screen counts (sor2_stage_frame.c continue_counts): called at $007862/$007898 only when BTST #7,$A10001 says a Japanese console	JP console: continue screen, press A	$007862 $007898	call
+$0078E6	c	the counts A shows on the paused game (sor2_stage_frame.c ko_counts): called at $007862/$007898 only when BTST #7,$A10001 says a Japanese console; runs on jp-pause-select	JP console: paused game, press A	$007862 $007898	call
 $007920	a	pointer value in art data; lands mid-code in $0078E6 (JP-only)	-	$1C5220#2 $1CC828#2 $1CD188#2	data-pointer
 $007950	a	pointer-like value in data at $15E0BC (no code reads it as a code pointer); lands mid-code in $0078E6 (ran)	-	$15E0BC#2	data-pointer
 $007B44	a	data ($0001 $0000 ...) after an RTS, decoded as code	-	-	after-return
@@ -341,10 +341,10 @@ $01E540	e	enemy kind $2C state $22 (table $01D58E) [state written at $01E50A]	en
 $01E576	e	enemy kind $2C state $24 (table $01D58E) [state written at $01D7D0]	enemy kind $2C (Stage 7): state $24	$01D58E#17	data-pointer
 $01E59C	e	enemy kind $2C state $26 (table $01D58E); its code falls into $01E5C4's neighbour [state written at $01D7FC]	enemy kind $2C (Stage 7): state $26	$01D58E#18	data-pointer
 $01E5C4	e	enemy kind $2C state $28 (table $01D58E) [state written at $01E5A8 (inside $01E59C)]	enemy kind $2C (Stage 7): state $28	$01D58E#19	data-pointer
-$01EE12	c	kind $30 state $1E throw: Japan only (W8-G); the throw at $01EDE4 needs +$C4 = 0, and $01E70A sets +$C4 = $20 when $A10001 bit 7 (export console) is set; nothing else writes +$C4	enemy kind $30 (Stage 8): state $1E throw	$01EE04	call
+$01EE12	c	kind $30 state $1E throw: Japan only (W8-G); the throw at $01EDE4 needs +$C4 = 0, and $01E70A sets +$C4 = $20 when $A10001 bit 7 (export console) is set; nothing else writes +$C4; lifted in M2.3-jp-throw (the last boss makes it before he gets up; kept route jp-stage8 runs it)	enemy kind $30 (Stage 8): state $1E throw	$01EE04	call
 $01EE2C	a	pointer-like value in data at $143DC4 (no code reads it as a code pointer); lands mid-code in $01EE12	-	$143DC4#2	data-pointer
-$01EE56	c	called only from $01EE28 inside $01EE12 (the kind $30 throw): Japan only, as $01EE12	enemy kind $30 (Stage 8): state $1E throw	$01EE28	call
-$01EE8C	c	kind $30 state $20, after the throw $01EE12: Japan only, as $01EE12 (W8-G)	enemy kind $30 (Stage 8): state $20	$01E66A#12 $01E674#12	data-pointer
+$01EE56	c	called only from $01EE28 inside $01EE12 (the kind $30 throw): Japan only, as $01EE12; lifted in M2.3-jp-throw (the last boss makes it before he gets up; kept route jp-stage8 runs it)	enemy kind $30 (Stage 8): state $1E throw	$01EE28	call
+$01EE8C	c	kind $30 state $20, after the throw $01EE12: Japan only, as $01EE12 (W8-G); lifted in M2.3-jp-throw (the last boss makes it before he gets up; kept route jp-stage8 runs it)	enemy kind $30 (Stage 8): state $20	$01E66A#12 $01E674#12	data-pointer
 $01EEBC	a	pointer-like value in data at $15DB72 (no code reads it as a code pointer); lands mid-code in $01EE8C	-	$15DB72#0	data-pointer
 $01EEDC	a	pointer-like value in data at $144ECA (no code reads it as a code pointer); lands mid-code in $01EE8C	-	$144ECA#1	record-pointer
 $01F840	a	data ($010A $0116 $0152 ...); $0039AE is not a code table (its other values merely hit code)	-	$0039AE#4	record-pointer
