@@ -46,6 +46,7 @@
 - Review round 10: a word read as a byte passed at `$024C22` though the spec tries the right value, because the captures had used up the changed replays. What a `@try` sets is now changed in any case, in one state for each value. Other budgets that left a check out in silence now say so or stop. No wrong C in the 69 rows and the 42 trial rows.
 - Review round 11: a tried longword that two instructions read in parts is now changed part by part. No wrong C in the 69 rows.
 - Review round 12: the parts of a tried value that a loop reads were still left out; each word and byte of it is now changed by itself. A note names what reads bytes under `@dead`, which are never changed.
+- Review round 13: a tried value is now changed after every wait at which it is read, not only the first. Same number of replays.
 - Next: the lift in waves.
 
 ## 2026-12-31 — Warning cleanup and Stage 1

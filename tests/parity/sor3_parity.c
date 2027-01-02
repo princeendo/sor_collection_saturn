@@ -856,15 +856,16 @@ static size_t g_set_count;
 static uint64_t g_combination;
 
 /* In how many states a way was through for a value: for this combination, its set-th value, the part of
- * it and the instruction. An open hash, for most combinations meet few instructions. */
+ * it, the instruction and the wait before it. An open hash, for most combinations meet few instructions. */
 static uint8_t *tried_done(size_t set, const field_t *f, unsigned way) {
-    static struct { uint64_t key; uint8_t done; } slots[TRIED_SLOTS];
+    static struct { uint64_t key; uint32_t since; uint8_t done; } slots[TRIED_SLOTS];
     static size_t used;
-    const uint64_t key = g_combination << 33 | (uint64_t)set << 28 | (uint64_t)f->place << 25 | (uint64_t)(f->pc >> 1) << 4 | (uint64_t)(f->since != 0u) << 3 | way << 1 | 1u;
-    size_t i = (size_t)(key * 0x9E3779B97F4A7C15ull >> 42);
-    while (slots[i].key != 0u && slots[i].key != key) i = (i + 1u) % TRIED_SLOTS;
+    const uint64_t key = g_combination << 32 | (uint64_t)set << 27 | (uint64_t)f->place << 24 | (uint64_t)(f->pc >> 1) << 3 | way << 1 | 1u;
+    size_t i = (size_t)((key + ((uint64_t)f->since << 40)) * 0x9E3779B97F4A7C15ull >> 42);
+    while (slots[i].key != 0u && (slots[i].key != key || slots[i].since != f->since)) i = (i + 1u) % TRIED_SLOTS;
     if (slots[i].key == 0u && ++used > TRIED_SLOTS / 2) too_many("values to try");
     slots[i].key = key;
+    slots[i].since = f->since;
     return &slots[i].done;
 }
 

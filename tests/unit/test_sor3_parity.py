@@ -226,6 +226,18 @@ SOR3_SPEC(001C40) {
     if (sor3_r16(0xFFF712) == 6u) sor3_w16(0xFFF714, sor3_r16(0xFFF714) + 1u);
     return true;
 }
+/* $001C60: twice a wait and, if $FFF710 is 6, one more in $FFF714. */
+SOR3_SPEC(001C60) {
+    uint16_t first = 0u;
+    for (unsigned i = 0u; i < 2u; i++) {
+        wait();
+        const uint16_t now = sor3_r16(0xFFF710);
+        if (i == 0u) first = now;
+        if (now == 6u) sor3_w16(0xFFF714, sor3_r16(0xFFF714) + 1u);
+    }
+    (void)first;
+    return true;
+}
 /* $0012C0: if D0 is not 0, D2 to $FFF712. */
 SOR3_SPEC(0012C0) {
     if ((uint16_t)in->d[0] != 0u) sor3_w16(0xFFF712, (uint16_t)in->d[2]);
@@ -285,6 +297,8 @@ def cartridge(ed: str) -> bytes:
     put(0x1C10, 0x31FC, 1, 0xF714, 0x4E75)
     put(0x1C40, 0x41F8, 0xF710, 0x7201, 0x0C58, 6, 0x6604, 0x5278, 0xF714)
     put(0x1C50, 0x51C9, 0xFFF4, 0x4E75)
+    put(0x1C60, 0x7201, 0x4EB8, 0x11B8, 0x0C78, 6, 0xF710, 0x6604)
+    put(0x1C6E, 0x5278, 0xF714, 0x51C9, 0xFFEE, 0x4E75)
     put(0x12C0, 0x4A40, 0x6704, 0x31C2, 0xF712, 0x4E75)
     put(0x1808, 0x4EB8, 0x11B8, 0x31C0, 0xF702, 0x60FE)  # reads D0 after a wait
     put(0x1800, 0x31C0, 0xF702)  # a caller that reads D0: MOVE.W D0,$FFF702
@@ -661,6 +675,14 @@ def test_a_tried_value_read_in_two_parts(row: int, tried) -> None:  # type: igno
     assert tried(row, captures, *try_, f710=0x1234)[0]
     ok, text, _ = tried(row, captures, *try_, f710=0x1234, source=SOURCE.replace(*low))
     assert not ok and "$FFF712 changed at" in text
+
+
+def test_a_tried_value_held_over_a_later_wait(tried) -> None:  # type: ignore[no-untyped-def]
+    captures, try_ = [0] * 10, ("--try", "-", "FFF710.w=6")
+    assert tried(0x1C60, captures, *try_, f710=0x1234)[0]
+    held = SOURCE.replace("if (now == 6u)", "if (first == 6u)")
+    ok, text, _ = tried(0x1C60, captures, *try_, f710=0x1234, source=held)
+    assert not ok and "$FFF710 changed at frame wait 2" in text
 
 
 def test_what_a_dead_byte_hides_is_named(tried) -> None:  # type: ignore[no-untyped-def]
