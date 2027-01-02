@@ -429,3 +429,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M2.3-jp-throw` | 7 | `db9f3226` (branch) | 1, a comment: Europe's Start falls in the ranking, not in the story | 0 | No | Mended. Both show that the new route fails if it does not reach the boss |
 | `M2.3-jp-throw` | 8 | `864f9fef` (branch) | 2, texts: the tick of Japan's demo; the whole-game routes reach the throw only when played on | 1, the same tick | No | Mended. Both read every sentence of the branch again |
 | `M2.3-jp-throw` | 9 | `f0745178` (branch) | 0 | 0 | Yes | Texts only since round 8; the kept routes pass again |
+| `M2.3-jp-throw` | 10 | `03c3a8da` (branch) | 0 | 0 | Yes | **Done.** Mednafen: Japan, Synthesized, 4 MiB, into the demo (35,700: 0 pixels, 20 (1) late, 0 dropped); the USA's Stage 8, Streamed, no cartridge (35,500: 0, 17 (1), 0). Host: the throw with a player dying near it, and on the two hardest levels |
