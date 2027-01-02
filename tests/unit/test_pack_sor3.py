@@ -447,6 +447,11 @@ def grow(entries: list[spak.Entry]) -> list[spak.Entry]:
             lambda e: [e[0], spak.Entry(0x1002, 0, b"\xff"), *e[2:]],
             "pack 1001: stream 001002 is not what the cartridge unpacks",
         ),
+        (
+            0x1001,
+            lambda e: [e[0], spak.Entry(0x1002, 2, b"\xff"), *e[2:]],
+            "pack 1001: stream 001002 is not what the cartridge unpacks",
+        ),
         (0x1001, lambda e: [e[0], *e[2:]], "pack 1001: stream 001002 missing"),
         (CORE, lambda e: e[1:], "000004+4 is in no pack and no list"),
         (0x0106, grow, "too large: 0106: 4,096 B in whole sectors, 2,048 B there"),
