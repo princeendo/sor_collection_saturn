@@ -13,6 +13,13 @@
 - Found in the original: a foe's health can wrap to above its maximum, and its bar then overwrites all of the video memory (`us-1p-axel`, frame 182,143; [known unknowns](docs/known_unknowns.md)). Open for Colin.
 - Next: two reviewers; batches 12 to 22 (`M4.2g-lift2`) are being written.
 
+## 2027-01-02 — M4.2e-nemesis: the table that *SoR3*'s unpacker leaves (Host)
+
+- [Record](research/m4.2e-nemesis.md), D-176. Each Nemesis stream's packed code table is now in the packs, at the stream's address + 2, and the C unpacks it to `$FFF800` as the original does. The cheaper way, only the bytes that the game reads, was dropped: nobody can show which these are.
+- Equal to the cartridge's own code for every stream of the three editions, both unpackers and the queue, from packs and by late reads, and at all 8,300 tables of the 22 recorded games. Batch 1 passes in three editions with 47 mutants.
+- `US.PAK` and `EU.PAK` 6,612,452 B, `JP.PAK` 6,839,544 B; the late-read files are the same bytes. The budget was measured again. Open: a Saturn.
+- Storage: the trial packs, recordings and the size build were scratch and are deleted; the packs can be made again in a minute.
+
 ## 2027-01-02 — M2.3-pause-timeover and M2.3-stale-mutants: the pause menu after a time over (Host, Emulator)
 
 - [Record](research/m2.3-pause-timeover.md), D-175. *SoR2*'s pause byte `$FFFC3F` outlives a resume in the time over, and the menu waited for it to rise. It follows the paused frame `$007802` now, told by the script object's limit and mode: on the host the same as the program counter on all of 1,657,106 ticks.

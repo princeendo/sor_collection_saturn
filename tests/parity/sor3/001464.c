@@ -1,6 +1,7 @@
 /*
- * @dead FFF800 FFF9FF the code table of the last packed stream; the C has none (known_unknowns)
  * @mutant (dst + at) => (dst)
+ * @mutant code_table(src); =>
+ * @mutant (row & 0x70u) => (row & 0x60u)
  */
 #include "sor3_b001.h"
 #include "sor3_spec.h"

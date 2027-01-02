@@ -2,7 +2,7 @@
  * @dead FFF490 FFF493 the running stream: its address here, there the place in the packed bytes
  * @dead FFF4D0 FFF4E7 what the original keeps of the packed bytes
  * @fixed 0017CC how many tiles are left goes with the place in the packed bytes, which the C has not
- * @fixed 0014B0 the running stream's code table, which the C has not
+ * @fixed 0014B0 read by it from the running stream's code table; the C has the tiles unpacked
  * @fixed 0014C4 the same
  * @try FFF4E8.w=0
  * @try FFF4C0.l=? FFF4C4.l=? FFF4C8.l=?
