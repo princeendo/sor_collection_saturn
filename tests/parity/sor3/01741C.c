@@ -1,10 +1,10 @@
 /*
  * @returns A1 A2 A6
- * @unread D1 $017242 only saves it at $FFF826; $017342, which takes it up, sets it anew before it reads it
- * @unread D4 $017242 only saves it at $FFF826; $017342, which takes it up, sets it anew before it reads it
- * @unread D6 $017242 only saves it at $FFF826; $017342, which takes it up, sets it anew before it reads it
- * @unread A4 $017242 only saves it at $FFF826; $017342, which takes it up, sets it anew before it reads it
- * @unread A5 $017242 only saves it at $FFF826; $017342, which takes it up, sets it anew before it reads it
+ * @unread D1 $017242 saves it for $017342, which passes it to these four; they set it before they read it, and no caller reads it
+ * @unread D4 $017242 saves it for $017342, which passes it to these four; they set it before they read it, and no caller reads it
+ * @unread D6 $017242 saves it for $017342, which passes it to these four; they set it before they read it, and no caller reads it
+ * @unread A4 $017242 saves it for $017342, which passes it to these four; they set it before they read it, and no caller reads it
+ * @unread A5 $017242 saves it for $017342, which passes it to these four; they set it before they read it, and no caller reads it
  * @try FFF814.w=0..7/7 FFF816.w=0..7/7
  * @try FFF814.w=FFFF FFF816.w=3
  * @try FFF814.w=3 FFF816.w=FFFF

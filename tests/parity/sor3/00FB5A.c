@@ -1,4 +1,6 @@
 /*
+ * Callers read: $00F9CA, then $00F930, $00F7BA and $007DDA. They take D7; D1 is set anew in each of
+ * these rows and at $00F81C, and the players' states read only what they set.
  * @returns D7.w
  * @try from 00F9CA D6.w=0..F A0+F.b=0..1 A0+C0.b=1..31/4 D7.w=FFFF
  * @try from 00F9CA D6.w=FFFF A0+F.b=FE..FF A0+C0.b=1..31/4 D7.w=ABCD A0+B5.b=F0

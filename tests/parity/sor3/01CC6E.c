@@ -1,4 +1,7 @@
 /*
+ * Callers read: $01C338 goes on by +$CE. After 7 that is $01C406, where $021C76 and $0219F4 set
+ * D0-D3 anew (A2 stays the player of +$D8, which $02276A has just put there); $02276A and $022660
+ * set D7 before they read it.
  * @try from 01A7A0 FFF710.w=100 A0+D8.l=FFDF00 A0+40.w=F7..F9 FFF609.b=0..1 FFDF44.w=C2 FFDF40.w=180
  * @try from 01A7A0 FFF710.w=100 A0+D8.l=FFDF00 A0+40.w=237..239 FFF609.b=FE..FF FFDF44.w=C2 FFDF40.w=180
  * @try from 01A7A0 FFF710.w=100 A0+D8.l=FFDF00 A0+40.w=0 FFF609.b=0 FFDF44.w=C1..C3 FFDF40.w=19F..1A1

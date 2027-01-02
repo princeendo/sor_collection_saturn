@@ -1,4 +1,6 @@
 /*
+ * Callers read: $00F9CA, then $00F930, $00F7BA and $007DDA. They take D7; D1 is set anew in each of
+ * these rows and at $00F81C, and the players' states read only what they set.
  * @returns D7.w
  * @mutant return 2u => return 1u
  * @mutant MOVES) | move => MOVES) + move

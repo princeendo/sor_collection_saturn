@@ -1,4 +1,5 @@
 /*
+ * Callers read: $007DDA, $0486AE. The row changes no register and no flag.
  * @try from 00E500 A0+0.w=2
  * @mutant (void)object; => sor3_w16(object, 1u);
  */
