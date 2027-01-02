@@ -426,3 +426,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M2.3-jp-throw` | 4 | `f385c386` (branch) | 2, texts: L + R + Start still leads to the shelf; old words for the K.O. counts in four places | 0; shows the missing menu in Mednafen | No | Mended, and a search of the whole project found one more (`OBJ_HITS_4C` and `4E`) |
 | `M2.3-jp-throw` | 5 | `12ee2d54` (branch) | 0 | 0 | Yes | Same `SOR2.BIN`; no old name left |
 | `M2.3-jp-throw` | 6 | `4a33c9b0` (branch) | 0 | 1, text: row 2 let a reader think that Europe's last boss had been fought | No | Mended. B played Europe's fight on the host and in Mednafen; its route is kept and runs with `EDITION=eu ROUTES=all` |
+| `M2.3-jp-throw` | 7 | `db9f3226` (branch) | 1, a comment: Europe's Start falls in the ranking, not in the story | 0 | No | Mended. Both show that the new route fails if it does not reach the boss |
