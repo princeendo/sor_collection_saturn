@@ -55,12 +55,15 @@ typedef struct {
  *
  * replay_stuck (SoR3's @stuck): in every second capture a read from some place on, one of the
  * first 16, gets that read's answer for good, so that a wait for a device times out.
+ *
+ * replay_pad6 (SoR3's @pad6): in every fourth capture the first reads answer like a pad with six
+ * buttons: reads 2 and 3 as reads 0 and 1, and read 5 with bits 0-3 clear.
  */
 bool replay_device_reads;
 uint32_t replay_read_seed;
 uint32_t replay_read_base;
 bool replay_export_console;
-static bool replay_z80_free, replay_stuck;
+static bool replay_z80_free, replay_stuck, replay_pad6;
 static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
     replay_bus_t *bus = ctx;
     if (!replay_device_reads ||
@@ -78,6 +81,8 @@ static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
 uint32_t replay_device_value(uint32_t addr, uint8_t size, uint32_t index) {
     uint32_t value;
     const uint32_t stuck = replay_read_seed / 2u % 16u;
+    const bool pad6 = replay_pad6 && replay_read_seed % 4u == 1u, pad6_low = pad6 && index == 5u;
+    if (pad6 && (index == 2u || index == 3u)) index -= 2u;
     if (replay_stuck && replay_read_seed % 2u == 1u && index > stuck) index = stuck;
     if (replay_read_seed % 4u == 3u && index < 8u) {
         value = (replay_read_seed * 2654435761u >> 7) & 0x3Fu;
@@ -91,6 +96,7 @@ uint32_t replay_device_value(uint32_t addr, uint8_t size, uint32_t index) {
         h ^= h >> 13;
         value = h;
     }
+    if (pad6_low) value &= ~0xFu;
     if (size == 1u) value &= 0xFFu;
     else if (size == 2u) value &= 0xFFFFu;
     if (replay_z80_free && size == 1u && (addr & 0x00FFFFFFu) == 0x00A01FFDu) value &= 0x7Fu;
