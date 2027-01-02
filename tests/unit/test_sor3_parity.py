@@ -18,7 +18,7 @@ from tools.decomp import sor3_parity as run
 from tools.decomp import sor3_rows
 from tools.decomp.editions import Token
 from tools.decomp.m68k_decode import decode
-from tools.decomp.sor3_brief import brief
+from tools.decomp.sor3_brief import brief, shown
 from tools.decomp.sor3_m42 import REPO
 from tools.decomp.sor3_rows import alike, told_apart, want, with_usas
 from tools.pack import pack_sor3, spak
@@ -1052,6 +1052,12 @@ def test_an_instruction_with_the_usas_numbers() -> None:
     # A branch has two ways of its own; another length cannot be put in its place.
     assert both([0x6600, 0xFF80], [0x6600, 0xFF70]) == ""
     assert both(compare, [0x0C38, 5, 0xF710]) != ""
+
+
+def test_brief_names_what_the_listing_does_not_decode() -> None:
+    carry = struct.pack(">4H", 0x007C, 1, 0x4E75, 0)
+    assert shown(carry, 0).endswith("ori #$0001,SR (bit 0: the carry)")
+    assert "not decoded" in shown(struct.pack(">4H", 0x4E66, 0x4E75, 0, 0), 0)
 
 
 def test_brief_shows_each_editions_number() -> None:
