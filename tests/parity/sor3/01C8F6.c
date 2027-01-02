@@ -1,7 +1,7 @@
 /*
  * Callers read: $01C082 goes on at $001C44, and the five object loops ($0115F6, $021FEE, $02204E,
- * $022084, $02210C): they set D0 anew, and no object's own code reads D4, D7 or A2 before it sets
- * them, but for a foe without a target ($0219F4 then leaves A2 as any routine left it).
+ * $022084, $02210C): they set D0 anew. Some objects' own code reads D4 and A2 as the object before
+ * left them ("What the object before leaves", research/m4.2-sor3-enumeration.md).
  * No route ran it.
  * @try from 01BCD2 A0+CE.w=0 A0+D0.w=0..2 A0+D8.l=FFDF00 A0+48.l=? A0+44.l=?
  * @try from 01BCD2 A0+CE.w=0 A0+D0.w=20 A0+40.w=0..400/8 FFF710.w=100 A0+D8.l=FFDF00 A0+48.l=? A0+44.l=?

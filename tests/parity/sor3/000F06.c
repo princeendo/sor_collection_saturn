@@ -3,7 +3,9 @@
  * @returns D0.w
  * @try FFFB13.b!=0 D0.w=? x8
  * @try FFFB13.b=0 D0.w=? x8
+ * @try FFFB13.b!=0 D0.w=? A2+0.l=6 x8
  * @mutant at + 2u => at + 1u
+ * @mutant sor3_data(at, 1u) => sor3_data(at + 1u, 1u)
  * @mutant & 0x80u => & 0x40u
  * @mutant return (uint8_t)~ => return (uint16_t)~
  * @mutant == 0u) return up; => == 0u) return (uint8_t)up;
