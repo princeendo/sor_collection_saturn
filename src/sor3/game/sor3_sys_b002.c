@@ -99,12 +99,13 @@ uint8_t sor3_pad_put(uint32_t pad, uint8_t up) {
 }
 
 /* @routine $000F06
- * In a demo the buttons come from its list, but for the start button. */
-uint8_t sor3_pad_demo(uint8_t up, uint32_t demo) {
+ * In a demo the buttons come from its list, but for the start button. The upper byte, a pad's
+ * further buttons, is then 0; else it stays. */
+uint16_t sor3_pad_demo(uint16_t up, uint32_t demo) {
     if (sor3_r8(DEMO) == 0u) return up;
     const uint32_t at = sor3_r32(demo);
     sor3_w32(demo, at + 2u);
-    return (uint8_t)~((~up & 0x80u) | *sor3_data(at, 1u));
+    return (uint8_t)~(((uint32_t)~up & 0x80u) | *sor3_data(at, 1u));
 }
 
 /* @routine $00107A

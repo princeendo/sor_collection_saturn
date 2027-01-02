@@ -1,5 +1,5 @@
 /*
- * Callers read: $01BCD2. The row changes no register and no flag.
+ * Callers read: $01A686, through its table. The row changes no register and no flag.
  * No route ran it.
  * @try from 01BCD2 x1
  * @mutant { (void)object; } => { sor3_w8(object + 1u, 0xFFu); }

@@ -5,7 +5,7 @@
 #include "sor3_game.h"
 
 /* `line` is an edge's 8 bytes; the next edge is the next 8. */
-bool sor3_edge_10ff0(uint32_t object, uint32_t line);                   /* $010FF0 */
+bool sor3_edge_10ff0(uint32_t object, uint32_t line, uint16_t ends[2]); /* $010FF0; ends: if true, left and right */
 /* Returns how many callers to leave. With 1 the one who goes on gets true, and his D5 bit 1. */
 unsigned sor3_edge_110a6(uint32_t line, uint16_t x, uint16_t y);        /* $0110A6 */
 void sor3_behind_11218(uint32_t object);                                /* $011218 */

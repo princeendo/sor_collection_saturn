@@ -8,6 +8,7 @@
  * @try from 01BCD2 A0+CE.w=0 A0+D0.w=20 A0+40.w=D7..D8 FFF710.w=100
  * @try from 01BCD2 A0+CE.w=0 A0+D0.w=20 A0+40.w=260..261 FFF710.w=100
  * @try from 01BCD2 A0+CE.w=2 A0+F.b=0..1 A0+D6.w=140..180/20 A0+40.w=0..400/20 FFF710.w=100 A0+D8.l=FFDF00 A0+48.l=? A0+44.l=?
+ * @try from 01BCD2 A0+CE.w=2 A0+F.b=0..1 A0+D6.w=15E..161 A0+40.w=0..400/400 FFF710.w=100 A0+D8.l=FFDF00
  * @try from 01BCD2 A0+CE.w=2 A0+F.b=0 A0+40.w=E8..E9 FFF710.w=100 A0+D8.l=FFDF00
  * @try from 01BCD2 A0+CE.w=2 A0+F.b=1 A0+40.w=258..259 FFF710.w=100 A0+D8.l=FFDF00
  * @try from 01BCD2 A0+CE.w=0 A0+D0.w=20 A0+40.w=0..F000/1000 FFF710.w=7E00..8100/80
@@ -24,7 +25,7 @@
  * @mutant camera - 0x18u => camera - 0x17u
  * @mutant camera + 0x158u => camera + 0x157u
  * @mutant 0x01200000u => 0x01210000u
- * @mutant < 0x180u => < 0x160u
+ * @mutant < 0x180u => < 0x17Fu
  */
 #include "sor3_b011.h"
 #include "sor3_spec.h"

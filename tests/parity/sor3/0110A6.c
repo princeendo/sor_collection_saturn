@@ -7,7 +7,7 @@
  * @try D1.w=A4 D0.w=13F..141
  * @try D1.w=A4 D0.w=63F..641
  * @try D1.w=100..F100/8000 D0.w=0..F000/3000
- * @mutant beyond(line, x, y) => beyond(line, y, x)
+ * @mutant beyond(line, x, y, ends) => beyond(line, y, x, ends)
  * @mutant ? 1u => ? 2u
  * @mutant left >= x => left > x
  */

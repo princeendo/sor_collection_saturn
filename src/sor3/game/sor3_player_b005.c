@@ -194,7 +194,7 @@ void sor3_scroll_follow(void) {
 void sor3_stage_e07e(void) {}
 
 /* @routine $00E080
- * In a place of stage 6 a player loses life, one each 23 frames. */
+ * In a place of stage 5 (from 0) a player loses life, one each 23 frames. */
 void sor3_player_e080(uint32_t object) {
     if (sor3_r32(0xFFFB02) != 5u || sor3_r8(0xFF881A) != 4u || sor3_r16(object + 0x5Cu) != 0u) return;
     if ((sor3_r8(object + 0x58u) & 0x80u) == 0u) return;
@@ -212,7 +212,7 @@ void sor3_player_e080(uint32_t object) {
 }
 
 /* @routine $00E0D0
- * In another part of stage 6 a player who is high enough gets caught. */
+ * In another part of stage 5 a player who is high enough gets caught. */
 void sor3_player_e0d0(uint32_t object) {
     if (sor3_r32(0xFFFB02) != (2u << 16 | 5u) || (int16_t)sor3_r16(object + 0x3Cu) >= -0x20) return;
     if (sor3_r16(object + 0x5Cu) != 0u || (sor3_r8(object + 0x58u) & 0x80u) == 0u) return;
