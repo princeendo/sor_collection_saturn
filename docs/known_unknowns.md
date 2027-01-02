@@ -577,12 +577,14 @@ Open too, for `M4.3`: *SoR3* must have stopped its sound driver and its reads be
 
 The demo's start is black for about 3.5 s in Mednafen without the cartridge (1.4 s with it), the original's for 0.27 s.
 Unknown: the time on a console's drive, and that the demo plays there at all: the program has had the fault since 2026-12-09.
-A second player who joins just while the next section's objects are read, and picks a character who is not loaded, holds the lit picture for one frame: 0.95 s with Skate and 1.25 s with Max in Mednafen without the cartridge (0.2 and 0.3 s with it), at the one moment tried. Unknown on a console.
+A second player who joins just while the next section's objects are read, and picks a character who is not loaded, holds the lit picture for one frame: 0.95 s with Skate and 1.25 s with Max in Mednafen without the cartridge (0.2 and 0.3 s with it), at the one moment tried. Picking a character who is not loaded at the continue screen does the same: about 1 s without the cartridge (`jp-pause-select`, frame 7,417). Unknown on a console.
 Check with the next kit: launch *SoR2* and touch nothing for two demos; lose a game in Stage 2 or later twice, once waiting for the demo and once starting a new game before the demo comes.
 
 ## *SoR2* in Japan: a dead byte stops one comparison (M2.3-jp-throw, 2027-01-01)
 
 `2p-ab-brawl`, then its last third twice more, stops in Japan at tick 151,310: `$FFFC38`, the D7 that a fade saves, is `$02` in the reference and `$18` native (Host; the same before the task). Nothing reads it before it is written again (D-121), so the game is right; which caller's D7 is not modelled is open.
+
+Japan's *SoR2* shows two numbers of a player who presses A on the paused game (`$0078E6`; the code calls them his continues and credits). On the Saturn the collection's pause menu hides that. Whether the menu should show the two numbers in the Japanese edition is Colin's to decide.
 
 ## *SoR3*'s lift: what the queue leaves open (M4.2c-queue, 2026-12-31)
 
