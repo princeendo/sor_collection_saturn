@@ -38,8 +38,9 @@
 # after a game over in Stage 3 too; and two joins in play, join-move and
 # join-pick, with --hold-life. With EDITION=jp also (M2.3-jp-throw) the two of
 # research/m2.3-jp-routes: jp-stage8 (from Stage 8 through the ending to the
-# demo) and jp-pause-select. --must-run fails them if the reference no longer
-# runs the Japan-only code they are kept for.
+# demo) and jp-pause-select; with eu or eu50 eu-stage8, the same way through
+# Europe's. --must-run fails them if the reference no longer runs the code they
+# are kept for.
 #
 # Usage: tests/parity/sor2_native_run.sh OUT_DIR
 #   ROUTES        stage1 (default: route, join, nohold), all, or stages:
@@ -211,6 +212,10 @@ if [ "${ROUTES:-stage1}" = all ] || [ "${ROUTES:-stage1}" = stages ]; then
             full jp-stage8 research/m2.3-jp-routes/jp-stage8.txt --hold-life --start-stage 8 \
                 --must-run 01EE12 --must-run 01EE8C --must-run 005E74
             full jp-pause-select research/m2.3-jp-routes/jp-pause-select.txt --must-run 0078E6 --must-run 00B6C4
+        elif [ "${EDITION:-}" != "" ]; then
+            full_names="$full_names eu-stage8"
+            full eu-stage8 research/m2.3-jp-routes/eu-stage8.txt --hold-life --start-stage 8 \
+                --must-run 01ED60 --must-run 005E74
         fi
     fi
     wait
