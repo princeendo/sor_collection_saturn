@@ -19,7 +19,7 @@ from tools.decomp.m68k_decode import decode
 from tools.decomp.sor3_brief import brief
 from tools.decomp.sor3_m42 import REPO
 from tools.decomp.sor3_rows import alike, told_apart, want, with_usas
-from tools.pack import spak
+from tools.pack import pack_sor3, spak
 
 ROW = 0x1000
 CASES = {0: 0x100E, 2: 0x1016, 4: 0x101E}
@@ -682,6 +682,95 @@ def test_two_rows_with_one_function_and_one_mutant(tmp_path: Path) -> None:
             list(pool.map(lambda r: batch.reject(r, ("2;", "3;")), rows)) == [True] * 2
         )
     assert len(set(made)) == 2  # deleting one shared file twice can pass
+
+
+class TwoRuns:
+    """In the place of run.play: of two runs at once, the first goes on recording until
+    the second records too, or for half a second if that one waits for it."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.played, self.both = 0, threading.Event()
+        self.started = threading.Event()
+        monkeypatch.setattr(run, "play", self.play)
+        monkeypatch.setattr(run, "ROUTES", ["eu-2p"])
+        monkeypatch.setattr(run, "capture_tool", lambda home: (Path("tool"), "key"))
+
+    def play(self, route: str, command: list[Any], pictures: Path) -> None:
+        self.played += 1
+        if self.played == 2:
+            self.both.set()
+        self.started.set()
+        self.both.wait(0.5)
+        if command[1] == "first":
+            command[3].write_text("001000 1\n001010 1\n")
+            return
+        for line in command[2].read_text().splitlines():
+            (command[4] / f"{int(line.split()[0], 16):06X}.caps").touch()
+
+    def go(self, *runs: Any) -> None:
+        with ThreadPoolExecutor(2) as pool:
+            one = pool.submit(runs[0])
+            self.started.wait(10)
+            two = pool.submit(runs[1])
+            one.result()
+            two.result()
+
+
+def test_two_runs_of_one_batch_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "first").mkdir()
+    (tmp_path / "first/eu-2p").write_text("001000 1\n001010 1\n")
+    (tmp_path / "first/key").touch()
+    monkeypatch.setattr(run, "first_calls", lambda home, facts: tmp_path / "first")
+    runs = TwoRuns(monkeypatch)
+
+    def capture(at: int) -> Path:
+        return run.capture(tmp_path, "b010", {"us": set(), "jp": set(), "eu": {at}}, {})
+
+    runs.go(lambda: capture(0x1000), lambda: capture(0x1010))
+    here = {f.name for f in (tmp_path / "caps/b010/eu-2p").glob("*.caps")}
+    assert here == {"001000.caps", "001010.caps"}
+
+
+def test_a_lost_capture_is_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "first").mkdir()
+    (tmp_path / "first/eu-2p").write_text("001000 1\n")
+    (tmp_path / "first/key").touch()
+    monkeypatch.setattr(run, "first_calls", lambda home, facts: tmp_path / "first")
+    monkeypatch.setattr(run, "capture_tool", lambda home: (Path("tool"), "key"))
+    monkeypatch.setattr(run, "ROUTES", ["eu-2p"])
+    monkeypatch.setattr(run, "play", lambda *_: None)
+    with pytest.raises(SystemExit, match=r"captures lost.* eu-2p 001000"):
+        run.capture(tmp_path, "b010", {"us": set(), "jp": set(), "eu": {0x1000}}, {})
+
+
+def test_two_runs_find_the_first_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs = TwoRuns(monkeypatch)
+    runs.go(*[lambda: run.first_calls(tmp_path, {})] * 2)
+    assert runs.played == 1
+
+
+def test_packs_of_another_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def main(argv: list[str]) -> int:
+        try:
+            (Path(argv[0]) / "SOR3").mkdir(parents=True)
+        except FileExistsError:
+            return 1
+        return 0
+
+    monkeypatch.setattr(pack_sor3, "main", main)
+    (tmp_path / "packs/SOR3").mkdir(parents=True)
+    (tmp_path / "packs/SOR3/OLD.PAK").touch()
+    (tmp_path / "packs/key").write_text("another version")
+    assert list(run.packs(tmp_path).iterdir()) == []
+    assert (tmp_path / "packs/key").read_text() != "another version"
 
 
 def test_mutants_and_literals() -> None:

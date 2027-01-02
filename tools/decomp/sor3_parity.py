@@ -42,6 +42,7 @@ Everything it makes lies in local/sor3-lift/: ``packs`` and ``rows.json`` once f
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -51,8 +52,9 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -344,6 +346,16 @@ class Build:
         return out
 
 
+@contextmanager
+def locked(folder: Path) -> Iterator[None]:
+    """One run at a time fills the folder; the next one waits, and finds it filled.
+    The lock is a file beside it, for the folder itself can be deleted."""
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with folder.with_name(f"{folder.name}.lock").open("w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
 def capture_tool(home: Path) -> tuple[Path, str]:
     sources = [REPO / "tools/decomp/sor3_capture.c", MDRT / "m68k.c", MDRT / "md_bus.c"]
     sources += [MDRT / f for f in ("md_vdp.c", "md_render.c", "md_dac.c")]
@@ -352,7 +364,9 @@ def capture_tool(home: Path) -> tuple[Path, str]:
     if not tool.exists():
         tool.parent.mkdir(parents=True, exist_ok=True)
         flags = "-std=c11 -O2 -Wall -Wextra -Werror -DMDRT_TRACE_HOOK -DMDRT_WHOLE_RUN"
-        must(["clang", *flags.split(), f"-I{MDRT}", *sources, "-o", tool])
+        part = tool.with_suffix(f".{os.getpid()}")
+        must(["clang", *flags.split(), f"-I{MDRT}", *sources, "-o", part])
+        part.rename(tool)
     return tool, digest(ROUTE_DIR.glob("*.txt"), key)
 
 
@@ -396,8 +410,14 @@ def first_calls(home: Path, facts: Mapping[str, Any]) -> Path:
         for ed in ROMS
     }
     key = digest((), key, *maps.values())
-    if (out / "key").exists() and (out / "key").read_text() == key:
-        return out
+    with locked(out):
+        if not (out / "key").exists() or (out / "key").read_text() != key:
+            find_first_calls(out, tool, maps)
+            (out / "key").write_text(key)
+    return out
+
+
+def find_first_calls(out: Path, tool: Path, maps: Mapping[str, str]) -> None:
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     for ed, text in maps.items():
@@ -413,8 +433,6 @@ def first_calls(home: Path, facts: Mapping[str, Any]) -> Path:
                 ROUTES,
             )
         )
-    (out / "key").write_text(key)
-    return out
 
 
 def capture(
@@ -424,6 +442,28 @@ def capture(
     An entry asked for later is recorded alone: no sample depends on the rest."""
     out = home / "caps" / name
     first = first_calls(home, facts)
+    with locked(out):
+        record(out, first, home, entries)
+        if lost := lost_captures(out, first, entries):
+            raise SystemExit(f"captures lost, delete {out}: {', '.join(lost[:12])}")
+    return out
+
+
+def lost_captures(out: Path, first: Path, entries: Mapping[str, set[int]]) -> list[str]:
+    """What a route called and has no capture of. Without this the USA's would serve
+    for Europe's, and nobody would know."""
+    return [
+        f"{route} {at:06X}"
+        for route in ROUTES
+        for at in sorted(
+            {int(x.split()[0], 16) for x in (first / route).read_text().splitlines()}
+            & entries[route[:2]]
+        )
+        if not (out / route / f"{at:06X}.caps").exists()
+    ]
+
+
+def record(out: Path, first: Path, home: Path, entries: Mapping[str, set[int]]) -> None:
     tool, key = capture_tool(home)
     key = digest([first / "key"], key, str(KEPT))
     done = json.loads((out / "done").read_text()) if (out / "done").exists() else {}
@@ -460,17 +500,18 @@ def capture(
     if any(todo.values()):
         done |= {ed: sorted({*done[ed], *at}) for ed, at in todo.items()}
         (out / "done").write_text(json.dumps(done))
-    return out
 
 
 def packs(home: Path) -> Path:
     out = home / "packs"
     sources = [REPO / "tools/pack" / f for f in ("pack_sor3.py", "sor3_layout.json")]
     key = digest(sources)
-    if not (out / "key").exists() or (out / "key").read_text() != key:
-        if pack_sor3.main([str(out)]):
-            raise SystemExit("the packs")
-        (out / "key").write_text(key)
+    with locked(out):
+        if not (out / "key").exists() or (out / "key").read_text() != key:
+            shutil.rmtree(out, ignore_errors=True)
+            if pack_sor3.main([str(out)]):
+                raise SystemExit("the packs")
+            (out / "key").write_text(key)
     return out / "SOR3"
 
 

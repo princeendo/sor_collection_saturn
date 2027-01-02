@@ -12,6 +12,7 @@
 - Nemesis's table comes before batch 24, not 77.
 - Review round 3: a changed replay whose difference first showed at a frame wait had been left out as if the C had stopped; it counts now, and so does a wrong device access before a stop. A `@fixed` that keeps nothing is refused. No wrong C in the 69 rows.
 - Review round 5: both reviewers lifted real rows. A left-out test for 0 passed on `$002698`, because the changed replays only flipped bits; what an instruction reads is now also set to 0, at the entry and at each wait. Two rows that share a function and a mutant no longer delete each other's object.
+- Review round 7: two runs of one batch at once lost captures, and the USA's then served for Europe's without a word. A lock now makes the second run wait, and a run stops if a route called a row and has no capture of it. Packs of another version are deleted before new ones are made.
 - Next: the lift in waves.
 
 ## 2026-12-31 — Warning cleanup and Stage 1
