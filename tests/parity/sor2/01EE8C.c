@@ -6,8 +6,8 @@
  * Japan only, so no USA route runs it: the captures are state $2C's
  * ($01F340, the same pass and A2), replayed from here. The sweeps: in the
  * air over the ground line (+$5E; Y speed 2), the first touch with one and
- * two bounces left and with a speed whose quarter rounds, then lying still
- * (+$2A 0) with frames left, at the last and at 0 (wraps).
+ * two ground touches left and with a speed whose quarter rounds, then
+ * lying still (+$2A 0) with frames left, at the last and at 0 (wraps).
  *
  * @capture-at 01F340
  * @from 126500
@@ -20,7 +20,7 @@
  * @mutant s/sor2_w32(self + OBJ_PUSH_X, speed_x);//
  * @mutant s/(height \& 0x80000000u) != 0u/(int32_t)height <= 0/
  * @mutant s/(speed_y + GRAVITY) >> 2/speed_y >> 2/
- * @mutant s/if (bounces != 0u)/if (bounces > 1u)/
+ * @mutant s/if (touches != 0u)/if (touches > 1u)/
  * @mutant s/ ^ 0x10u/ | 0x10u/
  * @mutant s/if (frames != 0u)/if (frames > 1u)/
  * @mutant s/sor2_w8(self + OBJ_FLAGS_49, 0u);//

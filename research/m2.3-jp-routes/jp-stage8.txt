@@ -3,7 +3,7 @@
 # lag-free Japanese reference, up to the ending (tick 24300); then nothing through
 # the ending, the credits and the ranking, Start in the story at 33100, and the
 # title and the attract demo (33720 to about 35670) by themselves.
-# The boss stands up and throws his object at tick 18890.
+# The boss, still seated, throws his object at tick 18890.
 300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S 60:DR 60:R 60:R 60:UR 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R
 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB 6:R
 6:RB 6:R 1:C 10:- 1:B 48:- 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L 6:LB 6:L

@@ -2356,10 +2356,10 @@ A player who joins in play while the next section's objects are read met the sam
 **Repaired:** on a miss nothing is read over frames, and `COMMON.PAK` holds `$1BBE80`. **Rule for the pack layout:** what a set-up reads before it writes the stage word belongs to every stage. **Rule for the next game:** a host model must bring its packs up to date where the Saturn does, after the VBlank handler; one step earlier hid this. *SoR1* reads all its packs at boot and does not have the fault.
 **Not covered:** a console. Record: [m2.3-demo-halt.md](../research/m2.3-demo-halt.md).
 
-## D-174 — *SoR2* in Japan: the last boss throws an object as he gets up, and "Japan only" routines were left as halts (M2.3-jp-throw, 2027-01-01)
+## D-174 — *SoR2* in Japan: the last boss throws an object before he gets up, and "Japan only" routines were left as halts (M2.3-jp-throw, 2027-01-01)
 
-**Confirmed (Host; Saturn emulator to tick 18,900 of one route).** On a Japanese console `$01E70A` leaves +`$C4` of enemy kind `$30` at 0. As he gets up (`$01ED60`) he then throws a small object, which falls, bounces once, blinks and goes (`$01EE12`, `$01EE56`, `$01EE8C`). An export console sets +`$C4` to `$20`, and he never does.
-The native game halted there, so no Japanese game could be finished. All five Japanese routes that finish Stage 8 run the throw. The USA and Europe editions do not have the fault.
+**Confirmed (Host; Saturn emulator, one route from Stage 8 into the demo).** On a Japanese console `$01E70A` leaves +`$C4` of enemy kind `$30` at 0. Still seated (`$01ED60`) he then throws a small object, which falls, lies still and blinks, and goes (`$01EE12`, `$01EE56`, `$01EE8C`). An export console sets +`$C4` to `$20`, and he never does.
+The native game halted there, so no Japanese game could be finished. The three whole-game routes that finish Stage 8 in Japan run the throw, and the kept route `jp-stage8`. The USA and Europe editions do not have the fault.
 **Repaired:** the three routines are lifted. Japan now runs from Stage 8 through the ending and the credits to the demo, equal to the reference at every tick.
 **Rule:** "Japan only" in a coverage list means reachable. It is not closed until the code is lifted and a route in that region runs it.
 **Rule for builds:** a route build may use 32 KiB more of High WRAM than the shipping one. Link the shipping build too: this change first broke only that one.

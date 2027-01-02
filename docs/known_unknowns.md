@@ -580,6 +580,10 @@ Unknown: the time on a console's drive, and that the demo plays there at all: th
 A second player who joins just while the next section's objects are read, and picks a character who is not loaded, holds the lit picture for one frame: 0.95 s with Skate and 1.25 s with Max in Mednafen without the cartridge (0.2 and 0.3 s with it), at the one moment tried. Unknown on a console.
 Check with the next kit: launch *SoR2* and touch nothing for two demos; lose a game in Stage 2 or later twice, once waiting for the demo and once starting a new game before the demo comes.
 
+## *SoR2* in Japan: a dead byte stops one comparison (M2.3-jp-throw, 2027-01-01)
+
+`2p-ab-brawl`, then its last third twice more, stops in Japan at tick 151,310: `$FFFC38`, the D7 that a fade saves, is `$02` in the reference and `$18` native (Host; the same before the task). Nothing reads it before it is written again (D-121), so the game is right; which caller's D7 is not modelled is open.
+
 ## *SoR3*'s lift: what the queue leaves open (M4.2c-queue, 2026-12-31)
 
 [Record](../research/m4.2-sor3-enumeration.md).

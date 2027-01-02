@@ -10,7 +10,7 @@ enum {
     OBJ_1E = 0x1Eu,       /* byte; bit 4: shown */
     OBJ_SPEED_X = 0x2Au,  /* long */
     OBJ_SPEED_Y = 0x2Eu,  /* long */
-    OBJ_COUNT = 0x3Au,    /* word: bounces left, then frames left */
+    OBJ_COUNT = 0x3Au,    /* word: ground touches left (1: no bounce), then frames left */
     OBJ_PUSH_X = 0x40u,   /* long: this frame's move */
     OBJ_PUSH_Y = 0x44u,   /* long */
     OBJ_FLAGS_49 = 0x49u, /* byte */
@@ -26,9 +26,10 @@ enum {
  * (+$40), the height +$5E gains the Y speed +$2E, which then gains $4000.
  * On the ground (the height not negative) the height is 0 and +$3A counts
  * down: at 0 it lies still (+$2A = 0, +$3A = $1E), else it bounces with a
- * quarter of the speed. Lying still it blinks (+$1E bit 4) as +$3A counts
- * down; at 0 +$40, +$44, +$5E, its state, +$49 and +$1E are cleared. The
- * item pass reads no register it leaves.
+ * quarter of the speed (never in the game: $01ED60 sets 1). Lying still
+ * it blinks (+$1E bit 4) as +$3A counts down; at 0 +$40, +$44, +$5E, its
+ * state, +$49 and +$1E are cleared. The item pass reads no register it
+ * leaves.
  */
 void sor2_kind48_dropped_state(uint32_t self) {
     const uint32_t speed_x = sor2_r32(self + OBJ_SPEED_X);
@@ -40,9 +41,9 @@ void sor2_kind48_dropped_state(uint32_t self) {
         sor2_w32(self + OBJ_HEIGHT, height);
         if ((height & 0x80000000u) != 0u) return;
         sor2_w32(self + OBJ_HEIGHT, 0u);
-        const uint16_t bounces = (uint16_t)(sor2_r16(self + OBJ_COUNT) - 1u);
-        sor2_w16(self + OBJ_COUNT, bounces);
-        if (bounces != 0u) {
+        const uint16_t touches = (uint16_t)(sor2_r16(self + OBJ_COUNT) - 1u);
+        sor2_w16(self + OBJ_COUNT, touches);
+        if (touches != 0u) {
             sor2_w32(self + OBJ_SPEED_Y, 0u - (uint32_t)((int32_t)(speed_y + GRAVITY) >> 2));
             return;
         }

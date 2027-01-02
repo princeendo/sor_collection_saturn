@@ -1,6 +1,6 @@
 /*
- * SoR2 native game logic: kind $30 (table $01E674) dropping an object as
- * it stands up (Japan only, M2.3-jp-throw).
+ * SoR2 native game logic: kind $30 (table $01E674) dropping an object
+ * before it gets up (Japan only, M2.3-jp-throw).
  */
 #include "sor2_game.h"
 SOR2_COLD_CODE

@@ -15,7 +15,7 @@ enum {
     OBJ_SLOT_CMD = 0x1Eu,  /* byte: bit 0, the animation ended */
     OBJ_Y = 0x24u,         /* long: depth, 16.16 */
     OBJ_FLAGS_49 = 0x49u,  /* byte */
-    OBJ_BOUNCES = 0x3Au,   /* word */
+    OBJ_TOUCHES = 0x3Au,   /* word: the thrown object's ground touches left */
     OBJ_HEIGHT = 0x5Eu,    /* long */
     OBJ_C4 = 0xC4u,        /* word */
     OBJ_FLAGS_DE = 0xDEu,  /* byte: bit 4, no move by speed this frame */
@@ -38,8 +38,9 @@ enum {
  *
  * State $1E of kind $30 (table $01E674). With +$C4 = 0 (a Japanese
  * console, $01E70A) on animation step 1 frame 3 it throws an object
- * ($01EDE4, $01EE12), which gets one bounce; the original writes that to
- * $010F6C's A0 even when it found no free object. Then, until
+ * ($01EDE4, $01EE12) and sets its +$3A, the ground touches left, to 1: no
+ * bounce. The original writes that to $010F6C's A0 even when it found no
+ * free object. Then, until
  * the animation's end (bit 0 of +$1E) it stays put (bit 4 of +$DE); at
  * the end its 256 bytes are copied to the first enemy object $FFF100,
  * which then gets +$1E = $9C, height 0, Y +$24 + $00100000 and screen Y
@@ -53,7 +54,7 @@ uint8_t sor2_kind48_move_up_d3(uint32_t self, uint8_t d3) {
     if (sor2_r16(self + OBJ_C4) == 0u && sor2_r16(self + OBJ_ANIM_STEP) == 1u && sor2_r16(self + OBJ_FRAME) == 3u) {
         const sor2_slot_t s =
             sor2_kind48_drop(self, DROP_X, DROP_HEIGHT, DROP_ANIM, DROP_STATE, DROP_SPEED, DROP_SPEED);
-        sor2_w16(s.obj + OBJ_BOUNCES, 1u);
+        sor2_w16(s.obj + OBJ_TOUCHES, 1u);
         d3 = DROP_STATE;
     }
     if ((sor2_r8(self + OBJ_SLOT_CMD) & 0x01u) == 0u) {

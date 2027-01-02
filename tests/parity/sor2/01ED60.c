@@ -26,7 +26,7 @@
  * @mutant s/DROP_HEIGHT = 0xFFAD0000u/DROP_HEIGHT = 0xFFAE0000u/
  * @mutant s/DROP_ANIM = 0x3Au/DROP_ANIM = 0x3Cu/
  * @mutant s/DROP_SPEED = 0x00020000u/DROP_SPEED = 0x00030000u/
- * @mutant s/OBJ_BOUNCES, 1u)/OBJ_BOUNCES, 2u)/
+ * @mutant s/OBJ_TOUCHES, 1u)/OBJ_TOUCHES, 2u)/
  * @mutant s/d3 = DROP_STATE;//
  * @mutant s/sor2_r16(self + OBJ_ANIM_STEP) == 1u/sor2_r16(self + OBJ_ANIM_STEP) <= 2u/
  * @mutant s/sor2_r16(self + OBJ_FRAME) == 3u/sor2_r16(self + OBJ_FRAME) >= 2u/
