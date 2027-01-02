@@ -2364,3 +2364,9 @@ The native game halted there, so no Japanese game could be finished. Three whole
 **Rule:** "Japan only" in a coverage list means reachable. It is not closed until the code is lifted and a route in that region runs it.
 **Rule for builds:** a route build may use 32 KiB more of High WRAM than the shipping one. Link the shipping build too: this change first broke only that one.
 **Not covered:** a console. Record: [m2.3-jp-throw.md](../research/m2.3-jp-throw.md).
+
+## D-175 — *SoR2*'s byte `$FFFC3F` does not say that the game is paused; the script object does (M2.3-pause-timeover, 2027-01-02)
+
+**Confirmed (Host, USA: 34 runs, 1,657,106 ticks, against the program counter; Saturn emulator, six pictures).** `$FFFC3F` is also up in fades, the game over, the duel's round end and, after a Start in it, the rest of the time over. The paused frame `$007802` runs on a tick exactly when the stage frame `$00762C` is the mode's handler, the byte is set, and the script object at `$FFFA40` holds the limit `$0780` (+`$0A`) and the mode 0 (+`$0E`).
+The pause menu had gone by the byte and a Start, and was missing when a pause begun in the time over outlived it. It goes by this rule now.
+**Not covered:** a console. Record: [m2.3-pause-timeover.md](../research/m2.3-pause-timeover.md).
