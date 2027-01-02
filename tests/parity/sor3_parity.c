@@ -137,7 +137,7 @@ static void wram_write(uint32_t a, uint8_t v) {
 static void change_wram(uint8_t *wram, uint32_t since);
 
 /* What the replays that passed ran. */
-static uint8_t g_ran[0x400000 / 2];   /* 1 in this replay, 2 in one that passed */
+static uint8_t g_ran[0x400000 / 2];   /* 1 in this replay, 2 in one that passed, 4 in one of g_sample */
 static uint32_t g_ran_now[1u << 16];  /* the instructions of this replay, each once */
 static size_t g_ran_count;
 static struct { uint32_t site, to; bool passed; } g_jumps[8192];
@@ -273,7 +273,7 @@ static void reference(const replay_state_t *in) {
     g_ref_off = 0u;
     uint32_t last = 0u;
     g_ref_waits = g_ref_dropped = g_ref_sounds = 0u;
-    while (g_ran_count != 0u) g_ran[g_ran_now[--g_ran_count] >> 1] &= 2u;
+    while (g_ran_count != 0u) g_ran[g_ran_now[--g_ran_count] >> 1] &= 6u;
     for (size_t i = 0; i < g_jump_count; i++) {
         if (!g_jumps[i].passed) g_jumps[i--] = g_jumps[--g_jump_count];
     }
@@ -566,7 +566,10 @@ static size_t reg_list(const char *s, reg_t *out, size_t most) {
     size_t count = 0u;
     while (*s != '\0') {
         const size_t n = strcspn(s, ",");
-        if (count == most) exit(2);
+        if (count == most) {
+            fprintf(stderr, "more than %zu registers: %s\n", most, s);
+            exit(2);
+        }
         out[count++] = reg_parse(s, n);
         s += n + (s[n] == ',');
     }
@@ -785,15 +788,21 @@ static void spoil_returns(const replay_state_t *in) {
  *   - with the bytes changed that one instruction reads first, or writes back as they were, each in
  *     four ways (k_ways): a field that the C does not read, or reads with another sign or width, or
  *     holds in a local variable over a wait, or a test for 0 that it left out. An instruction is
- *     through with a way after CHANGES / PASSED replays that passed, or CHANGES that did not count.
+ *     through with a way after CHANGES / PASSED replays that passed, or CHANGES that did not count;
+ *   - the same four ways for each value that a --try sets, whatever the captures did before: for each
+ *     combination of values, by each instruction that reads it, in TRIED states that pass. Otherwise
+ *     a word read as a byte passes, if the instruction was through before a kind was tried for which
+ *     the other byte matters.
  * In all but the first the original can go another way. That is a replay like any other, but one at
  * which the original cannot run or the C stops (an odd address, no case for a jump) does not count. */
 enum { CHANGES = 32, PASSED = 8, MAX_FIELDS = 4096 };
+enum { TRIED = 1 };
 enum { FIELD, FIELD_AFTER_WAIT, WRITTEN_BACK, KINDS };
 /* `was`: the bits that were set, so that all of it becomes 0. */
 static const struct { uint8_t first, last, all, was; } k_ways[] = {{0u, 0u, 0xFFu, 0u}, {0x80u, 0u, 0u, 0u}, {0u, 0x01u, 0u, 0u}, {0u, 0u, 0u, 0xFFu}};
 enum { WAYS = sizeof k_ways / sizeof k_ways[0] };
 static uint8_t g_done[KINDS][WAYS][0x400000 / 2];
+static uint8_t g_counted[0x400000 / 2]; /* by instruction: 1 a changed replay did not count, 2 one did */
 static bool g_fixed[0x400000 / 2], g_kept[0x400000 / 2]; /* --fixed, and where it kept a byte from a change */
 
 static bool is_fixed(uint32_t pc) { return g_fixed[pc >> 1] && (g_kept[pc >> 1] = true); }
@@ -834,16 +843,41 @@ static int changed(const replay_state_t *in, unsigned long number, const char *w
     return 0;
 }
 
+static void too_many(const char *what) {
+    fprintf(stderr, "too many %s: the run would leave a check out\n", what);
+    exit(2);
+}
+
+/* The work RAM that the --try of this replay set to chosen values, and which combination of them. */
+enum { MOST_SETS = 32, TRIED_SLOTS = 1 << 22 };
+static struct { uint32_t at, size; } g_sets[MOST_SETS];
+static size_t g_set_count;
+static uint64_t g_combination;
+
+/* In how many states a way was through for a value: for this combination, its set-th value and the
+ * instruction. An open hash, for most combinations meet few instructions. */
+static uint8_t *tried_done(size_t set, const field_t *f, unsigned way) {
+    static struct { uint64_t key; uint8_t done; } slots[TRIED_SLOTS];
+    static size_t used;
+    const uint64_t key = g_combination << 30 | (uint64_t)set << 25 | (uint64_t)(f->pc >> 1) << 4 | (uint64_t)(f->since != 0u) << 3 | way << 1 | 1u;
+    size_t i = (size_t)(key * 0x9E3779B97F4A7C15ull >> 42);
+    while (slots[i].key != 0u && slots[i].key != key) i = (i + 1u) % TRIED_SLOTS;
+    if (slots[i].key == 0u && ++used > TRIED_SLOTS / 2) too_many("values to try");
+    slots[i].key = key;
+    return &slots[i].done;
+}
+
 static void add_field(uint32_t since, uint32_t kind, uint32_t pc, uint16_t at, uint8_t was, size_t *bytes) {
     bool open = false;
     if (is_fixed(pc)) return;
     for (unsigned w = 0u; w < WAYS; w++) open = open || g_done[kind][w][pc >> 1] < CHANGES;
-    if (!open || *bytes + 1u == sizeof g_bytes / sizeof g_bytes[0]) return;
+    if (!open) return;
+    if (*bytes + 1u == sizeof g_bytes / sizeof g_bytes[0]) too_many("bytes to change");
     uint16_t *const of = &g_field_of[pc >> 1];
     const uint16_t here = (uint16_t)++*bytes;
     g_bytes[here] = (byte_t){at, 0u, was};
     if (*of == 0u) {
-        if (g_field_count == MAX_FIELDS) return;
+        if (g_field_count == MAX_FIELDS) too_many("instructions that read work RAM");
         g_fields[g_field_count++] = (field_t){pc, since, kind, here, here};
         *of = (uint16_t)g_field_count;
     } else {
@@ -853,13 +887,35 @@ static void add_field(uint32_t since, uint32_t kind, uint32_t pc, uint16_t at, u
     }
 }
 
+#define STACK(at) ((((at) - low) & 0xFFFFu) < size)
+/* The chosen values that the original reads first, at the entry or, if they are still there, after a wait. */
+static void add_tried(const replay_state_t *in, uint32_t since, size_t *bytes) {
+    const since_t *const t = &g_since[since];
+    const uint8_t *const was = since == 0u ? in->wram : g_frames[since - 1u].wram;
+    const uint32_t low = g_ref.stack_low & 0xFFFFu, size = in->a[7] + replay_frame - g_ref.stack_low;
+    for (size_t k = 0u; k < g_set_count; k++) {
+        field_t f = {0u, since, KINDS + (uint32_t)k, 0u, 0u};
+        for (uint32_t i = 0u; i < g_sets[k].size; i++) {
+            const uint16_t at = (uint16_t)(g_sets[k].at + i);
+            if (t->how[at] != READ || STACK(at) || dead(at) || is_fixed(t->by[at]) || was[at] != in->wram[at]) continue;
+            if (*bytes + 1u == sizeof g_bytes / sizeof g_bytes[0]) too_many("bytes to change");
+            g_bytes[++*bytes] = (byte_t){at, 0u, was[at]};
+            if (f.first == 0u) f.first = (uint16_t)*bytes, f.pc = t->by[at];
+            else g_bytes[f.last].next = (uint16_t)*bytes;
+            f.last = (uint16_t)*bytes;
+        }
+        if (f.first == 0u) continue;
+        if (g_field_count == MAX_FIELDS) too_many("instructions that read work RAM");
+        g_fields[g_field_count++] = f;
+    }
+}
+
 static void show_numbers(const replay_state_t *in);
 
 static void again(const replay_state_t *in, unsigned long number) {
     static uint8_t back[0x10000], only[0x10000];
     if (!g_ref.supported || g_late) return;
     const uint32_t low = g_ref.stack_low & 0xFFFFu, size = in->a[7] + replay_frame - g_ref.stack_low;
-#define STACK(at) ((((at) - low) & 0xFFFFu) < size)
     size_t bytes = 0u;
     bool has_back = false, has_only = false;
     g_field_count = 0u;
@@ -880,6 +936,8 @@ static void again(const replay_state_t *in, unsigned long number) {
             add_field(p, p == 0u ? FIELD : FIELD_AFTER_WAIT, t->by[at], at, p != 0u && at == WAIT_FLAG ? 0u : was[at], &bytes);
         }
         for (; k < g_field_count; k++) g_field_of[g_fields[k].pc >> 1] = 0u;
+        add_tried(in, p, &bytes);
+        k = g_field_count;
         if (p != 0u) continue;
         for (size_t i = 0u; i < t->count; i++) {
             const uint16_t at = t->touched[i];
@@ -914,8 +972,9 @@ static void again(const replay_state_t *in, unsigned long number) {
         const field_t *const f = &g_fields[i];
         const uint32_t first = g_bytes[f->first].at;
         for (unsigned w = 0u; w < WAYS; w++) {
-            uint8_t *const done = &g_done[f->kind][w][f->pc >> 1];
-            if (*done >= CHANGES) continue;
+            const bool tried = f->kind >= KINDS;
+            uint8_t *const done = tried ? tried_done(f->kind - KINDS, f, w) : &g_done[f->kind][w][f->pc >> 1];
+            if (*done >= (tried ? TRIED : CHANGES)) continue;
             memset(g_list, 0, sizeof g_list);
             uint8_t set = 0u;
             for (uint32_t b = f->first; b != 0u; b = g_bytes[b].next) {
@@ -931,7 +990,9 @@ static void again(const replay_state_t *in, unsigned long number) {
             snprintf(what, sizeof what, "$FF%04X changed at %s%.0u, for $%06X:", (unsigned)first, f->since == 0u ? "the entry" : "frame wait ",
                      (unsigned)f->since, (unsigned)f->pc);
             const int is = changed(in, number, what);
-            *done = (uint8_t)(is != 0 && (f->kind != WRITTEN_BACK || (g_ran[f->pc >> 1] & 1u) != 0u) ? *done + PASSED : *done + 1);
+            g_counted[f->pc >> 1] |= is != 0 ? 2u : 1u;
+            if (tried) *done += is != 0;
+            else *done = (uint8_t)(is != 0 && (f->kind != WRITTEN_BACK || (g_ran[f->pc >> 1] & 1u) != 0u) ? *done + PASSED : *done + 1);
         }
     }
     g_field_changed = false;
@@ -981,14 +1042,23 @@ static void show_numbers(const replay_state_t *in) {
 /* --- arguments ---
  * A data register that was 0 in every replay, and that the original does not read for nothing: an
  * argument that the C may have left out. */
-enum { SAMPLES = 8 };
-static replay_state_t g_sample[SAMPLES];
+enum { SAMPLES = 8 }; /* and every state with an instruction that none before had run */
+static replay_state_t *g_sample;
 static size_t g_samples;
 static uint32_t g_reg_seen[8];
 
 static void see_registers(const replay_state_t *in) {
     for (unsigned r = 0u; r < 8u; r++) g_reg_seen[r] |= in->d[r];
-    if (g_samples < SAMPLES && g_ref.supported) g_sample[g_samples++] = *in;
+    if (!g_ref.supported) return;
+    bool more = g_samples < SAMPLES;
+    for (size_t i = 0u; i < g_ran_count; i++) {
+        more = more || (g_ran[g_ran_now[i] >> 1] & 4u) == 0u;
+        g_ran[g_ran_now[i] >> 1] |= 4u;
+    }
+    if (!more) return;
+    g_sample = realloc(g_sample, (g_samples + 1u) * sizeof *g_sample);
+    if (g_sample == NULL) abort();
+    g_sample[g_samples++] = *in;
 }
 static bool arguments_tried(void) {
     static replay_result_t was;
@@ -1076,16 +1146,19 @@ static set_t set_parse(const char *s, size_t n) {
         if (end == t) goto bad;
         if (*end == '/') v.step = (uint32_t)strtoul(end + 1, &end, 16);
     }
-    if (*end != '\0' || v.step == 0u || v.hi < v.lo) goto bad;
+    if (*end != '\0' || v.step == 0u || v.hi < v.lo || (v.size != 4u && v.hi >> 8u * v.size != 0u)) goto bad;
     return v;
 bad:
     fprintf(stderr, "not a value to try: %.*s\n", (int)n, s);
     exit(2);
 }
 
+/* Not reg_get(), whose 15 is the flags: here it is A7. */
+static uint32_t in_register(int r, const replay_state_t *s) { return r < 8 ? s->d[r] : s->a[r - 8]; }
+static uint32_t place(const set_t *v, const replay_state_t *s) { return v->at + (v->base < 0 ? 0u : in_register(v->base, s)); }
 static uint32_t get_value(const set_t *v, const replay_state_t *s) {
-    if (v->reg >= 0) return reg_get(s, (unsigned)v->reg) & (0xFFFFFFFFu >> (32u - 8u * v->size));
-    const uint32_t at = v->at + (v->base < 0 ? 0u : reg_get(s, (unsigned)v->base));
+    if (v->reg >= 0) return in_register(v->reg, s) & (0xFFFFFFFFu >> (32u - 8u * v->size));
+    const uint32_t at = place(v, s);
     uint32_t is = 0u;
     for (unsigned i = 0; i < v->size; i++) is = is << 8 | s->wram[(at + i) & 0xFFFFu];
     return is;
@@ -1099,7 +1172,7 @@ static void set_apply(const set_t *v, uint32_t value, replay_state_t *s) {
         *r = (*r & ~mask) | (value & mask);
         return;
     }
-    const uint32_t at = v->at + (v->base < 0 ? 0u : v->base < 8 ? s->d[v->base] : s->a[v->base - 8]);
+    const uint32_t at = place(v, s);
     for (unsigned i = 0; i < v->size; i++) s->wram[(at + i) & 0xFFFFu] = (uint8_t)(value >> 8u * (v->size - 1u - i));
 }
 
@@ -1122,14 +1195,19 @@ static void read_captures(const char *path, captures_t *into) {
 
 /* Replays of `text`: values as above; "x20" repeats each 20 times, for random ones. */
 static void try_out(const captures_t *from, const char *text) {
-    set_t sets[32];
+    static uint64_t tries;
+    set_t sets[MOST_SETS];
     size_t count = 0u;
+    tries++;
     unsigned long repeat = 1u;
     const unsigned long passed = g_passed;
     for (const char *s = text; *s != '\0';) {
         const size_t n = strcspn(s, " ");
         if (n > 1u && s[0] == 'x' && isdigit((unsigned char)s[1])) repeat = strtoul(s + 1, NULL, 10);
-        else if (n != 0u && count < 32u) sets[count++] = set_parse(s, n);
+        else if (n != 0u) {
+            if (count == MOST_SETS) too_many("values on a line of @try");
+            sets[count++] = set_parse(s, n);
+        }
         s += n + (s[n] == ' ');
     }
     const replay_state_t **const fit = malloc((from->count + 1u) * sizeof *fit);
@@ -1144,13 +1222,23 @@ static void try_out(const captures_t *from, const char *text) {
     for (size_t c = 0; c < most; c++) {
         const replay_state_t *const base = fit[c * fits / most];
         for (unsigned long r = 0; r < repeat; r++) {
-            uint32_t value[32];
+            uint32_t value[MOST_SETS];
+            g_combination = tries << 27;
             for (size_t i = 0; i < count; i++) value[i] = sets[i].lo;
             for (;;) {
                 static replay_state_t s;
                 s = *base;
                 s.pc = g_entry;
-                for (size_t i = 0; i < count; i++) if (!sets[i].unless) set_apply(&sets[i], sets[i].random ? random32() : value[i], &s);
+                g_set_count = 0u;
+                g_combination++;
+                for (size_t i = 0; i < count; i++) {
+                    if (sets[i].unless) continue;
+                    set_apply(&sets[i], sets[i].random ? random32() : value[i], &s);
+                    if (sets[i].reg < 0 && !sets[i].random) {
+                        g_sets[g_set_count].at = place(&sets[i], &s);
+                        g_sets[g_set_count++].size = sets[i].size;
+                    }
+                }
                 const unsigned long number = g_total; /* other answers of the devices each time */
                 if (check(&s, number, "try", false)) {
                     see_registers(&s);
@@ -1186,7 +1274,7 @@ static uint8_t *read_file(const char *path, size_t *size) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 8) {
+    if (argc < 7) {
         fprintf(stderr, "Usage: %s ROW ENTRY ROM PACKS WHOLE RAN CAPTURES... [options]; see the source\n", argv[0]);
         return 2;
     }
@@ -1245,6 +1333,10 @@ int main(int argc, char **argv) {
             fprintf(stderr, "unknown option %s\n", argv[i]);
             return 2;
         }
+    }
+    if (own.count == 0u && try_count == 0u) {
+        printf("  no capture, and no @try from a row that has one: nothing to run\n");
+        return 1;
     }
     replay_device_reads = true;
     sat_spak_t all;
@@ -1310,8 +1402,8 @@ int main(int argc, char **argv) {
         captures_t from = own;
         if (strcmp(tries[t][0], "-") != 0) {
             from = (captures_t){NULL, 0u};
-            char list[8192];
-            snprintf(list, sizeof list, "%s", tries[t][0]);
+            char *const list = strdup(tries[t][0]);
+            if (list == NULL) abort();
             for (char *p = strtok(list, ","); p != NULL; p = strtok(NULL, ",")) read_captures(p, &from);
         }
         try_out(&from, tries[t][1]);
@@ -1333,6 +1425,9 @@ int main(int argc, char **argv) {
     if (g_fault_at != 0u && g_faults == 0u) {
         printf("  no replay came to the fault at $%06X\n", (unsigned)g_fault_at);
         good = false;
+    }
+    for (uint32_t pc = 0u; pc < sizeof g_counted; pc++) {
+        if (g_counted[pc] == 1u) printf("  note: no changed value of what $%06X reads or writes back counted, so a wrong width or sign there can pass\n", (unsigned)pc * 2u);
     }
     printf("%s: %zu captures, %lu replays, %lu pass, %lu the original cannot run, %lu late reads in tries%s\n", argv[1], own.count, g_total, g_passed,
            g_left_out, g_try_late, good ? "" : " FAIL");

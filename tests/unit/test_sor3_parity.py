@@ -202,6 +202,23 @@ SOR3_SPEC(0015A0) {
     if (sor3_r16(0xFFF710) != 0u) sor3_w16(0xFFF714, 1u);
     return true;
 }
+/* $0015C0: if $FFF710 is 6, $FFF712 to 1. */
+SOR3_SPEC(0015C0) {
+    if (sor3_r16(0xFFF710) == 6u) sor3_w16(0xFFF712, 1u);
+    return true;
+}
+/* $0015E0: if $FFF710 is less than $200, the wait and the same. */
+SOR3_SPEC(0015E0) {
+    if (sor3_r16(0xFFF710) >= 0x200u) return true;
+    wait();
+    if (sor3_r16(0xFFF710) == 6u) sor3_w16(0xFFF712, 1u);
+    return true;
+}
+/* $0012C0: if D0 is not 0, D2 to $FFF712. */
+SOR3_SPEC(0012C0) {
+    if ((uint16_t)in->d[0] != 0u) sor3_w16(0xFFF712, (uint16_t)in->d[2]);
+    return true;
+}
 """
 
 
@@ -249,6 +266,10 @@ def cartridge(ed: str) -> bytes:
     put(0x1580, 0x33F8, 0xF710, 0x00C0, 0, 0x4E75)
     put(0x15A0, 0x4A78, 0xF710, 0x6706, 0x31FC, 1, 0xF712, 0x4EB8, 0x11B8)
     put(0x15B0, 0x4A78, 0xF710, 0x6706, 0x31FC, 1, 0xF714, 0x4E75)
+    put(0x15C0, 0x0C78, 6, 0xF710, 0x6606, 0x31FC, 1, 0xF712, 0x4E75)
+    put(0x15E0, 0x0C78, 0x200, 0xF710, 0x6412, 0x4EB8, 0x11B8)
+    put(0x15EC, 0x0C78, 6, 0xF710, 0x6606, 0x31FC, 1, 0xF712, 0x4E75)
+    put(0x12C0, 0x4A40, 0x6704, 0x31C2, 0xF712, 0x4E75)
     put(0x1808, 0x4EB8, 0x11B8, 0x31C0, 0xF702, 0x60FE)  # reads D0 after a wait
     put(0x1800, 0x31C0, 0xF702)  # a caller that reads D0: MOVE.W D0,$FFF702
     put(0x1804, 0x60FE)  # the others' caller, for ever
@@ -601,6 +622,39 @@ def test_a_streams_size_is_an_ask(tried) -> None:  # type: ignore[no-untyped-def
     assert tried(0x1280, [0])[0]
     text = tried(0x1280, [0], "--try", "-", "D0.w=1")[1]
     assert "heap-use-after-free" in text
+
+
+@pytest.mark.parametrize("row", [0x15C0, 0x15E0])
+def test_a_tried_value_is_changed_whatever_ran_before(  # type: ignore[no-untyped-def]
+    row: int, tried
+) -> None:
+    # Ten captures with another value use up what an instruction gets; only in a state
+    # with the value tried does it show that the C reads no more than the low byte.
+    low = ("sor3_r16(0xFFF710) == 6u", "sor3_r8(0xFFF711) == 6u")
+    captures, try_ = [0] * 10, ("--try", "-", "FFF710.w=6")
+    assert tried(row, captures, *try_, f710=0x0101)[0]
+    ok, text, _ = tried(row, captures, *try_, f710=0x0101, source=SOURCE.replace(*low))
+    assert not ok and "$FFF710 changed at" in text
+
+
+def test_an_argument_that_only_a_try_reads(tried) -> None:  # type: ignore[no-untyped-def]
+    # $0012C0 reads D2 only if D0 is not 0, which no capture has.
+    ok, text, _ = tried(0x12C0, [0] * 10, "--try", "-", "D0.w=1")
+    assert not ok and "D2 is 0 in every replay, and the original reads it" in text
+    assert tried(0x12C0, [0] * 10, "--try", "-", "D0.w=1 D2.w=3")[0]
+
+
+def test_a_change_that_never_counts_is_named(tried) -> None:  # type: ignore[no-untyped-def]
+    # The C has a case for 0 only, and 0 is no change.
+    assert "no changed value of what $001580 reads" in tried(0x1580, [0])[1]
+
+
+def test_a_try_that_would_be_cut(tried) -> None:  # type: ignore[no-untyped-def]
+    for wrong in ("D0.b=1FF", "D0.w=0..10000/8", "FFF710.b!=100"):
+        assert "not a value to try" in tried(0x15C0, [0], "--try", "-", wrong)[1]
+    many = " ".join(["D0.w=1"] * 33)
+    assert "too many values" in tried(0x15C0, [0], "--try", "-", many)[1]
+    assert "nothing to run" in tried(0x15C0, [])[1]
 
 
 def test_directives() -> None:
