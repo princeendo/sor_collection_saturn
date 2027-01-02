@@ -38,6 +38,27 @@
 - Mednafen: USA, both cart settings in Streamed, `none` in Synthesized; Host: every edition, and the demo after a game over in Stage 1 without Axel, and a join while objects are read. A second fault, found in review: after a game over in Stage 2 to 8 the next demo or new game halted (`$1BBE80`, read before the stage word is written); `COMMON.PAK` holds that stream now. The host run had not seen it because it brought the packs up to date before the VBlank handler, the Saturn after it. It has the Saturn's order now, and seven more routes. *SoR1*, left alone for three demos, passes.
 - The demo then equals the reference on the host at every tick, and in Mednafen in picture and work RAM. Open: a console, and a new kit (the program has had the fault since 2026-12-09).
 
+## 2026-12-31 — M4.2d-harness: how a lifted *SoR3* function is checked (Host)
+
+- [Record](research/m4.2d-harness.md), [guide for authors](docs/m4.2-lifting-guide.md). Batch 1 and one file each of batches 2, 11, 14 and 22 pass in all editions: 69 rows, 1,169 instructions, 681,886 replays, 162 mutants rejected (after round 12).
+- A row passes only if its replays ran every instruction of its own, both ways of its branches, every known target of its jumps, and what differs in the edition that has it (D-172). Registers that callers read are found by spoiling them.
+- The timed search moved to `src/sor3/game/sor3_data.c`; the bench built with it is the same ISO byte for byte, so `S` = 233 stands.
+- Open: nothing ran on a Saturn or as a whole game; for a fault of the original's own the C stops, until Colin decides otherwise.
+- Review round 1 (17 issues; one case of the tenth was called an equal program and is not, see round 2): no wrong C, but wrong C of several kinds would have passed. Now compared or demanded: work RAM and the order at each frame wait, both ways of each branch, what Japan leaves out or sends elsewhere, writes of a value that was there, each part of a result, results held over a wait. Tries for signs and borders in eight specs. The size with proper roots is 9.04 B an instruction.
+- Found with it: the game reads what Nemesis leaves at `$FFF800` ([known unknowns](docs/known_unknowns.md)); the C does not write it yet.
+- Review round 2 (10 issues, all confirmed). Each replay now runs again with other work RAM on both sides, at the entry and at each wait; an edition's own number must show; a DMA's source is compared. 13 wrong C that had passed are refused; of 546 planted faults the 76 that pass are the same program. One place of the C mended: `$001A98` extends the sign of the address at +`$7C`. The C is 9.03 B an instruction on the Saturn.
+- Nemesis's table comes before batch 24, not 77.
+- Review round 3: a changed replay whose difference first showed at a frame wait had been left out as if the C had stopped; it counts now, and so does a wrong device access before a stop. A `@fixed` that keeps nothing is refused. No wrong C in the 69 rows.
+- Review round 5: both reviewers lifted real rows. A left-out test for 0 passed on `$002698`, because the changed replays only flipped bits; what an instruction reads is now also set to 0, at the entry and at each wait. Two rows that share a function and a mutant no longer delete each other's object.
+- Review round 7: two runs of one batch at once lost captures, and the USA's then served for Europe's without a word. A lock now makes the second run wait, and a run stops if a route called a row and has no capture of it. Packs of another version are deleted before new ones are made.
+- Review round 8: the keys of packs and of the capture tool left out modules and headers that their output depends on, and `rows.json` had none. All have one now. A run that waits for another says so, and a recorder that outlives a killed run keeps the lock.
+- Review round 9: the key of `rows.json` was a list kept by hand and lacked two modules that run for it (`batches.py`, `aot_recomp.py`). It now follows the imports. The file made again is the same.
+- Review round 10: a word read as a byte passed at `$024C22` though the spec tries the right value, because the captures had used up the changed replays. What a `@try` sets is now changed in any case, in one state for each value. Other budgets that left a check out in silence now say so or stop. No wrong C in the 69 rows and the 42 trial rows.
+- Review round 11: a tried longword that two instructions read in parts is now changed part by part. No wrong C in the 69 rows.
+- Review round 12: the parts of a tried value that a loop reads were still left out; each word and byte of it is now changed by itself. A note names what reads bytes under `@dead`, which are never changed.
+- Review round 13: a tried value is now changed after every wait at which it is read, not only the first. Same number of replays.
+- Done after 15 review rounds. Next: the lift in parts, `M4.2f-lift1` first.
+
 ## 2026-12-31 — Warning cleanup and Stage 1
 
 **Host, macOS arm64.** Starting at 1a38ba93, the host PSG object used

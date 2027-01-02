@@ -3,7 +3,7 @@
  * search: one aligned longword a step from entries of 12 bytes, not SoR2's
  * sat_spak_lookup_range, which is too slow here (research/m4.2b-speed.md, section 4).
  */
-#include "search.h"
+#include "sor3_data.h"
 
 enum { PAGE_SHIFT = 12u, CART_END = 0x400000u, PAGES = CART_END >> PAGE_SHIFT, WRAM_BYTES = 0x10000u };
 

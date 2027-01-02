@@ -2346,6 +2346,14 @@ A call through a `volatile` pointer keeps it uncached (`k_purge` in `saturn/span
 In `$015CCC` (Japan `$016B1E`) the original would return to an address in work RAM if no slot is free for a new object (read, never seen).
 **Not covered:** code reached by an address worked out in a way the graph does not know, on a path no route took. Record: [m4.2-sor3-enumeration.md](../research/m4.2-sor3-enumeration.md).
 
+## D-172 — What a lifted *SoR3* routine leaves out can be found by what its replays did not run (M4.2d-harness, 2026-12-31)
+
+**Confirmed (Host; a made-up cartridge, and five files of the queue).** The lifted code names cartridge addresses, so a missing case of a jump or a forgotten value of one edition cannot be found by looking for numbers in the C. It is found by running:
+for each row the harness knows its instructions in each edition, those that are not alike there (another number, a way to other code, other code beside it), and where its jumps and branches lead, and refuses the row until replays that pass have run all of them. A planted missing case, a planted missing value of Europe's and a case that nothing ran were each refused.
+**Confirmed (Host).** What callers read can be found by running too: with one changed register spoilt after the return, the caller goes another way. In batch 2's first file this showed seven results that the author had missed.
+**Confirmed (Host).** A recorded state hides faults because bytes already have the value, or nothing changes during a frame wait. Running each replay again with other work RAM on both sides shows them: 13 wrong versions of the C in eleven rows had passed before and were refused then.
+**Not covered:** a jump target that neither the graph nor a route knows (the C stops there, but nothing says so before); whole games. Record: [m4.2d-harness.md](../research/m4.2d-harness.md).
+
 ## D-173 — *SoR2*'s demo changes a player's character in a stage that is under way, and the packs came too late (M2.3-demo-halt, 2026-12-31)
 
 **Confirmed (Host and Saturn emulator).** The attract demo's mode begins with both players' work RAM clear, so the residency rule loads Stage 1 and Max (kind 0). Three ticks later the set-up (`$005E74`) names Axel, and the VBlank handler of the same frame sends 1,056 B of his art from `$084CD0`.

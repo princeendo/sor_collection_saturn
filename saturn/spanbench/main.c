@@ -10,7 +10,7 @@
 #include <yaul.h>
 
 #include "rows.h"
-#include "search.h"
+#include "sor3_data.h"
 
 enum {
     LOW_DATA = 0x00230000,

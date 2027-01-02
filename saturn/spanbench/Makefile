@@ -2,7 +2,7 @@ include $(YAUL_INSTALL_ROOT)/share/pre.common.mk
 
 # SoR3's search in a list of spans, and a line of Low WRAM (M4.2b).
 SH_PROGRAM := saturn-spanbench
-SH_SRCS := main.c search.c rows.c
+SH_SRCS := main.c sor3_data.c rows.c
 SH_CFLAGS += -O2
 
 IP_VERSION := V1.000

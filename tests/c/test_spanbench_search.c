@@ -1,5 +1,5 @@
 /* Host test for the span bench's lookup (M4.2b): argv[1] lists an address and a length a line;
- * prints the steps of search.c, those when it is asked again, those of
+ * prints the steps of sor3_data.c, those when it is asked again, those of
  * sat_spak_lookup_range over the same entries, and the address found or -1. The Python test counts the steps: it builds
  * copies of both sources with a STEP at each halving. */
 #include <stdint.h>
@@ -10,7 +10,7 @@ static unsigned steps;
 #define STEP() (steps++)
 
 #include "sat_spak_steps.c"
-#include "search_steps.c"
+#include "sor3_data_steps.c"
 #include "spans_test.h" /* SPANS, k_spans (address, size), k_index (SPAK entries) */
 
 uint8_t g_wram[0x10000];

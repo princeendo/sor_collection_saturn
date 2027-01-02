@@ -21,6 +21,7 @@ cd "$repo_dir"
 docker run --rm --platform=linux/amd64 --network=none \
     --user "$(id -u):$(id -g)" \
     --mount "type=bind,source=$source_dir,target=/src,readonly" \
+    --mount "type=bind,source=$repo_dir/src/sor3/game,target=/game,readonly" \
     --mount "type=bind,source=$repo_dir/saturn/hwcost,target=/hwcost,readonly" \
     --mount "type=bind,source=$repo_dir/saturn/diagnostic,target=/diag,readonly" \
     --mount "type=bind,source=$output_dir,target=/work" \
@@ -28,7 +29,7 @@ docker run --rm --platform=linux/amd64 --network=none \
     --env TZ=UTC --env SOURCE_DATE_EPOCH=1798675200 \
     --env MAKE_ISO_XORRISO=/diag/xorriso-fixed-dates.sh \
     "$sdk_image" /bin/sh -ec '
-        cp /src/Makefile /src/main.c /src/search.c /src/search.h /hwcost/rows.c /hwcost/rows.h .
+        cp /src/Makefile /src/main.c /game/sor3_data.c /game/sor3_data.h /hwcost/rows.c /hwcost/rows.h .
         make build NOCOLOR=1
         "$YAUL_INSTALL_ROOT/bin/sh2eb-elf-objdump" -d build/saturn-spanbench.elf > saturn-spanbench.dis
     '
