@@ -31,6 +31,24 @@ SHORTER = [
 ]
 
 
+# What the listing prints as ``??``; the carry is bit 0 of SR and often a routine's result.
+UNDECODED = {
+    0x007C: "ori #${:04X},SR (bit 0: the carry)",
+    0x027C: "andi #${:04X},SR (bit 0: the carry)",
+    0x46FC: "move #${:04X},SR",
+    0x4E73: "rte",
+}
+
+
+def shown(rom: bytes, pc: int) -> str:
+    line = next(listing(rom, pc, pc))
+    if "??" not in line:
+        return short(line)
+    op, word = (int.from_bytes(rom[at : at + 2]) for at in (pc, pc + 2))
+    what = UNDECODED.get(op, "not decoded: read the cartridge's bytes").format(word)
+    return f"{pc:06X} {op:04X} {word:04X}                {what}"
+
+
 def short(line: str) -> str:
     pc, rest = line.split(" ", 1)
     words, _, body = rest.partition("  ")
@@ -59,11 +77,11 @@ def brief(row: Mapping[str, Any], roms: Mapping[str, bytes]) -> Iterator[str]:
             called = name.split(" ")[0]
             if ed != first and first in lines[called]:
                 continue  # shown below the first edition's
-            yield f"{ed} " + short(next(listing(roms[ed], pc, pc))) + mark(ed, pc)
+            yield f"{ed} " + shown(roms[ed], pc) + mark(ed, pc)
             for other, theirs in lines[called].items():
                 for at, variant in theirs:
                     if other != ed and variant != name:
-                        line = short(next(listing(roms[other], at, at)))
+                        line = shown(roms[other], at)
                         yield f"   {other} {line}{mark(other, at)}"
         targets = [f"{s:06X}>{t:06X}" for s, t, *_ in row["jumps"][ed]]
         if targets:
