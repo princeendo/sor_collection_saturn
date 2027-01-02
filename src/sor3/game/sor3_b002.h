@@ -10,6 +10,9 @@ uint32_t sor3_cells_fill(uint16_t cell, uint32_t command, uint16_t rows, uint16_
 uint32_t sor3_jp_pad_read(uint32_t pad, uint32_t port, uint32_t demo);      /* JP $001FAE */
 uint8_t sor3_pad_put(uint32_t pad, uint8_t up);                         /* $000EE4 */
 uint8_t sor3_pad_demo(uint8_t up, uint32_t demo);                       /* $000F06 */
+void sor3_sprites_none(void);                                           /* $000C2A */
+uint32_t sor3_cells_add(uint32_t src, uint32_t command, uint16_t rows, uint16_t columns, uint16_t add); /* $000C92 */
+bool sor3_pad_shake(uint32_t record, uint16_t place);                   /* $000F46 */
 void sor3_fill16(uint32_t to, uint32_t value);                          /* $00107A */
 void sor3_vdp_fill32(uint32_t value);                                   /* $0010B4 */
 void sor3_copy32(uint32_t src, uint32_t dst);                           /* $0010F6 */

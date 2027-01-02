@@ -1,0 +1,21 @@
+/*
+ * @try FFF790.l=11 FFF794.l=12 FFF798.l=13 FFF79C.l=14 FFF7A0.l=D00015 FFF7A4.l=D00345 FFF7A8.l=16 FFF7AC.l=17 D0.w=2FF..301
+ * @try FFF790.l=11 FFF794.l=12 FFF798.l=13 FFF79C.l=14 FFF7A0.l=D00015 FFF7A4.l=3000018 FFF7A8.l=16 FFF7AC.l=4FF D0.l=D00230
+ * @try FFF790.l=11 FFF794.l=12 FFF798.l=200 FFF79C.l=14 FFF7A0.l=D00015 FFF7A4.l=3FF FFF7A8.l=16 FFF7AC.l=3FE D0.l=D00230
+ * @try FFF790.l=11 FFF794.l=12 FFF798.l=200 FFF79C.l=14 FFF7A0.l=D00015 FFF7A4.l=400 FFF7A8.l=16 FFF7AC.l=300 D0.l=8230
+ * @try FFF790.l=11 FFF794.l=12 FFF798.l=13 FFF79C.l=14 FFF7A0.l=D00015 FFF7A4.l=15 FFF7A8.l=16 FFF7AC.l=0 D0.w=3FF..401
+ * @try FFF790.l=11 FFF794.l=12 FFF798.l=0 FFF79C.l=14 FFF7A0.l=D00015 FFF7A4.l=345 FFF7A8.l=16 FFF7AC.l=0 D0.w=230 D0.l=D00230
+ * @try FFF790.l=0..1 D0.w=3FF..401
+ * @try FFF790.l=0..1 D0.w=8000
+ * @mutant number >= 0x400u => number > 0x400u
+ * @mutant number >= 0x300u => number > 0x300u
+ * @mutant at + 2u) == 3u => at + 2u) >= 3u
+ * @mutant QUEUE + 32 => QUEUE + 28
+ */
+#include "sor3_b004.h"
+#include "sor3_spec.h"
+
+SOR3_SPEC(00326E) {
+    sor3_sound_queue(in->d[0]);
+    return true;
+}
