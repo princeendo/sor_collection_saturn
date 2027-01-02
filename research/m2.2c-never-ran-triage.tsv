@@ -238,7 +238,7 @@ $007862	a	pointer-like value in data at $1C8ACC, $1C928C (no code reads it as a 
 $007872	a	pointer-like value in data at $1C4100, $1C6D4C (no code reads it as a code pointer); lands mid-code in $007620 (ran)	-	$1C4100#0 $1C6D4C#0 $1CD850#2 $1CE090#2	data-pointer
 $007882	a	pointer-like value in data at $1A85A6, $1A8F86 (no code reads it as a code pointer); lands mid-code in $007620 (ran)	-	$1A85A6#0 $1A8F86#0 $1A98D6#0 $1ABC32#0	data-pointer
 $0078AA	a	pointer-like value in data at $155A66, $15BA02 (no code reads it as a code pointer); lands mid-code in $007620 (ran)	-	$155A66#0 $15BA02#0 $15BA0E#0	data-pointer
-$0078E6	c	the counts A shows on the paused game (sor2_stage_frame.c continue_counts): called at $007862/$007898 only when BTST #7,$A10001 says a Japanese console; runs on jp-pause-select	JP console: continue screen, press A	$007862 $007898	call
+$0078E6	c	the counts A shows on the paused game (sor2_stage_frame.c ko_counts): called at $007862/$007898 only when BTST #7,$A10001 says a Japanese console; runs on jp-pause-select	JP console: paused game, press A	$007862 $007898	call
 $007920	a	pointer value in art data; lands mid-code in $0078E6 (JP-only)	-	$1C5220#2 $1CC828#2 $1CD188#2	data-pointer
 $007950	a	pointer-like value in data at $15E0BC (no code reads it as a code pointer); lands mid-code in $0078E6 (ran)	-	$15E0BC#2	data-pointer
 $007B44	a	data ($0001 $0000 ...) after an RTS, decoded as code	-	-	after-return

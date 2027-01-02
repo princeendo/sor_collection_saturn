@@ -3,7 +3,7 @@
  * ($00762C, mode $14 of the table at $00118C). On its first call the
  * stage's set-up; then once a frame the players, enemies, items, camera,
  * background and area flow, the stage timer, and the time-over, game-over
- * and continue paths. Port writes go through sor2_vdp_* and
+ * and pause paths. Port writes go through sor2_vdp_* and
  * sor2_dev_write in the original's order and sizes; the version register
  * and the Z80 bus grant are read through sor2_dev_read. The interrupt
  * masking around the set-up's DMAs (ORI #$0700,SR; MOVE SR,-(A7) ...
@@ -57,7 +57,7 @@ enum {
     VERSION = 0xA10001u,
     VERSION_EXPORT = 0x80u,
     PAUSE_TEXT = 0x007958u,
-    TALLY_STEP = 0x007954u,    /* three BCD bytes added per credit: 100 */
+    TALLY_STEP = 0x007954u,    /* three BCD bytes added per K.O.: 100 */
     TIMER_STEP = 0x0076EAu,    /* two BCD bytes subtracted a frame: 0001 */
     PANEL_SPEED = 0x00A572u,   /* long: the players' +$B0 at the start */
     STAGE_TILES = 0x1BBE80u,

@@ -24,8 +24,8 @@ enum {
     OBJ_FLAGS_48 = 0x48u,   /* bit 2 bouncing, 3 down, 7 thrown */
     OBJ_FLAGS_49 = 0x49u,   /* bit 3, 4 held, 5 holding, 7 in play */
     OBJ_FREEZE = 0x4Au,     /* byte: frames to wait */
-    OBJ_HITS_4C = 0x4Cu,    /* word: a player's hit counts */
-    OBJ_HITS_4E = 0x4Eu,
+    OBJ_KOS = 0x4Cu,        /* word: a player's K.O.s since the last join or continue */
+    OBJ_KOS_ALL = 0x4Eu,    /* word: the same since the character select */
     OBJ_50 = 0x50u,         /* word */
     OBJ_HEIGHT = 0x5Eu,     /* long; its high word the height */
     OBJ_6C = 0x6Cu,         /* word */
@@ -107,8 +107,8 @@ void sor2_enemy_defeat_score(uint32_t self) {
     const uint32_t hitter = sor2_r32(self + OBJ_HELD_BY);
     if (hitter != PLAYER1 && hitter != PLAYER2) return;
     sor2_add_score(hitter, self + OBJ_POINTS);
-    sor2_w16(hitter + OBJ_HITS_4C, (uint16_t)(sor2_r16(hitter + OBJ_HITS_4C) + 1u));
-    sor2_w16(hitter + OBJ_HITS_4E, (uint16_t)(sor2_r16(hitter + OBJ_HITS_4E) + 1u));
+    sor2_w16(hitter + OBJ_KOS, (uint16_t)(sor2_r16(hitter + OBJ_KOS) + 1u));
+    sor2_w16(hitter + OBJ_KOS_ALL, (uint16_t)(sor2_r16(hitter + OBJ_KOS_ALL) + 1u));
 }
 
 /* Step a script pointer at `ptr` past the records ($18 bytes) whose

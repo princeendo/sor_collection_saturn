@@ -4,7 +4,7 @@
  * @every 1
  * @join-every 1
  * @mutant s/hitter != PLAYER1 \&\& hitter != PLAYER2/hitter != PLAYER1/
- * @mutant s/(sor2_r16(hitter + OBJ_HITS_4E) + 1u)/(sor2_r16(hitter + OBJ_HITS_4E) + 2u)/
+ * @mutant s/(sor2_r16(hitter + OBJ_KOS_ALL) + 1u)/(sor2_r16(hitter + OBJ_KOS_ALL) + 2u)/
  */
 #include "sor2_parity_entry.h"
 
