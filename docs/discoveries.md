@@ -2359,7 +2359,7 @@ A player who joins in play while the next section's objects are read met the sam
 ## D-174 — *SoR2* in Japan: the last boss throws an object before he gets up, and "Japan only" routines were left as halts (M2.3-jp-throw, 2027-01-01)
 
 **Confirmed (Host; Saturn emulator, one route from Stage 8 into the demo).** On a Japanese console `$01E70A` leaves +`$C4` of enemy kind `$30` at 0. Still seated (`$01ED60`) he then throws a small object, which falls, lies still and blinks, and goes (`$01EE12`, `$01EE56`, `$01EE8C`). An export console sets +`$C4` to `$20`, and he never does.
-The native game halted there, so no Japanese game could be finished. The three whole-game routes that finish Stage 8 in Japan run the throw, and the kept route `jp-stage8`. The USA and Europe editions do not have the fault.
+The native game halted there, so no Japanese game could be finished. Three whole-game routes, played on until they finish Stage 8 in Japan, run the throw, and so does the kept route `jp-stage8`. The USA and Europe editions do not have the fault.
 **Repaired:** the three routines are lifted. Japan now runs from Stage 8 through the ending and the credits to the demo, equal to the reference at every tick.
 **Rule:** "Japan only" in a coverage list means reachable. It is not closed until the code is lifted and a route in that region runs it.
 **Rule for builds:** a route build may use 32 KiB more of High WRAM than the shipping one. Link the shipping build too: this change first broke only that one.

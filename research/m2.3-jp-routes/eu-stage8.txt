@@ -2,7 +2,7 @@
 # life held. A reviewer's route: jp-stage8's inputs up to tick 15900, then
 # tools/host_ref/mdrt/sor2_bot.py's search (style air, seed 1) on the Europe reference,
 # until the boss is beaten (tick 23262); then nothing through the ending (from 25110)
-# and the credits, Start in the ranking (33021), and the title and the attract demo (from 33713) by themselves.
+# and the credits, Start in the ranking (the title at 33021), and the title and the attract demo (from 33713) by themselves.
 # The boss reaches the test for his throw at tick 18588, and in Europe never throws.
 300:- 300:- 300:- 12:S 200:- 12:S 200:- 12:S 200:- 12:S 300:- 12:S 60:DR 60:R 60:R 60:UR 1:RC 14:R 1:RB 20:R 1:RC 14:R
 1:RB 8:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 1:RC 14:R 1:RB 20:R 1:RC 14:R 1:RB 8:R 6:RB 6:R 6:RB 6:R 6:RB 6:R 6:RB

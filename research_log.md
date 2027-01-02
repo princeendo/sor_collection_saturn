@@ -2,9 +2,10 @@
 
 ## 2027-01-01 — M2.3-jp-throw: the Japanese *SoR2* stopped at its last boss (Host, Emulator)
 
-- [Record](research/m2.3-jp-throw.md), D-174. On a Japanese console only, the last boss throws a small object before he gets up; its three routines were listed as "Japan only" and never lifted, so every Japanese game halted there (`$01EE12`). Lifted. The three whole-game routes that halted now pass through the ending, and a new kept route plays from Stage 8 to the demo.
+- [Record](research/m2.3-jp-throw.md), D-174. On a Japanese console only, the last boss throws a small object before he gets up; its three routines were listed as "Japan only" and never lifted, so every Japanese game halted there (`$01EE12`). Lifted. The three whole-game routes that halted when they were played on now pass through the ending, and a new kept route plays from Stage 8 to the demo.
 - Both cartridges' code compared: nothing else is missing in Japan or Europe. A second kept route runs two Japan-only pieces that no route ran (the counts on the paused game, the name SAMMY after a game over).
 - Mednafen, Japan, `none`, Streamed, stopped with the object in the air: picture equal, work RAM as the host's, 0 lists dropped. In review: the whole fight, the ending and the credits into the demo, with and without the 4 MiB cartridge, pictures equal.
+- Review round 6: Europe's last boss played on the host and in Mednafen, picture equal; its route `eu-stage8` is kept.
 - Review round 1: the object does not bounce (the texts and a comment said so; the code was right).
 - The new code first broke the link of the shipping build, and the route build did not show it. `sor2_flow_area.c` is compiled for size now (3,520 B free). Open: a console.
 - Storage: both disc builds, the emulator run, the packs and the host runs of this task were deleted; nothing was archived.
