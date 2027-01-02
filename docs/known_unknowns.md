@@ -589,7 +589,7 @@ Japan's *SoR2* shows two numbers of a player who presses A on the paused game (`
 ## *SoR2*: paused without the menu after a time over (M2.3-pause-timeover, mended 2027-01-02)
 
 A Start in the time over (`$007986`), resumed before it ended, left the game paused with no menu. The menu now follows the paused frame itself ([record](../research/m2.3-pause-timeover.md), D-175). *SoR1* does not have the fault (a reviewer's runs on the host).
-Open: a console; Europe at 50 Hz in Mednafen; the bytes of work RAM that differed in a reviewer's run of Europe at 60 Hz, not traced.
+Open: a console; what the bytes of work RAM are that differ in Europe.
 
 ## *SoR3*'s lift: what the queue leaves open (M4.2c-queue, 2026-12-31)
 
