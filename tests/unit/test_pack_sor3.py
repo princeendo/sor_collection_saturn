@@ -294,6 +294,21 @@ def test_what_goes_into_which_pack(roms: dict[str, bytes]) -> None:
     assert [e[:2] for e in packs[0x31C2].index] == [(0x400, 9)]  # no art on a screen
 
 
+def test_a_code_table_over_a_late_read_stops_the_packer(
+    roms: dict[str, bytes],
+) -> None:
+    """Also of a stream in no place, which is in the file for late reads only."""
+    rom, layout = bytearray(roms["us"]), made_up(roms)
+    for length in (pack_sor3.TABLE_MAX, pack_sor3.TABLE_MAX + 1):
+        long = NEM[:2] + b"\x80" * (length - 1) + NEM[2:]
+        rom[0x1300 : 0x1300 + len(long)] = long
+        if length == pack_sor3.TABLE_MAX:
+            pack_sor3.whole_file(bytes(rom), layout, "us")
+            continue
+        with pytest.raises(ValueError, match="001300: a code table of 161 B"):
+            pack_sor3.whole_file(bytes(rom), layout, "us")
+
+
 def test_place_ids() -> None:
     labels = ("4.7", "demo 4.0", "mode 44")
     assert [pack_sor3.place_id(x) for x in labels] == [0x1470, 0x2400, 0x3440]
@@ -425,6 +440,11 @@ def grow(entries: list[spak.Entry]) -> list[spak.Entry]:
         (
             0x1001,
             other_table,
+            "pack 1001: stream 001002 is not what the cartridge unpacks",
+        ),
+        (
+            0x1001,
+            lambda e: [e[0], spak.Entry(0x1002, 0, b"\xff"), *e[2:]],
             "pack 1001: stream 001002 is not what the cartridge unpacks",
         ),
         (0x1001, lambda e: [e[0], *e[2:]], "pack 1001: stream 001002 missing"),

@@ -107,6 +107,7 @@ static int codes(const char *how, uint32_t stream, const char *file) {
     static uint8_t slots[SOR3_LATE_SLOTS * SOR3_LATE_SLOT_BYTES];
     sor3_late_slots = slots;
     s_file = blob;
+    (void)sor3_data(stream - 2048u, 1u); /* this slot ends with the stream's sector */
 #else
     if (!sor3_pack_open(blob, (uint32_t)s_size)) return 3;
 #endif

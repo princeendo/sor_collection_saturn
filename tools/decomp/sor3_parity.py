@@ -18,7 +18,7 @@ which:
     @mutant OLD => NEW        a change of the row's C that some replay must reject
     @fixed PLACES why         an instruction whose bytes of work RAM the run must not
                               change: a value there goes with something else
-    @dead FFF800 FFF9FF why   work RAM that nothing reads
+    @dead FFF490 FFF493 why   work RAM that nothing reads
     @waits N                  frame waits to run through (8)
     @leaves A6                it ends with JMP (A6)
     @interrupt                an interrupt handler

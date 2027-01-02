@@ -173,8 +173,6 @@ def pack(rom: bytes, edition: int, what: Contents) -> bytes:
         entries.append(spak.Entry(a, packed, data))
         if kind == "nem":
             table = nemesis.code_table(rom, a)
-            if len(table) > TABLE_MAX:
-                raise ValueError(f"stream {a:06X}: a code table of {len(table)} B")
             entries.append(spak.Entry(a + 2, len(table), table))
     return spak.build(what.kind, edition, entries)
 
@@ -198,6 +196,8 @@ def whole_file(rom: bytes, layout: Mapping[str, Any], name: str) -> bytes:
     streams |= {(int(a, 16), k) for k, a in here["streams_in_no_place"]}
     index, last = b"", bytearray()
     for a, kind in sorted(streams):
+        if kind == "nem" and (n := len(nemesis.code_table(rom, a))) > TABLE_MAX:
+            raise ValueError(f"stream {a:06X}: a code table of {n} B")
         data, packed = unpack(rom, kind, a)
         index += a.to_bytes(3, "big") + len(last).to_bytes(3, "big")
         last += len(data).to_bytes(4, "big") + packed.to_bytes(4, "big") + data

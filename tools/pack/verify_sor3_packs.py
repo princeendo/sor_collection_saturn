@@ -255,10 +255,11 @@ def check_pack(
     out, raw, found = [], [], set()
     if any((pak.data_offset + at) % 4 for _, _, at, _ in pak.index):
         out.append("an entry that is not on a longword, as SCU DMA needs")
-    by_address = {a: s for (_, a), s in streams.items()}
+    # The cartridge reads up to 2 bytes past a stream's end, and none past a table's.
+    by_address = {a: (*s, 2) for (_, a), s in streams.items()}
     # $FF is no code, so the first one ends the table.
     by_address |= {
-        a + 2: (table, len(table))
+        a + 2: (table, len(table), 0)
         for kind, a in streams
         if kind == "nem"
         for table in [rom[a + 2 : rom.index(0xFF, a + 2) + 1]]
@@ -267,9 +268,8 @@ def check_pack(
         data = pak.data[at : at + length]
         if a in by_address:
             found.add(a)
-            want, read = by_address[a]
-            # The cartridge reads up to 2 bytes past a stream's end.
-            if data != want or not read - 2 <= packed <= read:
+            want, read, past = by_address[a]
+            if data != want or not read - past <= packed <= read:
                 out.append(f"stream {a:06X} is not what the cartridge unpacks")
             continue
         raw.append((a, a + length))
