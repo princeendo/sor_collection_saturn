@@ -6,7 +6,7 @@
  * @try A0+70.w=E700 A0+5B.b=1 A0+C.w=0..6/2 A0+E.w=2..F A0+18.w=1
  * @try A0+70.w=E700 A0+5B.b=1 A0+C.w=8..26/2 A0+E.w=2..4/2 A0+18.w=1
  * @mutant step[2] < 0x80u => step[2] < 0xFFu
- * @mutant aside = 0u - aside; => 
+ * @mutant aside = 0u - aside; =>
  * @mutant (frame & 0x10u) == 0u => (frame & 0x10u) != 0u
  * @mutant 0xFFF0u => 0xFFF1u
  * @mutant (int8_t)step[1] => step[1]

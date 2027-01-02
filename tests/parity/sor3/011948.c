@@ -4,7 +4,7 @@
  * @try from 0118F6 A0.l=FFFF88E0 A1.l=FFFFFF26 FFFF26.w=1000..4000/1000
  * @try from 0118F6 A0.l=FFFF88E0 A1.l=FFFFFF26 FFFF26.w=4..6
  * @try from 0118F6 A0.l=FFFF88E0 A1.l=FFFFFF26 FFFF26.w=? FF88E0.b=? x16
- * @mutant sor3_r8(to) | => 
+ * @mutant sor3_r8(to) | =>
  */
 #include "sor3_b007.h"
 #include "sor3_spec.h"

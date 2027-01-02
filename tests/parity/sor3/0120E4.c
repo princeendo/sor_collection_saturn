@@ -10,7 +10,7 @@
  * @mutant GAIN_UP : => (GAIN_UP + 1) :
  * @mutant != 5u || => != 5u &&
  * @mutant 0xFFFC0000u => 0xFFFD0000u
- * @mutant (int32_t)(int16_t) => 
+ * @mutant (int32_t)(int16_t) =>
  */
 #include "sor3_b008.h"
 #include "sor3_spec.h"

@@ -4,7 +4,7 @@
  * @try D0.w=1FF..201
  * @mutant done += n => done += n + 4u
  * @mutant set != 0u => set == 0xFFu
- * @mutant 0xF0u) != 0u ? 0xF0u => 0xF0u) != 0u ? 0xE0u
+ * @mutant set |= 0xF0u => set |= 0xE0u
  */
 #include "sor3_b009.h"
 #include "sor3_spec.h"

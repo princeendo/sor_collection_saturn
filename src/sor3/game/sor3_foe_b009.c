@@ -293,7 +293,8 @@ uint32_t sor3_tiles_mask_170ca(uint32_t to, uint32_t from, uint16_t less_one) {
         const uint32_t n = size - done < 2048u ? size - done : 2048u;
         const uint8_t *const pixels = sor3_data(from + done, n);
         for (uint32_t i = 0u; i < n; i++) {
-            const uint8_t set = ((pixels[i] & 0x0Fu) != 0u ? 0x0Fu : 0u) | ((pixels[i] & 0xF0u) != 0u ? 0xF0u : 0u);
+            uint8_t set = (pixels[i] & 0x0Fu) != 0u ? 0x0Fu : 0u;
+            if ((pixels[i] & 0xF0u) != 0u) set |= 0xF0u;
             if (set != 0u) sor3_w8(to + done + i, sor3_r8(to + done + i) | set);
         }
         done += n;
