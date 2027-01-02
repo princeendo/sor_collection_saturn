@@ -15,7 +15,7 @@ enum {
     OBJ_KIND = 0x0Cu,       /* word: the character, 0-6 in twos */
     OBJ_3A = 0x3Au,         /* word: the entry's letter place (0, 2, 4; 6 done);
                                byte: the continue prompt's choice (0 yes) */
-    OBJ_PLACE = 0x4Cu,      /* word: copied to the table */
+    OBJ_KOS = 0x4Cu,        /* word: K.O.s since the last join or continue */
     OBJ_TABLE_AT = 0x54u,   /* word: the table offset of the new entry */
     OBJ_LETTER = 0x72u,     /* word: the letter under the cursor, 0-$20 */
     OBJ_HUD_CMD = 0x74u,    /* long: VDP write command of the player's HUD */
@@ -130,7 +130,7 @@ void sor2_score_insert(uint32_t self) {
     sor2_w8(p + 7u, sor2_r8(self + OBJ_INITIALS + 2u));
     sor2_w8(p + 8u, sor2_r8(TABLE_6B));
     sor2_w8(p + 9u, 0u);
-    sor2_w16(p + 10u, sor2_r16(self + OBJ_PLACE));
+    sor2_w16(p + 10u, sor2_r16(self + OBJ_KOS));
 }
 
 /*

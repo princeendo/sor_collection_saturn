@@ -66,7 +66,7 @@
  * @mutant s/SOUND_MOVE = 0x0437u/SOUND_MOVE = 0x0438u/
  * @mutant s/if (sor2_r16(LEVEL) > 0x0Au) sor2_w16(LEVEL, 0u);/if (sor2_r16(LEVEL) > 0x08u) sor2_w16(LEVEL, 0u);/
  * @mutant s/if (sor2_r16(LEVEL) != 0x0Au \&\& sor2_r16(LEVEL) != 0u) break;/if (sor2_r16(LEVEL) != 0u) break;/
- * @mutant s/if (sor2_r16(EXTRA) != 0u) break;/if (sor2_r16(EXTRA) == 0u) break;/
+ * @mutant s/if (sor2_r16(EXTRA) != 0u || g_sor2_all_levels) break;/if (sor2_r16(EXTRA) == 0u || g_sor2_all_levels) break;/
  * @mutant s/? 8u : 4u;/? 8u : 5u;/
  * @mutant s/? 8u : 4u;/? 7u : 4u;/
  * @mutant s/if (sor2_r16(at) > top) sor2_w16(at, 0u);/if (sor2_r16(at) >= top) sor2_w16(at, 0u);/

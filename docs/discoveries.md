@@ -2379,3 +2379,9 @@ The native game halted there, so no Japanese game could be finished. Three whole
 **Decision:** the packed table, at most 139 B, is an entry of its own at the stream's address + 2. Only the bytes that the game reads would have been smaller, but nobody can show which these are. The packs grow by 73 to 75 KB an edition and every one still fits.
 **Rule:** an unpacker's work area is part of what it leaves. Before it is waived in a comparison, look for everything else that reads the block.
 **Not covered:** a Saturn. Record: [m4.2e-nemesis.md](../research/m4.2e-nemesis.md).
+
+## D-175 — *SoR2*'s byte `$FFFC3F` does not say that the game is paused; the script object does (M2.3-pause-timeover, 2027-01-02)
+
+**Confirmed (Host, USA: 34 runs, 1,657,106 ticks, against the program counter; Saturn emulator, six pictures).** `$FFFC3F` is also up in fades, the game over, the duel's round end and, after a Start in it, the rest of the time over. The paused frame `$007802` runs on a tick exactly when the stage frame `$00762C` is the mode's handler, the byte is set, and the script object at `$FFFA40` holds the limit `$0780` (+`$0A`) and the mode 0 (+`$0E`).
+The pause menu had gone by the byte and a Start, and was missing when a pause begun in the time over outlived it. It goes by this rule now.
+**Not covered:** a console. Record: [m2.3-pause-timeover.md](../research/m2.3-pause-timeover.md).

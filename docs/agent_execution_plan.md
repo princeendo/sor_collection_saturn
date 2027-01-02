@@ -493,7 +493,7 @@ Prioritized by **decision value** (low-cost, host-only inspections first where t
 ### M2.3-hardware Obtain native SoR2 console acceptance
 
 - **Purpose & requirement served:** Certify **Physical Saturn Satiator Sign-Off #1** on Colin's retail Sega Saturn hardware (both stock 2 MiB RAM and 4 MiB Extended RAM cart) for the complete native `SOR2.BIN` candidate (`R2`, `R3`, `R4`, `R7`, `R10`).
-- **Current status:** `Ready for sign-off`, but its kit is overtaken and not worth running: the present *SoR2* is on `M3.3-hardware`'s kit (2026-12-26; [record](../research/m2.3-hardware-signoff.md)).
+- **Current status:** `Ready for sign-off`, on the kit of 2027-01-01 ([record](../research/m2.3b-hardware-signoff.md)); the first kit is overtaken and not worth running ([record](../research/m2.3-hardware-signoff.md)).
 - **Scope, explicit exclusions & expected deliverables:**
   - *In scope:* Agent prepares a concise hardware test checklist and Satiator card staging bundle from the `MODE1/2352` `BIN/CUE` candidate whose SHA-256s are recorded in `research/m2.3-hardware-signoff.md` (`M2.3-verify`'s image, re-staged after EXP-0101) following `docs/hardware_acceptance.md`, sets task status to `Ready for sign-off`, and records Colin's physical console observations (or diagnoses any hardware-only regression one hypothesis at a time if reported).
   - *Exclusions:* Agents **never** mark `M2.3-hardware` or parent `M2.3` `Done` without Colin's explicit physical Saturn test report (`TASKS.md` line 63, `V11`).

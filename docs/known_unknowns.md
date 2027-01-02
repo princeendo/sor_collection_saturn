@@ -584,12 +584,12 @@ Check with the next kit: launch *SoR2* and touch nothing for two demos; lose a g
 
 `2p-ab-brawl`, then its last third twice more, stops in Japan at tick 151,310: `$FFFC38`, the D7 that a fade saves, is `$02` in the reference and `$18` native (Host; the same before the task). Nothing reads it before it is written again (D-121), so the game is right; which caller's D7 is not modelled is open.
 
-Japan's *SoR2* shows two numbers of a player who presses A on the paused game (`$0078E6`): the enemies he has beaten since his last join or continue and since the character select, each times 100 (Host: two reviewers' runs of the reference; a continue clears the first only). On the Saturn the collection's pause menu hides that, but for the case below. Whether the menu should show the two numbers in the Japanese edition is Colin's to decide.
+Japan's *SoR2* shows two numbers of a player who presses A on the paused game (`$0078E6`): the enemies he has beaten since his last join or continue and since the character select, each times 100 (Host: two reviewers' runs of the reference; a continue clears the first only). On the Saturn the collection's pause menu hides that. Whether the menu should show the two numbers in the Japanese edition is Colin's to decide.
 
-## *SoR2*: paused without the menu after a time over (M2.3-pause-timeover, 2027-01-01)
+## *SoR2*: paused without the menu after a time over (M2.3-pause-timeover, mended 2027-01-02)
 
-A Start during the 121 frames of the time over (`$007986`) opens the collection's pause menu. Resumed before they end, the game's pause flag `$FFFC3F` stays set, because no paused frame runs to clear it; when they end the game is paused with no menu, until another Start; L + R + Start should still return to the shelf (read from the code). Shown by a reviewer in Mednafen with the USA's cartridge, the clock run down in play (Start at tick 21,951 and 21,971; at 22,200 the picture is the host's, PAUSE and no menu), and on the host with Japan's. The original keeps the flag too; only the missing menu is ours.
-Unknown: Europe (the code is shared), and whether *SoR1*'s menu, which has its own flag, does it too.
+A Start in the time over (`$007986`), resumed before it ended, left the game paused with no menu. The menu now follows the paused frame itself ([record](../research/m2.3-pause-timeover.md), D-175). *SoR1* does not have the fault (a reviewer's runs on the host).
+Open: a console; what the bytes of work RAM are that differ in Europe.
 
 ## *SoR3*'s lift: what the queue leaves open (M4.2c-queue, 2026-12-31)
 

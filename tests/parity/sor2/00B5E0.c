@@ -44,7 +44,7 @@
  * @mutant s/sor2_w16(self + OBJ_BAR_CELLS, 0x0Cu);//
  * @mutant s/sor2_w16(self + OBJ_LIVES, sor2_r16(START_LIVES));//
  * @mutant s/sor2_w32(self + OBJ_SCORE, 0u);//
- * @mutant s/sor2_w16(self + OBJ_4C, 0u);//
+ * @mutant s/sor2_w16(self + OBJ_KOS, 0u);//
  * @mutant s/sor2_sound_request(SOUND_SELECT);/sor2_sound_request(0x0436u);/
  * @mutant s/a6 = face + 0x80u;//
  */
