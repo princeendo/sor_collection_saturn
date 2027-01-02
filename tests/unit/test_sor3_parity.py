@@ -238,6 +238,14 @@ SOR3_SPEC(001C60) {
     (void)first;
     return true;
 }
+/* $001C80: waits for bit 1 of $A10003, 256 reads at the most; then $FFF712 to 1. */
+SOR3_SPEC(001C80) {
+    for (unsigned i = 0u; i < 256u; i++) {
+        if ((sor3_dev_read(0xA10003, 1u) & 2u) != 0u) return true;
+    }
+    sor3_w16(0xFFF712, 1u);
+    return true;
+}
 /* $0012C0: if D0 is not 0, D2 to $FFF712. */
 SOR3_SPEC(0012C0) {
     if ((uint16_t)in->d[0] != 0u) sor3_w16(0xFFF712, (uint16_t)in->d[2]);
@@ -299,6 +307,8 @@ def cartridge(ed: str) -> bytes:
     put(0x1C50, 0x51C9, 0xFFF4, 0x4E75)
     put(0x1C60, 0x7201, 0x4EB8, 0x11B8, 0x0C78, 6, 0xF710, 0x6604)
     put(0x1C6E, 0x5278, 0xF714, 0x51C9, 0xFFEE, 0x4E75)
+    put(0x1C80, 0x323C, 0xFF, 0x0839, 1, 0x00A1, 3, 0x660C)
+    put(0x1C8E, 0x51C9, 0xFFF4, 0x31FC, 1, 0xF712, 0x4E75, 0x4E75)
     put(0x12C0, 0x4A40, 0x6704, 0x31C2, 0xF712, 0x4E75)
     put(0x1808, 0x4EB8, 0x11B8, 0x31C0, 0xF702, 0x60FE)  # reads D0 after a wait
     put(0x1800, 0x31C0, 0xF702)  # a caller that reads D0: MOVE.W D0,$FFF702
@@ -683,6 +693,15 @@ def test_a_tried_value_held_over_a_later_wait(tried) -> None:  # type: ignore[no
     held = SOURCE.replace("if (now == 6u)", "if (first == 6u)")
     ok, text, _ = tried(0x1C60, captures, *try_, f710=0x1234, source=held)
     assert not ok and "$FFF710 changed at frame wait 2" in text
+
+
+def test_a_device_that_stops_answering(tried) -> None:  # type: ignore[no-untyped-def]
+    ok, text, places = tried(0x1C80, [0] * 40)
+    assert ok and "001C92" not in places, text
+    ok, text, places = tried(0x1C80, [0] * 40, "--stuck")
+    assert ok and {"001C92", "001C9A"} <= places, text
+    early = SOURCE.replace("i < 256u", "i < 255u")
+    assert not tried(0x1C80, [0] * 40, "--stuck", source=early)[0]
 
 
 def test_what_a_dead_byte_hides_is_named(tried) -> None:  # type: ignore[no-untyped-def]
