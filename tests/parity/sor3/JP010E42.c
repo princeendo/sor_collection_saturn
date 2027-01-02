@@ -1,4 +1,8 @@
 /*
+ * No result. Only the left-over list at JP $008ECE has this row, and nothing leads to that
+ * list. What its callers ($007DDA, $0486AE: JP $008B08, $049066) do after any state's routine:
+ * they read A0 and D7, which this row leaves alone; D0 is written first in JP $00DD46 and
+ * JP $002C16, A1 in JP $002C16 and A2 in JP $00DD46.
  * @try from 011218 A0+59.b=0..2 A0+6F.b=0..1 A0+5A.b=0..FF/FF
  * @try from 011218 A0+59.b=80 A0+6F.b=0
  * @try from 011218 A0+59.b=0 A0+6F.b=0 A0+8C.w=7FFF..8001 A0+4C.l=10000 A0+3C.l=FFF00000

@@ -1,4 +1,6 @@
 /*
+ * With no column (open 0..7; the game never has it) the C stops. No @faults: the loop that
+ * overwrites work RAM is no place where the code ends, and the original never comes back from it.
  * @returns C
  * @try FFF686.w=0..E/2 FFF682.w=0..10/10
  * @try FFF686.w=0 FFF682.w=76..79 FFF69C.b=0..1

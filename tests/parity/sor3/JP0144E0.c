@@ -1,4 +1,6 @@
 /*
+ * With no line ($FFF529 = 0; the game never has it) the C stops. No @faults: the loop that
+ * overwrites work RAM is no place where the code ends, and the original never comes back from it.
  * @returns C
  * @try FFF50C.b=0..4 FFF50B.b=0..1
  * @try FFF50C.b=0 FFF50B.b=7F..81 D0.b=5

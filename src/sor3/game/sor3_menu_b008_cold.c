@@ -63,9 +63,10 @@ bool sor3_jp_open_14230(void) {
     sor3_w16(OPEN, open);
     if (open < 0x80u) {
         sor3_w16(STEP, (uint16_t)(step + 2u));
-        /* the first step is 8 wide, so there is one column at least; with none the original
-         * would copy 65,536 */
+        /* the first step is 8 wide, so the game has one column at least; with none the original
+         * would copy 65,536 and overwrite work RAM */
         const uint32_t columns = open >> 3;
+        if (columns == 0u) sor3_stop(SOR3_STOP_FAULT, 0x014296u, 0u);
         const uint16_t less_one = (uint16_t)(columns - 1u);
         sor3_w16(COLUMNS, less_one);
         sor3_w32(COMMAND, 0x44A80003u - (2u * columns << 16));
@@ -119,15 +120,20 @@ static void step_done(void) {
     sor3_w8(DONE, (uint8_t)(sor3_r8(DONE) + 1u));
 }
 
-/* How many colours the lines have, less one; no lines would be 65,536 in the original. */
-static uint16_t colours_less_one(void) { return (uint16_t)(16u * sor3_r8(LINES) - 1u); }
+/* How many colours the lines have, less one. The game sets 2 or 4 lines before a fade; with none
+ * the original would change 65,536 colours and overwrite work RAM (`site`: the loop's end). */
+static uint16_t colours_less_one(uint32_t site) {
+    const uint32_t lines = sor3_r8(LINES);
+    if (lines == 0u) sor3_stop(SOR3_STOP_FAULT, site, 0u);
+    return (uint16_t)(16u * lines - 1u);
+}
 
 /* @routine JP $0144E0
  * Make colours darker, by 6 of 15 each time, three times. */
 bool sor3_jp_darker_144e0(uint32_t colours, uint8_t wait) {
     if (sor3_r8(DONE) == 3u) return true;
     if (!due(wait)) return false;
-    const uint16_t less_one = colours_less_one();
+    const uint16_t less_one = colours_less_one(0x014524u);
     for (uint32_t i = 0u; i <= less_one; i++) {
         const uint16_t colour = sor3_r16(colours + 2u * i);
         uint16_t darker = 0u;
@@ -165,7 +171,7 @@ static void fade(uint32_t goal, uint32_t colours, uint32_t from, uint16_t less_o
  * Fade from the colours at `from` to those of the cartridge at `goal`, in four steps. */
 bool sor3_jp_fade_14542(uint32_t goal, uint32_t colours, uint32_t from, uint8_t wait) {
     if (sor3_r8(DONE) == 4u) return true;
-    if (due(wait)) fade(goal, colours, from, colours_less_one());
+    if (due(wait)) fade(goal, colours, from, colours_less_one(0x0145B8u));
     return false;
 }
 

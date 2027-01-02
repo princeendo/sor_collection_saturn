@@ -1,4 +1,8 @@
 /*
+ * No result. Nothing calls it but JP $010BB0, through its table, and JP $010C90, which
+ * ends in it. After either JP $010BB0 jumps to JP $002C16, which writes D0, A1 and D1 before it
+ * reads them, and the five that call JP $010BB0 through their tables ($0115F6, $021FEE, $02204E,
+ * $022084, $02210C) take their registers back from the stack.
  * @try from 011218 A0.l=FFFFE700 FFE70C.w=68..69 FFDFC4.l=FFFFE700 FFDF00.w=5..B FFDF18.w=1
  * @try from 011218 A0.l=FFFFE700 FFE70C.w=68 FFDFC4.l=0 FFE000.w=5..B FFE018.w=3 FFE00E.w=20
  * @try from 011218 A0.l=FFFFE700 FFE70C.w=68 FFDFC4.l=FFE700 FFE000.w=8 FFE018.w=C FFDF18.w=5
