@@ -1343,6 +1343,8 @@ int main(int argc, char **argv) {
             replay_frame = 6u;
         } else if (strcmp(argv[i], "--stuck") == 0) {
             replay_stuck = true;
+        } else if (strcmp(argv[i], "--pad6") == 0) {
+            replay_pad6 = true;
         } else if (strcmp(argv[i], "--unreplayable") == 0) {
             g_unreplayable = true;
         } else if (strcmp(argv[i], "--late") == 0) {
