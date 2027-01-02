@@ -8,12 +8,14 @@
  * @try A0+40.l=1000000 A0+44.l=C00000 D4.l=F40000..10C0000/180000 D5.l=C00000 D1.w=0..1
  * @try A0+40.l=1000000 A0+44.l=C00000 D4.l=F40000 D5.l=40C00100 D1.w=0
  * @try A0+40.l=1000000 A0+44.l=C00000 D4.l=F35555 D5.l=C0AAAB..C0AAAD D1.w=0
+ * @try A0+40.l=1000000 A0+44.l=C00000 D4.l=2F40400 D5.l=C00000 D1.w=0
  * @mutant 12u << 16 => 13u << 16
  * @mutant 1u << 16) == 0u) => 1u << 15) == 0u)
  * @mutant 0xFFF40000u => 0xFFF30000u
  * @mutant side + down == 0 => side == 0
  * @mutant bare[0] = wide; => bare[0] = a;
  * @mutant bare[1] = high; => bare[1] = b;
+ * @mutant bare[0] = wide; => bare[0] = (int32_t)a < 0 ? 0u - a : a;
  */
 #include "sor3_b013.h"
 #include "sor3_spec.h"
