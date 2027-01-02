@@ -14,8 +14,9 @@ from pathlib import Path
 
 import pytest
 
+from tools.decomp import sor3_parity
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-GAMES = sorted(p.name for p in (REPO_ROOT / "tests/parity").glob("sor[123]"))
 
 
 def stale(source: Path, expressions: list[str]) -> list[str]:
@@ -47,7 +48,7 @@ def test_stale_finds_the_dead_one(tmp_path: Path) -> None:
     ]
 
 
-@pytest.mark.parametrize("game", GAMES)
+@pytest.mark.parametrize("game", ["sor1", "sor2"])
 def test_every_mutant_changes_its_source(game: str) -> None:
     jobs: dict[Path, list[str]] = {}
     for source in (REPO_ROOT / "src" / game / "game").glob("*.c"):
@@ -65,3 +66,15 @@ def test_every_mutant_changes_its_source(game: str) -> None:
         for source, exprs in zip(jobs, dead, strict=True)
         for expr in exprs
     ] == []
+
+
+def test_every_mutant_of_sor3_finds_its_place() -> None:
+    # Its specs give two texts; mutate() stops if the first is not there once.
+    sources = [p.read_text() for p in (REPO_ROOT / "src/sor3/game").glob("*_b*.c")]
+    specs = list((REPO_ROOT / "tests/parity/sor3").glob("*.c"))
+    assert specs
+    for spec in specs:
+        tag = f"@routine ${spec.stem}".replace("$JP", "JP $")
+        [source] = [s for s in sources if tag in s]
+        for old, new in sor3_parity.read_spec(spec.read_text()).mutants:
+            sor3_parity.mutate(source, spec.stem, old, new)
