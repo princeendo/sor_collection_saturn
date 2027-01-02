@@ -528,6 +528,10 @@ const uint8_t *sor3_checked_stream(uint32_t addr, uint32_t offset, uint32_t len)
     find_stream_asks(addr);
     return copy(offset, p, len);
 }
+const uint8_t *sor3_checked_stream_table(uint32_t addr) {
+    const uint8_t *const p = sor3_stream_table(addr);
+    return copy(addr, p, (uint32_t)((const uint8_t *)memchr(p, 0xFF, 160u) - p) + 1u);
+}
 
 /* --- registers by name: D0.b D0.w D0 A1 X N Z V C --- */
 enum { FLAGS = 15 }; /* 0-7 D0-D7, 8-14 A0-A6, 15 the condition codes */

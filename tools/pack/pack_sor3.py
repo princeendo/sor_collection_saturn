@@ -29,7 +29,9 @@ screen mode mm, where p is
     3  the streams used in play
 
 The packs with streams have kind "stage", the uncompressed ones "object", "player" or
-"core", as ``sor2_data.c`` tells them apart.
+"core", as ``sor2_data.c`` tells them apart. A Nemesis stream has a second entry at its
+address + 2: its code table as the cartridge has it. The original unpacks it to
+``$FFF800``, where the game reads it, so the C does too (research/m4.2e-nemesis.md).
 
 For the loader: give ``sat_spak_open_index`` the whole file's size, though only the
 first two sectors are in memory, and look a pack up with ``sat_spak_entry``. For an id
@@ -77,6 +79,7 @@ EDITIONS = {
 CORE, PLAYER, SONGS = 0x0000, 0x0100, 0x0300
 FIRST, SET_UP, PLAIN, PLAY = range(4)  # a place's packs
 TWO_STEPS = ("2.2",)  # the layout's note
+TABLE_MAX = 160  # of a stream's code table; sor3_late.c reads so many
 MASK0 = 0x60D8  # the word before the Enigma routine's masks, in all three (M4.1a)
 
 
@@ -168,6 +171,11 @@ def pack(rom: bytes, edition: int, what: Contents) -> bytes:
     for kind, a in what.streams:
         data, packed = unpack(rom, kind, a)
         entries.append(spak.Entry(a, packed, data))
+        if kind == "nem":
+            table = nemesis.code_table(rom, a)
+            if len(table) > TABLE_MAX:
+                raise ValueError(f"stream {a:06X}: a code table of {len(table)} B")
+            entries.append(spak.Entry(a + 2, len(table), table))
     return spak.build(what.kind, edition, entries)
 
 

@@ -6,6 +6,7 @@ PACK_OUT is pack_sor3.py's. For each cartridge in DIR:
 
 - every uncompressed entry equals the cartridge, and every stream what the
   cartridge's own 68000 routine unpacks (``sor1_unpack_ref.c``), not our decoders;
+- every Nemesis stream's code table is beside it, as the cartridge has it, to its $FF;
 - each pack has the spans and streams of ``sor3_layout.json``, no more and no less,
   and its bytes add up to the budget's (``research/m4.1e-sor3-budget.json``);
 - each pack is no larger than the budget's and fits its region, also beside the packs
@@ -255,6 +256,13 @@ def check_pack(
     if any((pak.data_offset + at) % 4 for _, _, at, _ in pak.index):
         out.append("an entry that is not on a longword, as SCU DMA needs")
     by_address = {a: s for (_, a), s in streams.items()}
+    # $FF is no code, so the first one ends the table.
+    by_address |= {
+        a + 2: (table, len(table))
+        for kind, a in streams
+        if kind == "nem"
+        for table in [rom[a + 2 : rom.index(0xFF, a + 2) + 1]]
+    }
     for a, packed, at, length in pak.index:
         data = pak.data[at : at + length]
         if a in by_address:

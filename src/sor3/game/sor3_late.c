@@ -13,6 +13,7 @@ enum {
     INDEX_BYTES = 2 * SECTOR,
     STREAMS = INDEX + INDEX_BYTES,
     PLAIN_MAX = 2048,
+    TABLE_MAX = 160, /* pack_sor3.py stops at a longer table */
 };
 
 uint32_t sor3_late_count, sor3_late_last[4];
@@ -94,4 +95,12 @@ const uint8_t *sor3_stream(uint32_t addr, uint32_t offset, uint32_t len) {
     }
 #endif
     sor3_stop(SOR3_STOP_STREAM, addr, offset);
+}
+
+/* The packs have it as an entry two bytes behind the stream's own; the file for late reads
+ * has it in the cartridge. */
+const uint8_t *sor3_stream_table(uint32_t addr) {
+    uint32_t size;
+    const uint8_t *const p = sor3_pack_stream(addr + 2u, &size);
+    return p != NULL ? p : sor3_data_missing(addr + 2u, TABLE_MAX);
 }

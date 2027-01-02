@@ -63,6 +63,11 @@ def _read_table(rom: bytes, pos: int) -> tuple[list[CodeEntry | None], int]:
             table[i] = entry
 
 
+def code_table(rom: bytes, offset: int) -> bytes:
+    """The packed code table of the stream at ``offset``, with its ``0xFF``."""
+    return rom[offset + 2 : _read_table(rom, offset + 2)[1]]
+
+
 def unpack(rom: bytes, offset: int) -> tuple[bytes, int]:
     """Decompress a Nemesis stream at ``offset`` in ``rom``.
 

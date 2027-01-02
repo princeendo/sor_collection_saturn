@@ -1,4 +1,5 @@
-"""SoR3's list of spans, streams and late reads (M4.2d) on a made-up cartridge."""
+"""SoR3's list of spans, streams and late reads (M4.2d), and the code table that its
+unpackers leave in work RAM (M4.2e), on a made-up cartridge."""
 
 from __future__ import annotations
 
@@ -39,6 +40,7 @@ def build(tmp_path: Path, late: bool, packs: str | None = None) -> Path:
             str(code),
             str(GAME / "sor3_data.c"),
             str(GAME / "sor3_late.c"),
+            str(GAME / "sor3_sys_b001.c"),
             str(ROOT / "src/common/sat_spak.c"),
             str(ROOT / "src/common/sat_crc32.c"),
             "-o",
@@ -119,3 +121,32 @@ def test_late_reads(tmp_path: Path) -> None:
     exe = build(tmp_path, True)
     done = subprocess.run([str(exe), "late", str(file)], capture_output=True, text=True)
     assert (done.returncode, done.stdout) == (0, "")
+
+
+def test_the_unpackers_leave_the_code_table(tmp_path: Path) -> None:
+    # No tile. Codes of 1, 3, 6 and 8 bits, two pixels, and words that no code begins.
+    table = bytes.fromhex("8F 01 00  83 73 04  16 2A  28 FB FF")
+    stream = b"\x00\x00" + table
+    rom = bytearray(made_up(0x300000))
+    rom[0x1235 : 0x1235 + len(stream)] = stream  # at an odd address, as many are
+    want = [0x5A5A] * 256
+    want[0x00:0x80] = [0x010F] * 0x80
+    want[0x80:0xA0] = [0x0373] * 0x20
+    want[0xA8:0xAC] = [0x0613] * 4
+    want[0xFB] = 0x0823
+
+    here = pack_sor3.Contents(spak.KIND_STAGE, [("nem", 0x1235)], [])
+    pak, whole = tmp_path / "pak", tmp_path / "whole"
+    pak.write_bytes(pack_sor3.pack(bytes(rom), 0, here))
+    index = bytes.fromhex("001235 000000").ljust(4096, b"\xff")
+    whole.write_bytes(rom + index + bytes(8))
+    for late, file in ((False, pak), (True, whole)):
+        exe = build(tmp_path, late)
+        for how in ("ram", "vdp", "queue"):
+            done = subprocess.run(
+                [str(exe), "codes", how, "0x1235", str(file)],
+                capture_output=True,
+                check=True,
+            )
+            got = [int.from_bytes(done.stdout[i : i + 2]) for i in range(0, 512, 2)]
+            assert got == want, (late, how)
