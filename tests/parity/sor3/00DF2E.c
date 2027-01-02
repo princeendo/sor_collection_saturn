@@ -1,0 +1,29 @@
+/*
+ * @try FFDF00.w=1..2 FFE000.w=1..2 FFF710.l=0 FFDF02.l=850000..B50000/80000 FFE002.l=850000..B50000/180000
+ * @try FFDF00.w=59..5A FFE000.w=59..5A FFF710.l=1000000 FFDF02.l=18F0000..1910000/10000 FFE002.l=18F0000..1910000/10000
+ * @try FFDF00.w=2 FFE000.w=2 FFF710.l=1000000 FFDF02.l=1AE0000..1B40000/10000 FFE002.l=18F8000..1948000/10000
+ * @try FFDF00.w=2 FFE000.w=2 FFF710.l=1000000 FFE002.l=1AE0000..1B40000/10000 FFDF02.l=18F8000..1948000/10000
+ * @try FFDF00.w=2 FFE000.w=2 FFF710.l=1000000 FFDF02.l=1000000..18F0000/170000 FFE002.l=1000000..18F0000/170000
+ * @try FFDF00.w=2 FFE000.w=0 FFF710.l=1000000 FFDF02.l=18C0000..1900000/8000
+ * @try FFDF00.w=2 FFE000.w=0 FFF710.l=1000000 FFDF02.l=1AF8000..1B40000/8000
+ * @try FFDF00.w=0 FFE000.w=2 FFF710.l=1000000 FFE002.l=18C0000..1900000/8000
+ * @try FFDF00.w=0 FFE000.w=2 FFF710.l=1000000 FFE002.l=1AF8000..1B40000/8000
+ * @try FFDF00.w=2 FFE000.w=8000 FFF710.l=1000000 FFDF02.l=800000
+ * @try FFDF00.w=2 FFE000.w=2 FFF710.l=1000000 FFDF02.l=? FFE002.l=? x8
+ * @mutant state >= 2u => state >= 1u
+ * @mutant state < 0x5Au => state <= 0x5Au
+ * @mutant by < -MOST => by < -2 * MOST
+ * @mutant by > MOST => by > 2 * MOST
+ * @mutant ahead < behind => ahead > behind
+ * @mutant right >= 0xB00000u => right >= 0xB10000u
+ * @mutant x >= 0xB00000u => x > 0xB10000u
+ * @mutant else follow(PLAYER_2); =>
+ */
+#include "sor3_b005.h"
+#include "sor3_spec.h"
+
+SOR3_SPEC(00DF2E) {
+    (void)in, (void)ref;
+    sor3_scroll_follow();
+    return true;
+}
