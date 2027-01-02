@@ -1,5 +1,11 @@
 # Research Log
 
+## 2027-01-02 — M2.3-hardware: kit SOR-M23C; three decisions; homelab copies from the local network only (Emulator)
+
+- [Kit](research/m2.3c-hardware-signoff.md) from `21ad6fc8` with the repairs of `M2.3-jp-throw` and `M2.3-pause-timeover`; boots to the shelf in Mednafen with and without the 4 MiB cartridge. `SPANBENCH` unchanged. It replaces `SOR-M23B`, which stays on the Mac and the homelab until the new one is copied.
+- Colin's rule: nothing is copied to the homelab from outside its local network unless he overrides it (now in `AGENTS.md`). The copy of this kit was running over the public endpoint and was stopped; it waits.
+- Colin decided: *SoR3*'s health bar stops at its end (`$003E62`); *SoR3* skips an object when no slot is free (`$015CCC`, Japan `$016B1E`); Japan's two K.O. counts stay out of *SoR2*'s pause menu. The first two are to be built in `M4.2`.
+
 ## 2027-01-02 — M4.2e-nemesis: the table that *SoR3*'s unpacker leaves (Host)
 
 - [Record](research/m4.2e-nemesis.md), D-176. Each Nemesis stream's packed code table is now in the packs, at the stream's address + 2, and the C unpacks it to `$FFF800` as the original does. The cheaper way, only the bytes that the game reads, was dropped: nobody can show which these are.

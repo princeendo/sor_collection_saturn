@@ -70,6 +70,10 @@ from separate output paths under `local/` or `build/`.
   Pull shared-local with rsync --ignore-existing and verify SHA256SUMS.
   Only refresh it from Colin's complete authoritative Mac inputs after changes,
   renewing and verifying sums. Never overwrite it with a partial checkout.
+- Never copy anything to the homelab from outside its local network unless
+  Colin explicitly overrides this for that copy (Colin, 2027-01-02). If only the
+  public endpoint answers, you are outside: keep the files, record the copy as
+  waiting and tell Colin.
 - Follow the storage rules below. Remove an agent worktree and its branch
   once its work is on main and no unmerged or local work remains.
 - Visual explanations are local HTML files only. Use the vendored
