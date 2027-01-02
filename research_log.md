@@ -1,5 +1,12 @@
 # Research Log
 
+## 2027-01-02 — M4.2f-lift1: *SoR3*'s lift, batches 1 to 11 (Host)
+
+- [Record](research/m4.2f-lift1.md). 219 rows, 4,722 instructions, pass in all three editions, also with `--late`. 7.43 B an instruction on the Saturn over the 5,030 lifted so far. Three authors side by side, under an hour.
+- New: `@stuck` for waits that give up on a device; the brief names the carry set through SR.
+- Found in the original: a foe's health can wrap to above its maximum, and its bar then overwrites all of the video memory (`us-1p-axel`, frame 182,143; [known unknowns](docs/known_unknowns.md)). Open for Colin.
+- Next: two reviewers; batches 12 to 22 (`M4.2g-lift2`) are being written.
+
 ## 2027-01-01 — M2.3-jp-throw: the Japanese *SoR2* stopped at its last boss (Host, Emulator)
 
 - [Record](research/m2.3-jp-throw.md), D-174. On a Japanese console only, the last boss throws a small object before he gets up; its three routines were listed as "Japan only" and never lifted, so every Japanese game halted there (`$01EE12`). Lifted. The three whole-game routes that halted when they were played on now pass through the ending, and a new kept route plays from Stage 8 to the demo.
