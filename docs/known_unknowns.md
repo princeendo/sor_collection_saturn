@@ -584,12 +584,12 @@ Check with the next kit: launch *SoR2* and touch nothing for two demos; lose a g
 
 `2p-ab-brawl`, then its last third twice more, stops in Japan at tick 151,310: `$FFFC38`, the D7 that a fade saves, is `$02` in the reference and `$18` native (Host; the same before the task). Nothing reads it before it is written again (D-121), so the game is right; which caller's D7 is not modelled is open.
 
-Japan's *SoR2* shows two numbers of a player who presses A on the paused game (`$0078E6`): the enemies he has beaten since his last join or continue and since the character select, each times 100 (Host: two reviewers' runs of the reference; a continue clears the first only). On the Saturn the collection's pause menu hides that, but for the case below. Whether the menu should show the two numbers in the Japanese edition is Colin's to decide.
+Japan's *SoR2* shows two numbers of a player who presses A on the paused game (`$0078E6`): the enemies he has beaten since his last join or continue and since the character select, each times 100 (Host: two reviewers' runs of the reference; a continue clears the first only). On the Saturn the collection's pause menu hides that. Whether the menu should show the two numbers in the Japanese edition is Colin's to decide.
 
 ## *SoR2*: paused without the menu after a time over (M2.3-pause-timeover, mended 2027-01-02)
 
-A Start in the time over (`$007986`), resumed before it ended, left the game paused with no menu. The menu now follows the paused frame itself ([record](../research/m2.3-pause-timeover.md), D-175). *SoR1* does not have the fault (read from its code, not run).
-Open: a console, and Europe's and Japan's editions in Mednafen (the code is shared).
+A Start in the time over (`$007986`), resumed before it ended, left the game paused with no menu. The menu now follows the paused frame itself ([record](../research/m2.3-pause-timeover.md), D-175). *SoR1* does not have the fault (a reviewer's runs on the host).
+Open: a console; Europe at 50 Hz in Mednafen; the bytes of work RAM that differed in a reviewer's run of Europe at 60 Hz, not traced.
 
 ## *SoR3*'s lift: what the queue leaves open (M4.2c-queue, 2026-12-31)
 

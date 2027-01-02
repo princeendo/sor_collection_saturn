@@ -4,10 +4,11 @@
 
 - [Record](research/m2.3-pause-timeover.md), D-175. *SoR2*'s pause byte `$FFFC3F` outlives a resume in the time over, and the menu waited for it to rise. It follows the paused frame `$007802` now, told by the script object's limit and mode: on the host the same as the program counter on all of 1,657,106 ticks.
 - Mednafen, USA, `none`, Streamed: the reviewer's route has the menu at tick 22,200, and after the resume the fight goes on with the host's picture and work RAM; a normal pause and resume and a fade with Start held are right too.
-- *SoR1*: not there, read from the code.
+- *SoR1*: not there (reviewer A, host, 388 time overs).
 - Three stale mutants bite again, and `tests/unit/test_parity_mutants.py` finds such ones without the cartridge. `OBJ_KOS` is the one name for the K.O. count; no byte of `SOR2.BIN` changed from that.
 - `__end` `0x060F7240`, 3,520 B free, as before. Open: a console.
-- Storage: the eight disc builds, emulator runs, packs and host runs of this task were deleted; nothing was archived.
+- Review round 1: texts only; the menu now simply follows the pause flag, in both games. Pictures of a pause, its resume and the time-over route made again; the host scan is kept (`research/m2.3-pause-probe/scan.py`) and repeats.
+- Storage: the thirteen disc builds, emulator runs, packs and host runs of this task were deleted; nothing was archived.
 
 ## 2027-01-01 — M2.3-jp-throw: the Japanese *SoR2* stopped at its last boss (Host, Emulator)
 
