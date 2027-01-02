@@ -67,7 +67,7 @@ void sor3_battle_5dde(uint32_t object) {
 }
 
 /* @routine $006F26
- * Both players' wins and points to 0. */
+ * Begin both players' points (+$80) and three other fields anew. */
 void sor3_battle_reset(void) {
     sor3_w16(0xFFFB0A, 0u);
     for (uint32_t player = 0xFFDF00u; player <= 0xFFE000u; player += 0x100u) {
