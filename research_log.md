@@ -47,7 +47,7 @@
 - Review round 11: a tried longword that two instructions read in parts is now changed part by part. No wrong C in the 69 rows.
 - Review round 12: the parts of a tried value that a loop reads were still left out; each word and byte of it is now changed by itself. A note names what reads bytes under `@dead`, which are never changed.
 - Review round 13: a tried value is now changed after every wait at which it is read, not only the first. Same number of replays.
-- Next: the lift in waves.
+- Done after 15 review rounds. Next: the lift in parts, `M4.2f-lift1` first.
 
 ## 2026-12-31 — Warning cleanup and Stage 1
 
