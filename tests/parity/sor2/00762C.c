@@ -18,8 +18,8 @@
  * A6 at $FFFC32-$FFFC39; no capture here took one (the host whole-game
  * run tests/parity/sor2_native_run.sh does).
  *
- * Sweeps: the continue screen ($FFFC3F; A pressed with continues and
- * credits to count, on whichever console the synthetic version answers;
+ * Sweeps: the paused game ($FFFC3F; A pressed with K.O. counts to
+ * show, on whichever console the synthetic version answers;
  * start pressed), player 1 out alone, player 1 in state $32, the timer's
  * frames byte at 1 and at 0, the timer stopped.
  *
@@ -53,7 +53,7 @@
  * @sweep FFFC22 0 0 --set8 FFFC3C 00 --set8 FFFC3D 00 --set8 FFFC3E 00 --max 12
  * @mutant s/if ((flags \& MODE_SET_UP) == 0u) {/if ((flags \& MODE_SET_UP) != 0u) {/
  * @mutant s/MODE_SET_UP = 0x80u/MODE_SET_UP = 0x40u/
- * @mutant s/if (sor2_r8(CONTINUE) != 0u) {/if (sor2_r8(CONTINUE) == 0u) {/
+ * @mutant s/if (sor2_r8(PAUSED) != 0u) {/if (sor2_r8(PAUSED) == 0u) {/
  * @mutant s/sor2_r16(FRAMES) + 1u/sor2_r16(FRAMES) + 2u/
  * @mutant s/OBJ_STATE) == STATE_OUT ||/OBJ_STATE) != STATE_OUT ||/
  * @mutant s/play_objects(sor2_wait_frames_left(0u, entry))/play_objects(sor2_wait_frames_left(1u, entry))/
@@ -71,13 +71,13 @@
  * @mutant s/0x50300003u, 0x503E0003u/0x50300003u, 0x503C0003u/
  * @mutant s/if ((sor2_r8(P2_PRESSED) \& 0x80u) == 0u) return;/if ((sor2_r8(P2_PRESSED) \& 0x80u) != 0u) return;/
  * @mutant s/sor2_sound_request(2u);/sor2_sound_request(3u);/
- * @mutant s/sor2_w8(CONTINUE, 0u);/sor2_w8(CONTINUE, 1u);/
+ * @mutant s/sor2_w8(PAUSED, 0u);/sor2_w8(PAUSED, 1u);/
  * @mutant s/script_object(0x0780u, 0x00A0u, 0u,/script_object(0x0780u, 0x00A0u, 1u,/
  * @mutant s/0x0100u, 0x0050u, 0u); }/0x0100u, 0x0051u, 0u); }/
  * @mutant s/player_start(P2, 0x01D0u);/player_start(P2, 0x01D8u);/
  * @mutant s/sor2_w16(0xFFFFFC44u, 0u);/sor2_w16(0xFFFFFC44u, 2u);/
  * @mutant s/sor2_w8(0xFFFFFC17u, 0xFFu);/sor2_w8(0xFFFFFC17u, 0xFEu);/
- * @mutant s/sor2_w8(CONTINUE, 0xFFu);/sor2_w8(CONTINUE, 0xFEu);/
+ * @mutant s/sor2_w8(PAUSED, 0xFFu);/sor2_w8(PAUSED, 0xFEu);/
  * @mutant s/sor2_sound_request(0x0119u);/sor2_sound_request(0x011Au);/
  * @mutant s/sor2_wait_frames(0x012Bu);/sor2_wait_frames(0x012Au);/
  * @mutant s/sor2_w16(SCREEN_MODE, MODE_GAME_OVER);//

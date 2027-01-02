@@ -584,7 +584,12 @@ Check with the next kit: launch *SoR2* and touch nothing for two demos; lose a g
 
 `2p-ab-brawl`, then its last third twice more, stops in Japan at tick 151,310: `$FFFC38`, the D7 that a fade saves, is `$02` in the reference and `$18` native (Host; the same before the task). Nothing reads it before it is written again (D-121), so the game is right; which caller's D7 is not modelled is open.
 
-Japan's *SoR2* shows two numbers of a player who presses A on the paused game (`$0078E6`; the code calls them his continues and credits). On the Saturn the collection's pause menu hides that. Whether the menu should show the two numbers in the Japanese edition is Colin's to decide.
+Japan's *SoR2* shows two numbers of a player who presses A on the paused game (`$0078E6`): the enemies he has beaten since his last join or continue and since the character select, each times 100 (what clears them is read from the code, not run). On the Saturn the collection's pause menu hides that, but for the case below. Whether the menu should show the two numbers in the Japanese edition is Colin's to decide.
+
+## *SoR2*: paused without the menu after a time over (M2.3-pause-timeover, 2027-01-01)
+
+A Start during the 121 frames of the time over (`$007986`) opens the collection's pause menu. Resumed before they end, the game's pause flag `$FFFC3F` stays set, because no paused frame runs to clear it; when they end the game is paused with no menu, and no way to the shelf, until another Start (Host: a reviewer's scratch run, Japan, the clock set by hand).
+Unknown: the same in Mednafen, in the other editions (the code is shared), and whether *SoR1*'s menu, which has its own flag, does it too.
 
 ## *SoR3*'s lift: what the queue leaves open (M4.2c-queue, 2026-12-31)
 
