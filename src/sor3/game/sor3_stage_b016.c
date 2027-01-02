@@ -7,16 +7,16 @@ enum { PALETTE = 0xFFFA00, KEPT = 0xFFFA80, FULL = 0x40, CAMERA_X = 0xFFF710 };
 enum { QUEUE = 0xFF8900, QUEUE_END = 0xFF88A0, VDP = 0xC00004, Z80_BUS = 0xA11100, MAP_LINE = 0x40 };
 
 /* One way from an object to another, without its sign. */
-static uint16_t apart(uint32_t object, uint32_t other, uint32_t field) {
-    const uint16_t way = (uint16_t)(sor3_r16(other + field) - sor3_r16(object + field));
-    return (way & 0x8000u) != 0u ? (uint16_t)(0u - way) : way;
-}
+static uint16_t apart(uint16_t way) { return way >= 0x8000u ? (uint16_t)(0u - way) : way; }
 
 /* @routine $02FD0C
- * How far two objects are apart, across and into the picture added up. The original also makes a
- * number of the direction, which nobody reads. */
-uint16_t sor3_distance(uint32_t object, uint32_t other) {
-    return (uint16_t)(apart(object, other, 0x40u) + apart(object, other, 0x44u));
+ * How far two objects are apart, across and into the picture added up. `way` as in sor3_seen_t. */
+uint16_t sor3_distance(uint32_t object, uint32_t other, uint16_t *way) {
+    const uint16_t x = (uint16_t)(sor3_r16(other + 0x40u) - sor3_r16(object + 0x40u));
+    const uint16_t y = (uint16_t)(sor3_r16(other + 0x44u) - sor3_r16(object + 0x44u));
+    const uint32_t ways = (uint32_t)sor3_r16(other + 0x0Eu) ^ sor3_r16(object + 0x0Eu);
+    *way = (uint16_t)((ways & 1u) << 2 | (y < 0x8000u) << 1 | (x < 0x8000u));
+    return (uint16_t)(apart(x) + apart(y));
 }
 
 /* @routine $030666

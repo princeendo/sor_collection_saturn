@@ -4,7 +4,7 @@
 /* Batch 16: pieces of the stages: the palette's fades, the queue of DMAs, maps. */
 #include "sor3_game.h"
 
-uint16_t sor3_distance(uint32_t object, uint32_t other);    /* $02FD0C */
+uint16_t sor3_distance(uint32_t object, uint32_t other, uint16_t *way); /* $02FD0C; way: see sor3_b012.h */
 void sor3_wait_then_turn(uint32_t object);                  /* $030666 */
 void sor3_look_way(uint32_t object, uint32_t right);        /* $030752 */
 uint8_t sor3_object_random(uint32_t object);                /* $030764 */
