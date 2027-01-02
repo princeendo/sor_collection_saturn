@@ -1,0 +1,15 @@
+/*
+ * @returns D7.w
+ * @try from 00F9CA D6.w=0..F A0+F.b=0..1 A0+C0.b=1..3/2 D7.w=FFFF
+ * @try from 00F9CA D6.w=FFFF A0+F.b=FE..FF A0+C0.b=1..3/2 D7.w=ABCD A0+B5.b=F0
+ * @mutant has(object, 2u) => has(object, 4u)
+ * @mutant done(object, 1u) => done(object, 3u)
+ */
+#include "sor3_b006.h"
+#include "sor3_spec.h"
+
+SOR3_SPEC(00FB2A) {
+    uint16_t held = (uint16_t)in->d[7];
+    const unsigned skip = sor3_input_ahead_twice(in->a[0], (uint16_t)in->d[6], &held);
+    return skip == sor3_spec_dropped() && held == (uint16_t)ref->end.d[7];
+}
