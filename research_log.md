@@ -1,5 +1,11 @@
 # Research Log
 
+## 2027-01-02 — M4.2g-lift2: *SoR3*'s lift, batches 12 to 22 (Host)
+
+- [Record](research/m4.2g-lift2.md). 274 rows, 4,420 instructions, pass in all three editions, also with `--late`: the queue's first wave is lifted. Second size total: 7.16 B an instruction over 9,142, no conclusion.
+- The runs found six faults in new C, mostly a second result or a leftover register that one caller reads.
+- Next: two reviewers; before batch 24 `M4.2e-nemesis`.
+
 ## 2027-01-02 — M4.2f-lift1: *SoR3*'s lift, batches 1 to 11 (Host)
 
 - [Record](research/m4.2f-lift1.md). 219 rows, 4,722 instructions, pass in all three editions, also with `--late`. 7.43 B an instruction on the Saturn over the 5,030 lifted so far. Three authors side by side, under an hour.
