@@ -958,7 +958,6 @@ int main(void) {
          * handler the Genesis's logic does not run this tick, so neither
          * does this one. A data rule (sor2_vblank_tick_lost): no timing. */
         const bool lost = s_tick_lost;
-        const bool paused_before = sor2_pause_flag();
         if (lost) {
             if (g_sor2_probe.lost < SOR2_LATE_LIST) g_sor2_probe.lost_list[g_sor2_probe.lost] = frame;
             g_sor2_probe.lost++;
@@ -969,7 +968,7 @@ int main(void) {
             if (!alive) sor2_sat_stop(SOR2_SAT_LOGIC_ENDED, 0u, 0u);
         }
         if (s_stop.why != SOR2_SAT_RUNNING) halt_loop();
-        sor2_pause_after(&s_pause, paused_before, sor2_pause_flag());
+        sor2_pause_after(&s_pause, sor2_pause_flag());
         const uint16_t t1 = frt();
         const uint32_t dec1 = io->vdp_ticks;
 #ifdef SOR2_HOLD_LIFE

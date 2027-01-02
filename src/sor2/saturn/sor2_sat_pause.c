@@ -36,10 +36,7 @@ bool sor2_pause_flag(void) {
 }
 #endif
 
-void sor2_pause_after(sor2_pause_t *p, bool flag_before, bool flag) {
-    if (!flag) p->up = false;
-    else if (!flag_before) p->up = true;
-}
+void sor2_pause_after(sor2_pause_t *p, bool flag) { p->up = flag; }
 
 static uint8_t other_profile(uint8_t profile) {
     return profile == SAT_PAD_PROFILE_QOL ? SAT_PAD_PROFILE_CLASSIC : SAT_PAD_PROFILE_QOL;

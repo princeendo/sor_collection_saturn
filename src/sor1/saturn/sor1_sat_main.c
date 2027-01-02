@@ -549,10 +549,9 @@ int main(void) {
 #ifdef SOR1_LOST_TICKS
         for (uint32_t i = 0; i < sizeof k_lost / sizeof k_lost[0]; i++) lost = lost || k_lost[i] == frame;
 #endif
-        const bool paused_before = sor1_user_paused();
         const int alive = lost || sor_fiber_resume(&s_fiber);
         s_in_fiber = false;
-        sor2_pause_after(&s_pause, paused_before, sor1_user_paused());
+        sor2_pause_after(&s_pause, sor1_user_paused());
         if (!alive) sor2_sat_stop(SOR2_SAT_LOGIC_ENDED, 0u, 0u);
         if (s_stop.why != SOR2_SAT_RUNNING) halt_loop();
 #ifdef SOR1_HOLD_LIFE
