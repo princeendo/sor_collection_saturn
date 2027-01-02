@@ -184,9 +184,11 @@ void sor3_face_middle_225b4(uint32_t object) {
 }
 
 /* @routine $022A04
- * Look that way, and the speeds +$48 and +$4C for the way to $0C before a place: as large as
- * they get while both are below 2. Callers read the two speeds also from D0 and D1. */
-void sor3_aim_22a04(uint32_t object, uint16_t way, uint32_t x, uint32_t y) {
+ * Look that way, and the speeds +$48 and +$4C for the way to $0C before a place: both ways
+ * doubled until one has its bit 16, so below 2 for a way of less than 512 dots. Callers read the
+ * speeds also from D0 and D1; `bare` gets D2 and D3, both without the way's sign, which $030582
+ * reads. */
+void sor3_aim_22a04(uint32_t object, uint16_t way, uint32_t x, uint32_t y, uint32_t bare[2]) {
     sor3_face_way_210f2(object, way);
     x += (way & 1u) != 0u ? 0xFFF40000u : 12u << 16;
     int32_t side = (int32_t)(x - sor3_r32(object + 0x40u)) >> 8;
@@ -205,6 +207,8 @@ void sor3_aim_22a04(uint32_t object, uint16_t way, uint32_t x, uint32_t y) {
     }
     sor3_w32(object + 0x48u, a);
     sor3_w32(object + 0x4Cu, b);
+    bare[0] = wide;
+    bare[1] = high;
 }
 
 /* @routine $022A82 */
@@ -275,7 +279,7 @@ void sor3_item_taken_23172(uint32_t object, uint16_t more, uint32_t item) {
 }
 
 /* @routine $02319C
- * Stage 6, first scene, in step 4: every enemy loses one of its strength each frame. */
+ * Stage 5 ($FFFB04, from 0), first scene, in step 4: every enemy loses one of its strength each frame. */
 void sor3_poison_2319c(void) {
     enum { SCENE = 0xFFFB02, STAGE = 0xFFFB04, STEP = 0xFF881A };
     if (sor3_r16(STAGE) != 5u || sor3_r16(SCENE) != 0u || sor3_r8(STEP) != 4u) return;

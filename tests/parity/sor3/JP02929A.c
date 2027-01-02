@@ -1,4 +1,5 @@
 /*
+ * No route ran it.
  * Only JP $028A6A calls it, which calls JP $0291C8 next: that sets D0, D1 and A3 before it reads them.
  * @try from 01A7A0 A0+CB.b=7F A0+58.b=F9..FF A0+60.w=EE00 FFEE0E.w=FF3E
  * @try from 01A7A0 A0+CB.b=0 A0+58.b=6 A0+60.w=EE00 FFEE0E.w=3C..4A

@@ -1,6 +1,6 @@
 /*
  * @returns D2
- * No capture. The only caller ($0442C6) tests D2 after all three calls.
+ * No capture. The only caller ($0442C6) tests D2 after all four calls.
  *
  * @try from 048442 FFFB04.w=0..7 FFFB02.w=0..3
  * @try from 048442 FFFB04.w=0..7 FFFB02.w=4..7

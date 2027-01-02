@@ -6,7 +6,7 @@
 enum { LEVEL = 0xFFFB04, WIDE = 0xFF8819 };
 
 /* @routine $002F40
- * The slanted edge on the right of level 5's part 0: whoever stands in the strip of $30 behind it
+ * The slanted edge on the right of stage 5's part 0: whoever stands in the strip of $30 behind it
  * and can be hit is thrown, others and those further out go to `back`. */
 sor3_edge_t sor3_level_edge(uint32_t object, uint16_t x, uint16_t y, uint16_t *back) {
     enum { STRIP = 0x30 };

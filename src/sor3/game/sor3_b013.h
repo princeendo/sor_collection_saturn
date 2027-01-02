@@ -20,7 +20,7 @@ void sor3_face_way_slow(uint32_t object, uint16_t way);                 /* $0225
 bool sor3_face_apart_22554(uint32_t object, uint32_t other);            /* $022554 */
 void sor3_face_other_22588(uint32_t object, uint32_t other);            /* $022588 */
 void sor3_face_middle_225b4(uint32_t object);                           /* $0225B4 */
-void sor3_aim_22a04(uint32_t object, uint16_t way, uint32_t x, uint32_t y); /* $022A04 */
+void sor3_aim_22a04(uint32_t object, uint16_t way, uint32_t x, uint32_t y, uint32_t bare[2]); /* $022A04 */
 bool sor3_player2_gone_22a82(void);                                     /* $022A82 */
 void sor3_let_go_22f30(uint32_t object);                                /* $022F30 */
 uint16_t sor3_view_x_22f56(uint32_t object);                            /* $022F56: $80 at the left edge */

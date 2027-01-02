@@ -1,4 +1,5 @@
 /*
+ * No route ran it.
  * Only JP $028B5A calls it, three times; it sets D0 before it reads it.
  * @try from 01A7A0 A0+68.w=7E..80
  * @try from 01A7A0 A0+68.w=FE..100

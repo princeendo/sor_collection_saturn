@@ -5,8 +5,8 @@
  *
  * @from 1
  * @every 1
- * @mutant s/} while (count-- != 0u);/} while (--count != 0u);/
- * @mutant s/sor2_vdp_data(word);/sor2_vdp_data((uint16_t)(word + 1u));/
+ * @mutant s/left = (uint32_t)count + 1u;/left = count;/
+ * @mutant s/= (uint8_t)word;/= (uint8_t)(word + 1u);/
  * @mutant s/sor2_vdp_ctrl32(cmd);/sor2_vdp_ctrl32(cmd + 2u);/
  */
 #include "sor2_parity_entry.h"

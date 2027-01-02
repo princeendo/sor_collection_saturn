@@ -160,7 +160,7 @@ enum { BELT = 91 << 8 }; /* the speed in the belt's middle, in 1/65536 */
 
 /* @routine $002752
  * @routine JP $0036D8
- * The floor of level 6 moves who stands on it: in part 2 two strips, and in part 3 a belt
+ * The floor of stage 6 (from 0) moves who stands on it: in part 2 two strips, and in part 3 a belt
  * that is faster the further one is from its middle, and off whose edge one falls. */
 void sor3_floor_edge(uint32_t object) {
     if ((sor3_r8(object + 0x58u) & 0x30u) != 0u || sor3_r16(object + 0x3Cu) != 0u) return;

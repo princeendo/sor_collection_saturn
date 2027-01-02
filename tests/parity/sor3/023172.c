@@ -1,4 +1,5 @@
 /*
+ * No route ran it in Japan, where $02E284 calls it.
  * @returns C
  * @try from 0230E6 A3.l=FFFFEB80 A0+6C.b=10 A0+6D.b=34 D1.w=23..25
  * @try from 0230E6 A3.l=FFFFEB80 A0+6C.b=70 A0+6D.b=68 D1.w=F..10

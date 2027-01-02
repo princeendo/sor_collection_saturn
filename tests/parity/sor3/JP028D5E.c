@@ -1,4 +1,5 @@
 /*
+ * No route ran it.
  * Only JP $028B5A calls it; it reads the carry and nothing else.
  * @returns C
  * @try from 01A7A0 A0+40.w=100 FFF710.w=6..11 FF88DC.l=?

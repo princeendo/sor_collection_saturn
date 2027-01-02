@@ -6,8 +6,9 @@
 enum { STAGE = 0xFFFB04, PART = 0xFFFB02 };
 
 /* Whether a place is beyond an edge's line and between its ends. An end can be slanted: the
- * left one by 2 to the left for each line of depth, the right one by 1 to the right. */
-static bool beyond(uint32_t line, uint16_t x, uint16_t y) {
+ * left one by 2 to the left for each line of depth, the right one by 1 to the right. If true,
+ * `ends` holds the two at that depth. */
+static bool beyond(uint32_t line, uint16_t x, uint16_t y, uint16_t ends[2]) {
     const uint8_t *const edge = sor3_data(line, 8u);
     const uint16_t from = sor3_be16(edge);
     if (from >= y) return false;
@@ -17,17 +18,20 @@ static bool beyond(uint32_t line, uint16_t x, uint16_t y) {
     if (left >= x) return false;
     uint16_t right = sor3_be16(edge + 4);
     if (edge[7] == 1u) right = (uint16_t)(right + depth);
+    ends[0] = left;
+    ends[1] = right;
     return right >= x;
 }
 
 /* @routine $010FF0 */
-bool sor3_edge_10ff0(uint32_t object, uint32_t line) {
-    return beyond(line, sor3_r16(object + 0x40u), sor3_r16(object + 0x44u));
+bool sor3_edge_10ff0(uint32_t object, uint32_t line, uint16_t ends[2]) {
+    return beyond(line, sor3_r16(object + 0x40u), sor3_r16(object + 0x44u), ends);
 }
 
 /* @routine $0110A6 */
 unsigned sor3_edge_110a6(uint32_t line, uint16_t x, uint16_t y) {
-    return beyond(line, x, y) ? 1u : 0u;
+    uint16_t ends[2];
+    return beyond(line, x, y, ends) ? 1u : 0u;
 }
 
 /* What decides in each part of each stage whether an object is drawn behind the front plane. */

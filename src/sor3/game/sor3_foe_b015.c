@@ -125,7 +125,7 @@ void sor3_foe_up_2a2fa(uint32_t object) {
 }
 
 /* @routine $02C148
- * A copy of an enemy, which then goes three frames behind him. */
+ * A copy of an enemy, which then goes three frames behind him. Leaves D1.w = $FFFF ($02BEE6). */
 void sor3_shadow_start_2c148(uint32_t object, uint32_t shadow) {
     for (uint32_t i = 0u; i < 256u; i += 4u) sor3_w32(shadow + i, sor3_r32(object + i));
     state(shadow, 0x36u, 0x62u);

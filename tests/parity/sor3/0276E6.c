@@ -1,4 +1,5 @@
 /*
+ * No route ran it.
  * Only $026E56 leads here (by its table); after it it goes on at $001C44, which sets what it reads.
  * @try from 01A7A0 A0+E.w=0..3
  * @try from 01A7A0 A0+E.w=FFFF

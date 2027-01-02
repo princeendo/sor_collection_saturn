@@ -123,7 +123,7 @@ void sor3_foe_start_14202(uint32_t object) {
     sor3_w8(object + 0x5Au, sor3_r8(object + 0x5Au) & 0xF7u);
     sor3_w8(object + 0xDEu, sor3_r8(object + 0xDEu) | 0x10u);
     sor3_w8(object + 0x58u, sor3_r8(object + 0x58u) & 0x7Fu);
-    memset(&g_wram[0xACFC], 0, 0x3104u); /* his own block, up to the players' slots */
+    memset(&g_wram[0xACFC], 0, 0x3104u); /* his own block, to $FFDDFF */
     sor3_w8(0xFFF800, 0xFFu);
     sor3_w8(object + 0xCDu, 2u);
     sor3_w16(object + 0xC4u, 360u);
