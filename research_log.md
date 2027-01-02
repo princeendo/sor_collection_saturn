@@ -1,5 +1,11 @@
 # Research Log
 
+## 2027-01-01 — Kit `SOR-M23B`: *SoR2* with the demo-halt repairs, and the span bench (Host, Emulator)
+
+- Built from `08da7bff` (`SOR1_PACKS=1 SOR2_PACKS=1 AUDIO_DIR=local/m33-audio sh saturn/disc/build_collection.sh`), staged in `build/hardware-m23b-sor2/` ([sign-off](research/m2.3b-hardware-signoff.md)); a copy is on the homelab. It boots to the shelf on both cart settings in Mednafen; the checks of its own image went no further.
+- `SPANBENCH` is byte for byte the image Mednafen ran on 2026-12-31 (BIN `eee3db48…20036b`).
+- Next: Colin's run. Japan's last boss (`M2.3-jp-throw`) is not on it.
+
 ## 2027-01-01 — Storage: an overtaken kit and song-test results leave the Mac (Host)
 
 - Deleted from this Mac at Colin's word, after all files matched the homelab's by SHA-256: `build/hardware-m23-sor2` (34 files, 844 MB; archive folder `...-2026-12-23-m23-hardware-test`) and
