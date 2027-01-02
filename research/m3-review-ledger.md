@@ -428,3 +428,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M2.3-jp-throw` | 6 | `4a33c9b0` (branch) | 0 | 1, text: row 2 let a reader think that Europe's last boss had been fought | No | Mended. B played Europe's fight on the host and in Mednafen; its route is kept and runs with `EDITION=eu ROUTES=all` |
 | `M2.3-jp-throw` | 7 | `db9f3226` (branch) | 1, a comment: Europe's Start falls in the ranking, not in the story | 0 | No | Mended. Both show that the new route fails if it does not reach the boss |
 | `M2.3-jp-throw` | 8 | `864f9fef` (branch) | 2, texts: the tick of Japan's demo; the whole-game routes reach the throw only when played on | 1, the same tick | No | Mended. Both read every sentence of the branch again |
+| `M2.3-jp-throw` | 9 | `f0745178` (branch) | 0 | 0 | Yes | Texts only since round 8; the kept routes pass again |
