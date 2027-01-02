@@ -663,6 +663,15 @@ def test_two_rows_with_one_function_and_one_mutant(tmp_path: Path) -> None:
     batch.specs = [batch.build.object(source, f"int x{n};") for n in range(2)]
     both = threading.Barrier(2, timeout=60)  # neither is through before the other ran
 
+    made: list[Path] = []
+    build_object = batch.build.object
+
+    def remember(*args: Any) -> Path:
+        made.append(build_object(*args))
+        return made[-1]
+
+    batch.build.object = remember  # type: ignore[method-assign,assignment]
+
     def replay(row: Any, ed: str, program: Path) -> tuple[bool, str, set[str]]:
         both.wait()
         return False, "", set()
@@ -672,6 +681,7 @@ def test_two_rows_with_one_function_and_one_mutant(tmp_path: Path) -> None:
         assert (
             list(pool.map(lambda r: batch.reject(r, ("2;", "3;")), rows)) == [True] * 2
         )
+    assert len(set(made)) == 2  # deleting one shared file twice can pass
 
 
 def test_mutants_and_literals() -> None:
