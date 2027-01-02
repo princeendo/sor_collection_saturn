@@ -1,5 +1,6 @@
 /*
- * No capture and no caller: the address is a vector's. Nothing but the one write can show.
+ * No capture. The only caller is the main loop ($000206), which waits for the next frame after it and reads
+ * no register of it.
  *
  * @try from 049318 FFFB00.w=? x4
  * @mutant 0x28u => 0x24u
