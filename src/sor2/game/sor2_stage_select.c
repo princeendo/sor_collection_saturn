@@ -12,7 +12,7 @@ enum {
     OBJ_STATE = 0x00u,       /* word: $36 and up, not in play */
     OBJ_KIND = 0x0Cu,        /* word: the character, 0-6 in twos */
     OBJ_BLINK = 0x3Au,       /* word: the prompt's blink count */
-    OBJ_4C = 0x4Cu,          /* word */
+    OBJ_KOS = 0x4Cu,         /* word: K.O.s since the last join or continue */
     OBJ_NAME = 0x78u,        /* eight bytes */
     OBJ_HEALTH = 0x80u,      /* word */
     OBJ_LIVES = 0x82u,       /* word */
@@ -72,7 +72,7 @@ uint32_t sor2_player_select(uint32_t self, uint32_t other, uint16_t buttons, uin
         sor2_w16(self + OBJ_BAR_HEALTH, 0u);
         sor2_w32(self + OBJ_SCORE, 0u);
         sor2_w32(self + OBJ_NEXT_LIFE, sor2_be32(sor2_data(FIRST_MARK, 4u)));
-        sor2_w16(self + OBJ_4C, 0u);
+        sor2_w16(self + OBJ_KOS, 0u);
         sor2_w16(self + OBJ_LIVES, sor2_r16(START_LIVES));
         sor2_player_enter(self);
         sor2_w8(JOINED, 0xFFu);
