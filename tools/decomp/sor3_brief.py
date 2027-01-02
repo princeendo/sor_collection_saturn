@@ -33,9 +33,9 @@ SHORTER = [
 
 # What the listing prints as ``??``; the carry is bit 0 of SR and often a routine's result.
 UNDECODED = {
-    0x007C: "ori #${:04X},SR (bit 0: the carry)",
-    0x027C: "andi #${:04X},SR (bit 0: the carry)",
-    0x46FC: "move #${:04X},SR",
+    0x007C: "ori #$%04X,SR (bit 0: the carry)",
+    0x027C: "andi #$%04X,SR (bit 0: the carry)",
+    0x46FC: "move #$%04X,SR",
     0x4E73: "rte",
 }
 
@@ -45,7 +45,8 @@ def shown(rom: bytes, pc: int) -> str:
     if "??" not in line:
         return short(line)
     op, word = (int.from_bytes(rom[at : at + 2]) for at in (pc, pc + 2))
-    what = UNDECODED.get(op, "not decoded: read the cartridge's bytes").format(word)
+    what = UNDECODED.get(op, "not decoded: read the cartridge's bytes")
+    what = what.replace("%04X", f"{word:04X}")
     return f"{pc:06X} {op:04X} {word:04X}                {what}"
 
 
