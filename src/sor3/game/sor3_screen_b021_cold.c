@@ -196,7 +196,7 @@ bool sor3_list_wait_04932C(void) {
 bool sor3_list_wait_049330(void) { return sor3_r8(LIST_SIGN) != 0u; }
 
 /* @routine $049A52
- * To mode $28. The cartridge has this address as an exception's vector, and no code leads here. */
+ * A mode of the main loop ($000206) that only goes on to mode $28. No route came here. */
 void sor3_title_next_049A52(void) { sor3_w16(0xFFFB00, 0x28u); }
 
 /* @routine $049F22
