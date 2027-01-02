@@ -898,6 +898,11 @@ static void add_tried(const replay_state_t *in, uint32_t since, size_t *bytes) {
         for (uint32_t i = 0u; i < g_sets[k].size; i++) {
             const uint16_t at = (uint16_t)(g_sets[k].at + i);
             if (t->how[at] != READ || STACK(at) || dead(at) || is_fixed(t->by[at]) || was[at] != in->wram[at]) continue;
+            if (f.first != 0u && f.pc != t->by[at]) { /* another instruction reads the rest */
+                if (g_field_count == MAX_FIELDS) too_many("instructions that read work RAM");
+                g_fields[g_field_count++] = f;
+                f.first = 0u;
+            }
             if (*bytes + 1u == sizeof g_bytes / sizeof g_bytes[0]) too_many("bytes to change");
             g_bytes[++*bytes] = (byte_t){at, 0u, was[at]};
             if (f.first == 0u) f.first = (uint16_t)*bytes, f.pc = t->by[at];

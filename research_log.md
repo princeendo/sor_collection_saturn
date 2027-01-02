@@ -2,7 +2,7 @@
 
 ## 2026-12-31 — M4.2d-harness: how a lifted *SoR3* function is checked (Host)
 
-- [Record](research/m4.2d-harness.md), [guide for authors](docs/m4.2-lifting-guide.md). Batch 1 and one file each of batches 2, 11, 14 and 22 pass in all editions: 69 rows, 1,169 instructions, 609,858 replays, 162 mutants rejected (after round 10).
+- [Record](research/m4.2d-harness.md), [guide for authors](docs/m4.2-lifting-guide.md). Batch 1 and one file each of batches 2, 11, 14 and 22 pass in all editions: 69 rows, 1,169 instructions, 610,200 replays, 162 mutants rejected (after round 11).
 - A row passes only if its replays ran every instruction of its own, both ways of its branches, every known target of its jumps, and what differs in the edition that has it (D-172). Registers that callers read are found by spoiling them.
 - The timed search moved to `src/sor3/game/sor3_data.c`; the bench built with it is the same ISO byte for byte, so `S` = 233 stands.
 - Open: nothing ran on a Saturn or as a whole game; for a fault of the original's own the C stops, until Colin decides otherwise.
@@ -16,6 +16,7 @@
 - Review round 8: the keys of packs and of the capture tool left out modules and headers that their output depends on, and `rows.json` had none. All have one now. A run that waits for another says so, and a recorder that outlives a killed run keeps the lock.
 - Review round 9: the key of `rows.json` was a list kept by hand and lacked two modules that run for it (`batches.py`, `aot_recomp.py`). It now follows the imports. The file made again is the same.
 - Review round 10: a word read as a byte passed at `$024C22` though the spec tries the right value, because the captures had used up the changed replays. What a `@try` sets is now changed in any case, in one state for each value. Other budgets that left a check out in silence now say so or stop. No wrong C in the 69 rows and the 42 trial rows.
+- Review round 11: a tried longword that two instructions read in parts is now changed part by part. No wrong C in the 69 rows.
 - Next: the lift in waves.
 
 ## 2026-12-31 — Warning cleanup and Stage 1
