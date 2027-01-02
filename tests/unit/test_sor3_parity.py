@@ -220,6 +220,12 @@ SOR3_SPEC(001C00) {
     if (sor3_r16(0xFFF712) == 6u) sor3_w16(0xFFF714, 1u);
     return true;
 }
+/* $001C40: a loop: one more in $FFF714 for each of $FFF710 and $FFF712 that is 6. */
+SOR3_SPEC(001C40) {
+    if (sor3_r16(0xFFF710) == 6u) sor3_w16(0xFFF714, sor3_r16(0xFFF714) + 1u);
+    if (sor3_r16(0xFFF712) == 6u) sor3_w16(0xFFF714, sor3_r16(0xFFF714) + 1u);
+    return true;
+}
 /* $0012C0: if D0 is not 0, D2 to $FFF712. */
 SOR3_SPEC(0012C0) {
     if ((uint16_t)in->d[0] != 0u) sor3_w16(0xFFF712, (uint16_t)in->d[2]);
@@ -277,6 +283,8 @@ def cartridge(ed: str) -> bytes:
     put(0x15EC, 0x0C78, 6, 0xF710, 0x6606, 0x31FC, 1, 0xF712, 0x4E75)
     put(0x1C00, 0x0C78, 0x1234, 0xF710, 0x660E, 0x0C78, 6, 0xF712, 0x6606)
     put(0x1C10, 0x31FC, 1, 0xF714, 0x4E75)
+    put(0x1C40, 0x41F8, 0xF710, 0x7201, 0x0C58, 6, 0x6604, 0x5278, 0xF714)
+    put(0x1C50, 0x51C9, 0xFFF4, 0x4E75)
     put(0x12C0, 0x4A40, 0x6704, 0x31C2, 0xF712, 0x4E75)
     put(0x1808, 0x4EB8, 0x11B8, 0x31C0, 0xF702, 0x60FE)  # reads D0 after a wait
     put(0x1800, 0x31C0, 0xF702)  # a caller that reads D0: MOVE.W D0,$FFF702
@@ -645,14 +653,19 @@ def test_a_tried_value_is_changed_whatever_ran_before(  # type: ignore[no-untype
     assert not ok and "$FFF710 changed at" in text
 
 
-def test_a_tried_value_read_in_two_parts(tried) -> None:  # type: ignore[no-untyped-def]
+@pytest.mark.parametrize("row", [0x1C00, 0x1C40])
+def test_a_tried_value_read_in_two_parts(row: int, tried) -> None:  # type: ignore[no-untyped-def]
+    # By two instructions, and by one in a loop.
     low = ("sor3_r16(0xFFF712) == 6u", "sor3_r8(0xFFF713) == 6u")
     captures, try_ = [0] * 10, ("--try", "-", "FFF710.l=12340006")
-    assert tried(0x1C00, captures, *try_, f710=0x1234)[0]
-    ok, text, _ = tried(
-        0x1C00, captures, *try_, f710=0x1234, source=SOURCE.replace(*low)
-    )
+    assert tried(row, captures, *try_, f710=0x1234)[0]
+    ok, text, _ = tried(row, captures, *try_, f710=0x1234, source=SOURCE.replace(*low))
     assert not ok and "$FFF712 changed at" in text
+
+
+def test_what_a_dead_byte_hides_is_named(tried) -> None:  # type: ignore[no-untyped-def]
+    dead = ("--dead", "FFF710", "FFF711", "--try", "-", "FFF710.w=6")
+    assert "$0015C0 reads bytes under @dead" in tried(0x15C0, [0], *dead)[1]
 
 
 def test_an_argument_that_only_a_try_reads(tried) -> None:  # type: ignore[no-untyped-def]

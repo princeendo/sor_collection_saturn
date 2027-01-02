@@ -803,6 +803,7 @@ static const struct { uint8_t first, last, all, was; } k_ways[] = {{0u, 0u, 0xFF
 enum { WAYS = sizeof k_ways / sizeof k_ways[0] };
 static uint8_t g_done[KINDS][WAYS][0x400000 / 2];
 static uint8_t g_counted[0x400000 / 2]; /* by instruction: 1 a changed replay did not count, 2 one did */
+static bool g_reads_dead[0x400000 / 2]; /* by instruction: it reads what --dead keeps from a change */
 static bool g_fixed[0x400000 / 2], g_kept[0x400000 / 2]; /* --fixed, and where it kept a byte from a change */
 
 static bool is_fixed(uint32_t pc) { return g_fixed[pc >> 1] && (g_kept[pc >> 1] = true); }
@@ -810,7 +811,7 @@ static bool is_fixed(uint32_t pc) { return g_fixed[pc >> 1] && (g_kept[pc >> 1] 
 typedef struct { uint16_t at, next; uint8_t was; } byte_t; /* `next` 0: the last one */
 static byte_t g_bytes[0x10000];
 typedef struct {
-    uint32_t pc, since, kind;
+    uint32_t pc, since, kind, place; /* `place`: which part of a chosen value */
     uint16_t first, last;
 } field_t;
 static field_t g_fields[MAX_FIELDS];
@@ -854,12 +855,12 @@ static struct { uint32_t at, size; } g_sets[MOST_SETS];
 static size_t g_set_count;
 static uint64_t g_combination;
 
-/* In how many states a way was through for a value: for this combination, its set-th value and the
- * instruction. An open hash, for most combinations meet few instructions. */
+/* In how many states a way was through for a value: for this combination, its set-th value, the part of
+ * it and the instruction. An open hash, for most combinations meet few instructions. */
 static uint8_t *tried_done(size_t set, const field_t *f, unsigned way) {
     static struct { uint64_t key; uint8_t done; } slots[TRIED_SLOTS];
     static size_t used;
-    const uint64_t key = g_combination << 30 | (uint64_t)set << 25 | (uint64_t)(f->pc >> 1) << 4 | (uint64_t)(f->since != 0u) << 3 | way << 1 | 1u;
+    const uint64_t key = g_combination << 33 | (uint64_t)set << 28 | (uint64_t)f->place << 25 | (uint64_t)(f->pc >> 1) << 4 | (uint64_t)(f->since != 0u) << 3 | way << 1 | 1u;
     size_t i = (size_t)(key * 0x9E3779B97F4A7C15ull >> 42);
     while (slots[i].key != 0u && slots[i].key != key) i = (i + 1u) % TRIED_SLOTS;
     if (slots[i].key == 0u && ++used > TRIED_SLOTS / 2) too_many("values to try");
@@ -878,7 +879,7 @@ static void add_field(uint32_t since, uint32_t kind, uint32_t pc, uint16_t at, u
     g_bytes[here] = (byte_t){at, 0u, was};
     if (*of == 0u) {
         if (g_field_count == MAX_FIELDS) too_many("instructions that read work RAM");
-        g_fields[g_field_count++] = (field_t){pc, since, kind, here, here};
+        g_fields[g_field_count++] = (field_t){pc, since, kind, 0u, here, here};
         *of = (uint16_t)g_field_count;
     } else {
         field_t *const f = &g_fields[*of - 1u];
@@ -888,30 +889,31 @@ static void add_field(uint32_t since, uint32_t kind, uint32_t pc, uint16_t at, u
 }
 
 #define STACK(at) ((((at) - low) & 0xFFFFu) < size)
-/* The chosen values that the original reads first, at the entry or, if they are still there, after a wait. */
+/* The chosen values that the original reads first, at the entry or, if they are still there, after a wait:
+ * each value whole, and each word and byte of it by itself, however the original reads them. */
 static void add_tried(const replay_state_t *in, uint32_t since, size_t *bytes) {
     const since_t *const t = &g_since[since];
     const uint8_t *const was = since == 0u ? in->wram : g_frames[since - 1u].wram;
     const uint32_t low = g_ref.stack_low & 0xFFFFu, size = in->a[7] + replay_frame - g_ref.stack_low;
     for (size_t k = 0u; k < g_set_count; k++) {
-        field_t f = {0u, since, KINDS + (uint32_t)k, 0u, 0u};
-        for (uint32_t i = 0u; i < g_sets[k].size; i++) {
-            const uint16_t at = (uint16_t)(g_sets[k].at + i);
-            if (t->how[at] != READ || STACK(at) || dead(at) || is_fixed(t->by[at]) || was[at] != in->wram[at]) continue;
-            if (f.first != 0u && f.pc != t->by[at]) { /* another instruction reads the rest */
+        uint32_t place = 0u;
+        for (uint32_t part = g_sets[k].size; part != 0u; part /= 2u) {
+            for (uint32_t from = 0u; from < g_sets[k].size; from += part, place++) {
+                field_t f = {0u, since, KINDS + (uint32_t)k, place, 0u, 0u};
+                for (uint32_t i = from; i < from + part; i++) {
+                    const uint16_t at = (uint16_t)(g_sets[k].at + i);
+                    if (t->how[at] != READ || STACK(at) || dead(at) || is_fixed(t->by[at]) || was[at] != in->wram[at]) continue;
+                    if (*bytes + 1u == sizeof g_bytes / sizeof g_bytes[0]) too_many("bytes to change");
+                    g_bytes[++*bytes] = (byte_t){at, 0u, was[at]};
+                    if (f.first == 0u) f.first = (uint16_t)*bytes, f.pc = t->by[at];
+                    else g_bytes[f.last].next = (uint16_t)*bytes;
+                    f.last = (uint16_t)*bytes;
+                }
+                if (f.first == 0u) continue;
                 if (g_field_count == MAX_FIELDS) too_many("instructions that read work RAM");
                 g_fields[g_field_count++] = f;
-                f.first = 0u;
             }
-            if (*bytes + 1u == sizeof g_bytes / sizeof g_bytes[0]) too_many("bytes to change");
-            g_bytes[++*bytes] = (byte_t){at, 0u, was[at]};
-            if (f.first == 0u) f.first = (uint16_t)*bytes, f.pc = t->by[at];
-            else g_bytes[f.last].next = (uint16_t)*bytes;
-            f.last = (uint16_t)*bytes;
         }
-        if (f.first == 0u) continue;
-        if (g_field_count == MAX_FIELDS) too_many("instructions that read work RAM");
-        g_fields[g_field_count++] = f;
     }
 }
 
@@ -937,7 +939,10 @@ static void again(const replay_state_t *in, unsigned long number) {
             const uint16_t at = t->touched[i];
             if (t->how[at] != READ || STACK(at)) continue;
             t->quiet[at] = 0u;
-            if (dead(at)) continue;
+            if (dead(at)) {
+                g_reads_dead[t->by[at] >> 1] = true;
+                continue;
+            }
             add_field(p, p == 0u ? FIELD : FIELD_AFTER_WAIT, t->by[at], at, p != 0u && at == WAIT_FLAG ? 0u : was[at], &bytes);
         }
         for (; k < g_field_count; k++) g_field_of[g_fields[k].pc >> 1] = 0u;
@@ -1228,7 +1233,7 @@ static void try_out(const captures_t *from, const char *text) {
         const replay_state_t *const base = fit[c * fits / most];
         for (unsigned long r = 0; r < repeat; r++) {
             uint32_t value[MOST_SETS];
-            g_combination = tries << 27;
+            g_combination = tries << 22;
             for (size_t i = 0; i < count; i++) value[i] = sets[i].lo;
             for (;;) {
                 static replay_state_t s;
@@ -1433,6 +1438,7 @@ int main(int argc, char **argv) {
     }
     for (uint32_t pc = 0u; pc < sizeof g_counted; pc++) {
         if (g_counted[pc] == 1u) printf("  note: no changed value of what $%06X reads or writes back counted, so a wrong width or sign there can pass\n", (unsigned)pc * 2u);
+        if (g_reads_dead[pc]) printf("  note: $%06X reads bytes under @dead, which are never changed, so a wrong width or sign there can pass\n", (unsigned)pc * 2u);
     }
     printf("%s: %zu captures, %lu replays, %lu pass, %lu the original cannot run, %lu late reads in tries%s\n", argv[1], own.count, g_total, g_passed,
            g_left_out, g_try_late, good ? "" : " FAIL");
