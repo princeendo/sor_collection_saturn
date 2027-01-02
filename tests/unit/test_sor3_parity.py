@@ -18,7 +18,7 @@ from tools.decomp import sor3_parity as run
 from tools.decomp import sor3_rows
 from tools.decomp.editions import Token
 from tools.decomp.m68k_decode import decode
-from tools.decomp.sor3_brief import brief
+from tools.decomp.sor3_brief import brief, shown
 from tools.decomp.sor3_m42 import REPO
 from tools.decomp.sor3_rows import alike, told_apart, want, with_usas
 from tools.pack import pack_sor3, spak
@@ -238,6 +238,14 @@ SOR3_SPEC(001C60) {
     (void)first;
     return true;
 }
+/* $001C80: waits for bit 1 of $A10003, 256 reads at the most; then $FFF712 to 1. */
+SOR3_SPEC(001C80) {
+    for (unsigned i = 0u; i < 256u; i++) {
+        if ((sor3_dev_read(0xA10003, 1u) & 2u) != 0u) return true;
+    }
+    sor3_w16(0xFFF712, 1u);
+    return true;
+}
 /* $0012C0: if D0 is not 0, D2 to $FFF712. */
 SOR3_SPEC(0012C0) {
     if ((uint16_t)in->d[0] != 0u) sor3_w16(0xFFF712, (uint16_t)in->d[2]);
@@ -299,6 +307,8 @@ def cartridge(ed: str) -> bytes:
     put(0x1C50, 0x51C9, 0xFFF4, 0x4E75)
     put(0x1C60, 0x7201, 0x4EB8, 0x11B8, 0x0C78, 6, 0xF710, 0x6604)
     put(0x1C6E, 0x5278, 0xF714, 0x51C9, 0xFFEE, 0x4E75)
+    put(0x1C80, 0x323C, 0xFF, 0x0839, 1, 0x00A1, 3, 0x660C)
+    put(0x1C8E, 0x51C9, 0xFFF4, 0x31FC, 1, 0xF712, 0x4E75, 0x4E75)
     put(0x12C0, 0x4A40, 0x6704, 0x31C2, 0xF712, 0x4E75)
     put(0x1808, 0x4EB8, 0x11B8, 0x31C0, 0xF702, 0x60FE)  # reads D0 after a wait
     put(0x1800, 0x31C0, 0xF702)  # a caller that reads D0: MOVE.W D0,$FFF702
@@ -685,6 +695,15 @@ def test_a_tried_value_held_over_a_later_wait(tried) -> None:  # type: ignore[no
     assert not ok and "$FFF710 changed at frame wait 2" in text
 
 
+def test_a_device_that_stops_answering(tried) -> None:  # type: ignore[no-untyped-def]
+    ok, text, places = tried(0x1C80, [0] * 40)
+    assert ok and "001C92" not in places, text
+    ok, text, places = tried(0x1C80, [0] * 40, "--stuck")
+    assert ok and {"001C92", "001C9A"} <= places, text
+    early = SOURCE.replace("i < 256u", "i < 255u")
+    assert not tried(0x1C80, [0] * 40, "--stuck", source=early)[0]
+
+
 def test_what_a_dead_byte_hides_is_named(tried) -> None:  # type: ignore[no-untyped-def]
     dead = ("--dead", "FFF710", "FFF711", "--try", "-", "FFF710.w=6")
     assert "$0015C0 reads bytes under @dead" in tried(0x15C0, [0], *dead)[1]
@@ -1033,6 +1052,12 @@ def test_an_instruction_with_the_usas_numbers() -> None:
     # A branch has two ways of its own; another length cannot be put in its place.
     assert both([0x6600, 0xFF80], [0x6600, 0xFF70]) == ""
     assert both(compare, [0x0C38, 5, 0xF710]) != ""
+
+
+def test_brief_names_what_the_listing_does_not_decode() -> None:
+    carry = struct.pack(">4H", 0x007C, 1, 0x4E75, 0)
+    assert shown(carry, 0).endswith("ori #$0001,SR (bit 0: the carry)")
+    assert "not decoded" in shown(struct.pack(">4H", 0x4E66, 0x4E75, 0, 0), 0)
 
 
 def test_brief_shows_each_editions_number() -> None:

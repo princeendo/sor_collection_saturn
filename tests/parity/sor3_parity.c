@@ -20,6 +20,7 @@
  *   --waits N         run through N frame waits; the next one ends both sides (default 8)
  *   --leaves An       the routine ends with JMP (An) to where An pointed at its entry
  *   --interrupt       an interrupt handler: ends with RTE
+ *   --stuck           in every second replay a device gives one answer for good from some read on
  *   --unreplayable    captures that the reference cannot replay are left out (at least half
  *                     must be left)
  *   --faults ADDR     in some states the original runs off into no code after ADDR, a fault of its
@@ -1336,6 +1337,8 @@ int main(int argc, char **argv) {
             g_fault_at = (uint32_t)strtoul(argv[++i], NULL, 16);
         } else if (strcmp(argv[i], "--interrupt") == 0) {
             replay_frame = 6u;
+        } else if (strcmp(argv[i], "--stuck") == 0) {
+            replay_stuck = true;
         } else if (strcmp(argv[i], "--unreplayable") == 0) {
             g_unreplayable = true;
         } else if (strcmp(argv[i], "--late") == 0) {

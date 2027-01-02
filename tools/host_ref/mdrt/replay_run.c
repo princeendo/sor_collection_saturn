@@ -52,12 +52,15 @@ typedef struct {
  * random answers the sound driver retries about every other YM2612 write,
  * and a native routine hands its rest to the 68000 code there, so its long
  * paths would rarely be replayed natively.
+ *
+ * replay_stuck (SoR3's @stuck): in every second capture a read from some place on, one of the
+ * first 16, gets that read's answer for good, so that a wait for a device times out.
  */
 bool replay_device_reads;
 uint32_t replay_read_seed;
 uint32_t replay_read_base;
 bool replay_export_console;
-static bool replay_z80_free;
+static bool replay_z80_free, replay_stuck;
 static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
     replay_bus_t *bus = ctx;
     if (!replay_device_reads ||
@@ -74,6 +77,8 @@ static uint32_t replay_read(void *ctx, uint32_t addr, uint8_t size) {
 
 uint32_t replay_device_value(uint32_t addr, uint8_t size, uint32_t index) {
     uint32_t value;
+    const uint32_t stuck = replay_read_seed / 2u % 16u;
+    if (replay_stuck && replay_read_seed % 2u == 1u && index > stuck) index = stuck;
     if (replay_read_seed % 4u == 3u && index < 8u) {
         value = (replay_read_seed * 2654435761u >> 7) & 0x3Fu;
         value |= value << 8;

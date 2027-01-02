@@ -22,6 +22,7 @@ which:
     @waits N                  frame waits to run through (8)
     @leaves A6                it ends with JMP (A6)
     @interrupt                an interrupt handler
+    @stuck                    a device can stop answering: a wait for it times out
     @unreplayable why         captures that the interpreter cannot replay
     @faults 015D88 why        after this instruction (the USA's address, which the
                               other editions' is found by) the original can run off
@@ -136,7 +137,7 @@ def read_spec(text: str) -> Spec:
             out.faults = words[0]
         elif name in ("@waits", "@leaves"):
             out.options += [f"--{name[1:]}", words[0]] if words else []
-        elif name == "@interrupt" or (name == "@unreplayable" and words):
+        elif name in ("@interrupt", "@stuck") or (name == "@unreplayable" and words):
             out.options.append(f"--{name[1:]}")
             ok = True
         else:
