@@ -460,3 +460,4 @@ Done needs at least three clean rounds in all, with the last two rounds clean.
 | `M4.2e-nemesis` | 2 | `f9ca79a3` (branch) | 1, text: the size before was called not measured, and it is in `M4.2d-harness`'s record | 2, texts: the same, and the open question on the queue left out a change of mode | No | Mended, texts only |
 | `M4.2e-nemesis` | 3 | `6f9185c6` (branch) | 2: a stream's 79 to 85 frames hold for one of the two places only; no test had a table's packed length too long | 1, text: the same frames | No | Mended; the test has that length too |
 | `M4.2e-nemesis` | 4 | `08c1c628` (branch) | 0 | 0 | Yes (1) | Ledger only since |
+| `M4.2e-nemesis` | 5 | `52164ab1` (branch) | 0 | 0 | Yes (2) | Both counted the budget again from the packs, without its tool: equal |
