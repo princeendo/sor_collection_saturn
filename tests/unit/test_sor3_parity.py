@@ -719,7 +719,7 @@ def test_a_device_that_stops_answering(tried) -> None:  # type: ignore[no-untype
 def test_a_pad_with_six_buttons(tried) -> None:  # type: ignore[no-untyped-def]
     assert "001CBE" not in tried(0x1CA0, [0] * 40)[2]
     ok, text, places = tried(0x1CA0, [0] * 40, "--pad6")
-    assert ok and "001CBE" in places, text
+    assert ok and {"001CBC>001CC4", "001CBE"} <= places, text
     wrong = SOURCE.replace("& 0xFu) == 0u", "& 0xFu) != 0u")
     assert not tried(0x1CA0, [0] * 40, "--pad6", source=wrong)[0]
 
