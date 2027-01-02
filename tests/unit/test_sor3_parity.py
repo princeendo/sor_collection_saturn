@@ -831,6 +831,13 @@ def test_rows_of_another_queue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         sor3_rows.read_rows(tmp_path / "rows.json")
 
 
+def test_the_rows_key_follows_the_imports() -> None:
+    names = {p.name for p in sor3_rows.imported("tools.decomp.sor3_rows")}
+    assert {"sor3_rows.py", "sor3_m42.py", "callgraph.py"} <= names
+    assert {"batches.py", "aot_recomp.py"} <= names  # two steps away
+    assert "sor3_parity.py" not in names
+
+
 def test_a_recorder_that_is_left_over_keeps_the_lock(
     tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:

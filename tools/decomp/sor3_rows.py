@@ -21,6 +21,7 @@ one file beside them that all authors share:
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import sys
@@ -45,10 +46,6 @@ from tools.decomp.sor3_m42 import (
 )
 
 QUEUE = REPO / "research" / "m4.2-lift-queue.tsv"
-MADE_BY = (
-    *("sor3_rows", "sor3_m42", "sor3_tables", "sor2_m22b"),
-    *("callgraph", "editions", "m68k_decode", "stack_walk"),
-)
 
 
 def digest(paths: Iterable[Path], *more: str) -> str:
@@ -59,8 +56,25 @@ def digest(paths: Iterable[Path], *more: str) -> str:
     return h.hexdigest()[:16]
 
 
+def imported(module: str) -> set[Path]:
+    """The project's files that this module runs: its own and all that it imports."""
+    files: set[Path] = set()
+    todo = [module]
+    while todo:
+        path = REPO / f"{todo.pop().replace('.', '/')}.py"
+        if path in files or not path.is_file():
+            continue
+        files.add(path)
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                todo += [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+            elif isinstance(node, ast.Import):
+                todo += [a.name for a in node.names]
+    return files
+
+
 def rows_key() -> str:
-    return digest([QUEUE, *(REPO / "tools/decomp" / f"{m}.py" for m in MADE_BY)])
+    return digest([QUEUE, *imported("tools.decomp.sor3_rows")])
 
 
 def read_rows(path: Path) -> dict[str, Any]:

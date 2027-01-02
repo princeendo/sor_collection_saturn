@@ -13,7 +13,8 @@
 - Review round 3: a changed replay whose difference first showed at a frame wait had been left out as if the C had stopped; it counts now, and so does a wrong device access before a stop. A `@fixed` that keeps nothing is refused. No wrong C in the 69 rows.
 - Review round 5: both reviewers lifted real rows. A left-out test for 0 passed on `$002698`, because the changed replays only flipped bits; what an instruction reads is now also set to 0, at the entry and at each wait. Two rows that share a function and a mutant no longer delete each other's object.
 - Review round 7: two runs of one batch at once lost captures, and the USA's then served for Europe's without a word. A lock now makes the second run wait, and a run stops if a route called a row and has no capture of it. Packs of another version are deleted before new ones are made.
-- Review round 8: the keys of packs and of the capture tool left out modules and headers that their output depends on, and `rows.json` had none. All have one now, over every source file of the project that makes them. A run that waits for another says so, and a recorder that outlives a killed run keeps the lock.
+- Review round 8: the keys of packs and of the capture tool left out modules and headers that their output depends on, and `rows.json` had none. All have one now. A run that waits for another says so, and a recorder that outlives a killed run keeps the lock.
+- Review round 9: the key of `rows.json` was a list kept by hand and lacked two modules that run for it (`batches.py`, `aot_recomp.py`). It now follows the imports. The file made again is the same.
 - Next: the lift in waves.
 
 ## 2026-12-31 — Warning cleanup and Stage 1
