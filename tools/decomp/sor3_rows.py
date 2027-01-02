@@ -21,10 +21,11 @@ one file beside them that all authors share:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import defaultdict
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,30 @@ from tools.decomp.sor3_m42 import (
 )
 
 QUEUE = REPO / "research" / "m4.2-lift-queue.tsv"
+MADE_BY = (
+    *("sor3_rows", "sor3_m42", "sor3_tables", "sor2_m22b"),
+    *("callgraph", "editions", "m68k_decode", "stack_walk"),
+)
+
+
+def digest(paths: Iterable[Path], *more: str) -> str:
+    """The key of what is made from these files: another one, and it is made anew."""
+    h = hashlib.sha256("\0".join(more).encode())
+    for p in sorted(paths):
+        h.update(p.read_bytes())
+    return h.hexdigest()[:16]
+
+
+def rows_key() -> str:
+    return digest([QUEUE, *(REPO / "tools/decomp" / f"{m}.py" for m in MADE_BY)])
+
+
+def read_rows(path: Path) -> dict[str, Any]:
+    key = path.with_suffix(".key")
+    if not key.exists() or key.read_text() != rows_key():
+        raise SystemExit(f"{path} is of another queue or version: run sor3_rows again")
+    rows: dict[str, Any] = json.loads(path.read_text())
+    return rows
 
 
 def queue_rows(path: Path = QUEUE) -> dict[str, dict[str, str]]:
@@ -260,7 +285,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     us, jp, eu = (edition(name, args.run_dir) for name in ROMS)
     rows = table(us, jp, eu)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(rows))
+    part = args.out.with_suffix(".part")
+    part.write_text(json.dumps(rows))
+    part.rename(args.out)
+    args.out.with_suffix(".key").write_text(rows_key())
     print(
         f"{len(rows)} rows, "
         f"{sum(len(want(r, tuple(ROMS))) for r in rows.values())} things to run"

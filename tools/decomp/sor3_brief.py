@@ -11,7 +11,6 @@ edition has (``jp_new``). The output is cartridge code: never put it in git.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from collections.abc import Iterator, Mapping, Sequence
@@ -19,7 +18,7 @@ from typing import Any
 
 from tools.decomp.sor3_m42 import INPUTS, ROMS
 from tools.decomp.sor3_parity import HOME
-from tools.decomp.sor3_rows import queue_rows
+from tools.decomp.sor3_rows import queue_rows, read_rows
 from tools.host_ref.m68k.listing import listing
 
 SHORTER = [
@@ -77,7 +76,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--file")
     ap.add_argument("--rows", nargs="+", default=[])
     args = ap.parse_args(argv)
-    facts = json.loads((HOME / "rows.json").read_text())
+    facts = read_rows(HOME / "rows.json")
     roms = {ed: (INPUTS / name).read_bytes() for ed, name in ROMS.items()}
     for name, line in queue_rows().items():
         wanted = str(args.batch) == line["batch"] and args.file in (None, line["file"])

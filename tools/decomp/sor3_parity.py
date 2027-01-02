@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
-import hashlib
+import inspect
 import json
 import os
 import re
@@ -60,7 +60,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.decomp.sor3_m42 import INPUTS, REPO, ROMS, ROUTES
-from tools.decomp.sor3_rows import queue_rows, want
+from tools.decomp.sor3_rows import digest, queue_rows, read_rows, want
 from tools.pack import pack_sor3
 
 HOME = REPO / "local" / "sor3-lift"
@@ -304,13 +304,6 @@ def must(command: Sequence[str | Path]) -> None:
         raise SystemExit(f"{' '.join(map(str, command))}\n{done.stdout}{done.stderr}")
 
 
-def digest(paths: Iterable[Path], *more: str) -> str:
-    h = hashlib.sha256("\0".join(more).encode())
-    for p in sorted(paths):
-        h.update(p.read_bytes())
-    return h.hexdigest()[:16]
-
-
 class Build:
     """Objects and programs in local/sor3-lift/build, by what they are made from."""
 
@@ -319,8 +312,8 @@ class Build:
         self.dir.mkdir(parents=True, exist_ok=True)
         parity = REPO / "tests" / "parity"
         headers = [*GAME.glob("*.h"), *(REPO / "src/common").glob("*.h")]
-        headers += [parity / "sor3_spec.h", MDRT / "replay.h", MDRT / "m68k.h"]
-        self.headers = digest(headers, *CFLAGS)
+        headers += [parity / "sor3_spec.h", *MDRT.glob("*.h")]
+        self.headers = digest(headers, *CFLAGS, *SANITIZE)
 
     def object(self, source: Path, text: str | None = None, extra: str = "") -> Path:
         flags = [*CFLAGS, *SANITIZE, *(f"-I{i}" for i in INCLUDES), *extra.split()]
@@ -349,17 +342,24 @@ class Build:
 @contextmanager
 def locked(folder: Path) -> Iterator[None]:
     """One run at a time fills the folder; the next one waits, and finds it filled.
-    The lock is a file beside it, for the folder itself can be deleted."""
+    The lock is a file beside it, for the folder itself can be deleted. A recorder
+    (play) has it too, so that one that outlives a killed run still keeps others out."""
     folder.parent.mkdir(parents=True, exist_ok=True)
     with folder.with_name(f"{folder.name}.lock").open("w") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
+        os.set_inheritable(f.fileno(), True)
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(f"waiting for another run that fills {folder}", flush=True)
+            fcntl.flock(f, fcntl.LOCK_EX)
         yield
 
 
 def capture_tool(home: Path) -> tuple[Path, str]:
     sources = [REPO / "tools/decomp/sor3_capture.c", MDRT / "m68k.c", MDRT / "md_bus.c"]
     sources += [MDRT / f for f in ("md_vdp.c", "md_render.c", "md_dac.c")]
-    key = digest([*sources, MDRT / "run_mdrt.c", MDRT / "replay.h"])
+    made = inspect.getsource(capture_tool)
+    key = digest([*sources, MDRT / "run_mdrt.c", *MDRT.glob("*.h")], made)
     tool = home / "build" / f"capture-{key}"
     if not tool.exists():
         tool.parent.mkdir(parents=True, exist_ok=True)
@@ -367,7 +367,9 @@ def capture_tool(home: Path) -> tuple[Path, str]:
         part = tool.with_suffix(f".{os.getpid()}")
         must(["clang", *flags.split(), f"-I{MDRT}", *sources, "-o", part])
         part.rename(tool)
-    return tool, digest(ROUTE_DIR.glob("*.txt"), key)
+    how = [inspect.getsource(f) for f in (play, find_first_calls, record)]
+    roms = [f for rom in ROMS.values() for f in INPUTS.glob(rom)]
+    return tool, digest([*ROUTE_DIR.glob("*.txt"), *roms], key, *how)
 
 
 def play(route: str, command: Sequence[str | Path], pictures: Path) -> None:
@@ -378,6 +380,7 @@ def play(route: str, command: Sequence[str | Path], pictures: Path) -> None:
     end = re.search(r"^# end: (\d+) frames", text, re.M)
     assert options and end
     *flags, region = options[1].split()
+    shutil.rmtree(pictures, ignore_errors=True)  # of a run that was killed
     done = run(
         [
             *command,
@@ -390,6 +393,7 @@ def play(route: str, command: Sequence[str | Path], pictures: Path) -> None:
             pictures,
         ],
         cwd=REPO,
+        close_fds=False,
     )
     shutil.rmtree(pictures, ignore_errors=True)
     if done.returncode or not re.search(rf"{end[1]} frames.*faulted=0", done.stdout):
@@ -504,8 +508,8 @@ def record(out: Path, first: Path, home: Path, entries: Mapping[str, set[int]]) 
 
 def packs(home: Path) -> Path:
     out = home / "packs"
-    sources = [REPO / "tools/pack" / f for f in ("pack_sor3.py", "sor3_layout.json")]
-    key = digest(sources)
+    made_by = (REPO / "tools/pack").glob("*.py")
+    key = digest([*made_by, REPO / "tools/pack/sor3_layout.json"])
     with locked(out):
         if not (out / "key").exists() or (out / "key").read_text() != key:
             shutil.rmtree(out, ignore_errors=True)
@@ -530,7 +534,7 @@ class Batch:
         self.home, self.rows, self.late = home, rows, late
         self.packs = packs(home)
         self.build = Build(home)
-        queue, facts = queue_rows(), json.loads((home / "rows.json").read_text())
+        queue, facts = queue_rows(), read_rows(home / "rows.json")
         entries: dict[str, set[int]] = {ed: set() for ed in ROMS}
         for r in rows:
             for other in {r.name, *(x for x, _ in r.spec.tries if x)}:
@@ -674,7 +678,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ] + args.rows
     if not names or not set(names) <= queue.keys():
         raise SystemExit(f"rows of the queue: {names}")
-    facts = json.loads((HOME / "rows.json").read_text())
+    facts = read_rows(HOME / "rows.json")
     rows, bad = [], 0
     owner: dict[str, str] = {}  # a row that is code inside another: which
     for n in names:

@@ -194,11 +194,12 @@ int main(int argc, char **argv) {
         }
         const size_t n = e->calls < g_max ? e->calls : g_max;
         if (n == 0u) continue;
-        char path[4096];
+        char path[4096], part[4096 + 8];
         snprintf(path, sizeof path, "%s/%06X.caps", out, (unsigned)g_address[i]);
-        FILE *const f = fopen(path, "wb");
+        snprintf(part, sizeof part, "%s.part", path); /* so that no half file has the name */
+        FILE *const f = fopen(part, "wb");
         if (f == NULL || e->next != e->count || fwrite(e->all, sizeof *e->all, e->count, f) != e->count ||
-            fwrite(e->sample, sizeof *e->sample, n, f) != n || fclose(f) != 0) {
+            fwrite(e->sample, sizeof *e->sample, n, f) != n || fclose(f) != 0 || rename(part, path) != 0) {
             fprintf(stderr, "%s: %zu of %zu calls came\n", path, e->next, e->count);
             rc = EXIT_FAILURE;
         }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import struct
 import subprocess
@@ -14,6 +15,7 @@ from typing import Any
 import pytest
 
 from tools.decomp import sor3_parity as run
+from tools.decomp import sor3_rows
 from tools.decomp.editions import Token
 from tools.decomp.m68k_decode import decode
 from tools.decomp.sor3_brief import brief
@@ -771,6 +773,75 @@ def test_packs_of_another_version(
     (tmp_path / "packs/key").write_text("another version")
     assert list(run.packs(tmp_path).iterdir()) == []
     assert (tmp_path / "packs/key").read_text() != "another version"
+
+
+def copied(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *files: str) -> None:
+    for f in files:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_bytes((REPO / f).read_bytes())
+    monkeypatch.setattr(run, "REPO", tmp_path)
+    monkeypatch.setattr(run, "MDRT", tmp_path / "tools/host_ref/mdrt")
+
+
+def test_packs_follow_every_module_that_makes_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = ("pack_sor3.py", "nemesis.py", "sor3_layout.json")
+    copied(tmp_path, monkeypatch, *(f"tools/pack/{f}" for f in files))
+    made = []
+
+    def main(argv: list[str]) -> int:
+        made.append(argv)
+        Path(argv[0]).mkdir()
+        return 0
+
+    monkeypatch.setattr(pack_sor3, "main", main)
+    run.packs(tmp_path)
+    run.packs(tmp_path)
+    assert len(made) == 1
+    (tmp_path / "tools/pack/nemesis.py").write_text("another")
+    run.packs(tmp_path)
+    assert len(made) == 2
+
+
+@pytest.mark.parametrize("header", ["md_bus.h", "mdrt_profile.h"])
+def test_programs_follow_every_header(
+    header: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = sorted(f"tools/host_ref/mdrt/{f.name}" for f in run.MDRT.glob("m*.[ch]"))
+    here += [f"tools/host_ref/mdrt/{f}" for f in ("run_mdrt.c", "replay.h")]
+    here += ["tools/decomp/sor3_capture.c", "tests/parity/sor3_spec.h"]
+    copied(tmp_path, monkeypatch, *here)
+    monkeypatch.setattr(run, "must", lambda command: Path(command[-1]).touch())
+    before = (*run.capture_tool(tmp_path), run.Build(tmp_path).headers)
+    assert before == (*run.capture_tool(tmp_path), run.Build(tmp_path).headers)
+    (tmp_path / "tools/host_ref/mdrt" / header).write_text("another")
+    after = (*run.capture_tool(tmp_path), run.Build(tmp_path).headers)
+    assert all(a != b for a, b in zip(before, after, strict=True))
+
+
+def test_rows_of_another_queue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sor3_rows, "QUEUE", tmp_path / "queue.tsv")
+    (tmp_path / "queue.tsv").write_text("one")
+    (tmp_path / "rows.json").write_text("{}")
+    (tmp_path / "rows.key").write_text(sor3_rows.rows_key())
+    assert sor3_rows.read_rows(tmp_path / "rows.json") == {}
+    (tmp_path / "queue.tsv").write_text("another")
+    with pytest.raises(SystemExit, match="another queue"):
+        sor3_rows.read_rows(tmp_path / "rows.json")
+
+
+def test_a_recorder_that_is_left_over_keeps_the_lock(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    end = re.search(r"# end: (\d+)", (run.ROUTE_DIR / "us-2p.txt").read_text())
+    assert end
+    left = f"sleep 1 >&- 2>&- & echo {end[1]} frames faulted=0"
+    with run.locked(tmp_path / "b010"):
+        run.play("us-2p", ["sh", "-c", left], tmp_path / "pictures")
+    assert capfd.readouterr().out == ""
+    with run.locked(tmp_path / "b010"):
+        assert "waiting for another run" in capfd.readouterr().out
 
 
 def test_mutants_and_literals() -> None:
