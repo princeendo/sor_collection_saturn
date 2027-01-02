@@ -24,7 +24,7 @@ static int press(uint16_t button) {
 
 int main(void) {
     const char *lines[SOR2_PAUSE_ROWS];
-    sor2_pause_after(&s_p, false, true, SOR2_PAD_START);
+    sor2_pause_after(&s_p, false, true);
     assert(press(0u) == SOR2_PAUSE_HOLD && sor2_pause_lines(&s_p, s_profile, lines) == 5u);
     assert(strcmp(lines[3], "AUDIO  STREAMED") == 0 && strcmp(lines[4], "RETURN TO SHELF") == 0);
     s_mode = SAT_AUDIO_SYNTHESIZED;

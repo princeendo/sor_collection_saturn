@@ -969,7 +969,7 @@ int main(void) {
             if (!alive) sor2_sat_stop(SOR2_SAT_LOGIC_ENDED, 0u, 0u);
         }
         if (s_stop.why != SOR2_SAT_RUNNING) halt_loop();
-        sor2_pause_after(&s_pause, paused_before, sor2_pause_flag(), (uint16_t)(buttons[0] | buttons[1]));
+        sor2_pause_after(&s_pause, paused_before, sor2_pause_flag());
         const uint16_t t1 = frt();
         const uint32_t dec1 = io->vdp_ticks;
 #ifdef SOR2_HOLD_LIFE

@@ -14,6 +14,7 @@
 
 enum {
     PAUSED = 0xFFFFFC3Fu,     /* byte: also set by fades and the game over */
+    SCRIPT = 0xFFFFFA40u,     /* the stage script's object: its limit +$0A, its mode +$0E */
     MODE_FLAGS = 0xFFFFFC02u, /* word: & $7C indexes the table at $00118C */
     MODE_TABLE = 0x00118Cu,
     STAGE_FRAME = 0x00762Cu,
@@ -27,18 +28,17 @@ enum {
 };
 
 #ifndef SOR1_SLICE /* SoR1 has the rest over its own flag (sor1_sat_user.c) */
+/* The byte alone does not tell: a Start in the time over ($007986) sets it up to 121 frames early. Of
+ * the stage's frames only the paused one ($007802) gives the script's object this limit and mode. */
 bool sor2_pause_flag(void) {
     const uint32_t h = sor2_be32(sor2_data(MODE_TABLE + (sor2_r16(MODE_FLAGS) & 0x7Cu), 4u));
-    return h == STAGE_FRAME && sor2_r8(PAUSED) != 0u;
+    return h == STAGE_FRAME && sor2_r8(PAUSED) != 0u && sor2_r16(SCRIPT + 0x0Au) == 0x0780u && sor2_r16(SCRIPT + 0x0Eu) == 0u;
 }
 #endif
 
-void sor2_pause_after(sor2_pause_t *p, bool flag_before, bool flag, uint16_t fed) {
-    /* Only a Start the game was fed raises the menu: fades and the game
-     * over set the same byte. shortcut: a Start on the very tick a fade
-     * starts also opens it, until the fade clears the byte. */
+void sor2_pause_after(sor2_pause_t *p, bool flag_before, bool flag) {
     if (!flag) p->up = false;
-    else if (!flag_before && (fed & SOR2_PAD_START) != 0u) p->up = true;
+    else if (!flag_before) p->up = true;
 }
 
 static uint8_t other_profile(uint8_t profile) {
