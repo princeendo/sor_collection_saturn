@@ -24,4 +24,17 @@ void sor3_blink_away(uint32_t object);          /* $027C4C */
 void sor3_wait_away(uint32_t object);           /* $027D92 */
 void sor3_part_throw(uint32_t object);          /* $0285DE */
 
+/* The cold ones. */
+void sor3_state2_25708(uint32_t object);        /* $025708 */
+void sor3_jp_land_28290(uint32_t object);       /* JP $028290 */
+void sor3_state2_276e6(uint32_t object);        /* $0276E6 */
+void sor3_jp_enter_left(uint32_t object);       /* JP $02843E */
+void sor3_jp_enter_right(uint32_t object);      /* JP $028450 */
+void sor3_jp_enter_speed(uint32_t object, uint16_t entry); /* JP $028642 */
+void sor3_jp_sway(uint32_t object);             /* JP $028CF0 */
+bool sor3_jp_edge_speed(uint32_t object);       /* JP $028D5E */
+void sor3_jp_part_drop(uint32_t object);        /* JP $029188 */
+unsigned sor3_jp_part_hit(uint32_t object);     /* JP $0291C8 */
+void sor3_jp_recoil(uint32_t object);           /* JP $02929A */
+
 #endif
